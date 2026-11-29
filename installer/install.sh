@@ -6,15 +6,48 @@ usage() {
   cat <<'HELP'
 Usage: gimbal-install --disk DISK [--profile laptop|desktop]
                      [--user USER] [--hostname HOST] [--swap-gib N]
-                     [--raze-source DIRECTORY] [--plan]
+                     [--raze-source DIRECTORY] [--plan] [--allow-removable]
 
 This installer uses an entire disk and requires UEFI and internet access.
 The laptop profile uses a Btrfs swap file and zswap for hibernation.
 The desktop profile uses zram. Both suggest the detected RAM size rounded up.
+Removable disks and the installer media are refused as targets; pass
+--allow-removable to override that safety check.
 HELP
 }
 
 die() { printf 'gimbal-install: %s\n' "$*" >&2; exit 1; }
+
+# Resolve the whole disk that backs the live installer media (normally the
+# /iso mount). With the "copytoram" boot entry /iso is absent and this returns
+# nothing; the removable-disk check below still covers that case.
+installer_media_disk() {
+  local src line kname parent
+  src=$(findmnt -n -o SOURCE /iso 2>/dev/null) || return 0
+  [[ -n $src && $src == /dev/* && -b $src ]] || return 0
+  line=$(lsblk -dnro KNAME,PKNAME "$src" 2>/dev/null) || return 0
+  read -r kname parent <<<"$line"
+  printf '/dev/%s\n' "${parent:-$kname}"
+}
+
+# Refuse removable media and the device the installer booted from, unless the
+# user explicitly opts in with --allow-removable.
+check_media_safety() {
+  if $allow_removable; then return 0; fi
+  local removable media media_real disk_real
+  removable=$(lsblk -dnro RM "$disk" 2>/dev/null) || removable=
+  if [[ $removable == 1 ]]; then
+    die "$disk is a removable disk. Refusing to use it as the install target. Pass --allow-removable to override."
+  fi
+  media=$(installer_media_disk)
+  if [[ -n $media ]]; then
+    media_real=$(realpath -e -- "$media" 2>/dev/null) || media_real=$media
+    disk_real=$(realpath -e -- "$disk" 2>/dev/null) || disk_real=$disk
+    if [[ $media_real == "$disk_real" ]]; then
+      die "$disk holds the installer media. Refusing to erase it. Pass --allow-removable to override."
+    fi
+  fi
+}
 
 disk=
 profile=laptop
@@ -23,6 +56,8 @@ hostname=
 swap_gib=
 raze_source=
 plan=false
+allow_removable=false
+formatted=false
 while (($#)); do
   case "$1" in
     --disk|--profile|--user|--hostname|--swap-gib|--raze-source)
@@ -37,6 +72,7 @@ while (($#)); do
       esac
       shift 2 ;;
     --plan) plan=true; shift ;;
+    --allow-removable) allow_removable=true; shift ;;
     -h|--help) usage; exit ;;
     *) die "Unknown argument $1. Use --help." ;;
   esac
@@ -49,6 +85,7 @@ hostname=${hostname:-gimbal-$profile}
 [[ -n $disk ]] || die "Select a whole disk using --disk. Run lsblk to list disks."
 disk=$(realpath -e -- "$disk") || die "Disk does not exist."
 [[ -b $disk && $(lsblk -dnro TYPE "$disk") == disk ]] || die "$disk is not a whole disk."
+check_media_safety
 
 ram_gib=$(awk '/^MemTotal:/ { print int(($2 + 1048575) / 1048576); exit }' /proc/meminfo)
 swap_gib=${swap_gib:-$ram_gib}
@@ -68,6 +105,7 @@ disk_bytes=$(lsblk -bdnro SIZE "$disk")
 ((disk_bytes >= (reserved_gib + 25) * 1024 ** 3)) || die "Target needs space for the disk swap (if selected), plus 25 GiB for the installed system."
 
 check_disk() {
+  check_media_safety
   [[ $(lsblk -dnro RO "$disk") == 0 ]] || die "$disk is read-only."
   [[ -z $(lsblk -nro MOUNTPOINTS "$disk" | tr -d '[:space:]') ]] ||
     die "$disk has a mounted filesystem or active swap."
@@ -120,12 +158,23 @@ root=$(lsblk -npro NAME,PARTN "$disk" | awk '$2 == 2 { print $1 }')
 [[ -b $esp && -b $root ]] || die "New partitions did not appear."
 mkfs.fat -F32 -n GIMBALEFI "$esp"
 mkfs.btrfs -f -L gimbal "$root"
+formatted=true
 
 mounted=false
 cleanup() {
+  local status=$?
+  if ((status != 0)) && $formatted; then
+    cat >&2 <<'MSG'
+
+gimbal-install: The disk was erased and the install did not finish.
+  - Check the network with nmtui.
+  - Then run gimbal-install again with the same options.
+MSG
+  fi
   if $mounted; then
     umount -R /mnt || printf 'Could not unmount /mnt. Check the live system before rebooting.\n' >&2
   fi
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -190,7 +239,9 @@ NIX
 nix --extra-experimental-features "nix-command flakes" flake lock "path:$config_dir"
 nixos-install --no-root-passwd --flake "path:$config_dir#gimbal"
 printf '\nSet the local login and sudo password for %s.\n' "$username"
-nixos-enter --root /mnt -c "passwd -- $username"
+until nixos-enter --root /mnt -c "passwd -- $username"; do
+  printf 'Passwords did not match. Try again.\n' >&2
+done
 umount -R /mnt
 mounted=false
 printf '\nInstallation complete. Remove the installer media and reboot.\n'
