@@ -14,11 +14,10 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
-  # Handoff 05: the `nixos` branch is local-only until Kyle pushes it. The
-  # test VM has the repo mirrored at this exact path, so `git+file:` resolves
-  # there. After the push, switch to github:Kcanady21/gimbal-session/nixos.
+  # gimbal-session's `nixos` branch: the session core without the Ubuntu
+  # update gate. Update with `nix flake update gimbal-session`, then deploy.
   inputs.gimbal-session = {
-    url = "git+file:///home/kyle/Documents/03.)%20Code-Projects/gimbal-session?ref=nixos";
+    url = "github:Kcanady21/gimbal-session/nixos";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.mango.follows = "mango";
   };

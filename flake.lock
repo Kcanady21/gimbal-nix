@@ -52,16 +52,16 @@
       "locked": {
         "lastModified": 1795965012,
         "narHash": "sha256-loV+y8/k+b3VzXyFw57bT6g69eSL15SuMdU/tahJ8Pw=",
-        "ref": "nixos",
+        "owner": "Kcanady21",
+        "repo": "gimbal-session",
         "rev": "00c39c964f52b27aefdc189f6adadcc90519a689",
-        "revCount": 76,
-        "type": "git",
-        "url": "file:///home/kyle/Documents/03.%29%20Code-Projects/gimbal-session"
+        "type": "github"
       },
       "original": {
+        "owner": "Kcanady21",
         "ref": "nixos",
-        "type": "git",
-        "url": "file:///home/kyle/Documents/03.%29%20Code-Projects/gimbal-session"
+        "repo": "gimbal-session",
+        "type": "github"
       }
     },
     "home-manager": {
