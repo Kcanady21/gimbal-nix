@@ -1,22 +1,31 @@
 { lib }:
 let
-  select = import ../kernel/select.nix { inherit lib; };
-  packages = version: { kernel.version = version; };
-  pinned = {
-    linuxPackages_latest = packages "7.3.6";
-    linuxPackages_7_3 = packages "7.3.6";
-    linuxPackages_7_2 = packages "7.2.10";
-    linuxPackages_7_1 = throw "end of life";
-    linuxPackages_6_18 = packages "6.18.45";
-    linuxPackages_testing = packages "8.0-rc1";
+  select = import ../kernel/packages.nix {
+    inherit lib;
+    loadKeptPackages = keep: keep.pkgs;
   };
-  version = pkgs: skipped: (select pkgs skipped).kernel.version;
-  refreshed = pinned // { linuxPackages_latest = packages "7.3.7"; };
+  packages = version: { kernel.version = version; };
+  current.linuxPackages_latest = packages "7.3.6";
+  older = {
+    linuxPackages_latest = packages "7.3.5";
+    linuxPackages_6_18 = packages "6.18.64";
+    linuxPackages_7_1 = throw "end of life";
+  };
+  skip = {
+    skip = "7.3.6";
+    keep = { version = "7.3.5"; pkgs = older; };
+  };
+  version = pkgs: settings: (select pkgs settings).kernel.version;
 in
-assert version pinned [ ] == "7.3.6";
-assert version pinned [ "7.3.5" ] == "7.3.6";
-assert version pinned [ "7.3.6" ] == "7.2.10";
-assert version pinned [ "7.3.6" "7.2.10" ] == "6.18.45";
-assert version refreshed [ "7.3.6" ] == "7.3.7";
-assert !(builtins.tryEval (version pinned [ "7.3.6" "7.2.10" "6.18.45" ])).success;
+assert version current { } == "7.3.6";
+assert version current [ ] == "7.3.6";
+assert version current { skip = "7.3.5"; keep = throw "stale pin was evaluated"; } == "7.3.6";
+assert version current skip == "7.3.5";
+assert version current (skip // { keep = skip.keep // { version = "6.18.64"; }; }) == "6.18.64";
+assert version { linuxPackages_latest = packages "7.3.7"; } skip == "7.3.7";
+assert !(builtins.tryEval (version current { inherit (skip) skip; })).success;
+assert !(builtins.tryEval (version current [ "7.3.6" ])).success;
+assert !(builtins.tryEval (version current (skip // {
+  keep = skip.keep // { version = "7.3.4"; };
+}))).success;
 true
