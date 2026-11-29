@@ -16,6 +16,7 @@
         ./desktop/mango.nix
         ./desktop/noctalia.nix
         ./storage.nix
+        ./swap.nix
       ];
     };
   };
