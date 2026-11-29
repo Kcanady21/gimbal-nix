@@ -3,8 +3,21 @@ let
   cfg = config.gimbal.swap;
   swapFile = "/swap/swapfile";
   swapUnit = "swap-swapfile.swap";
+  validator = "gimbal-hibernate-swap";
+  failureFile = "/run/${validator}/failure";
   swapFilesystem = config.fileSystems."/swap" or { };
   gibibyte = 1024 * 1024 * 1024;
+  notifySwapFailure = pkgs.writeShellScript "gimbal-notify-swap-failure" ''
+    [[ ":$XDG_CURRENT_DESKTOP:" == *:mango:* ]] || exit 0
+    ${pkgs.systemd}/bin/systemctl --quiet is-failed ${validator}.service || exit 0
+
+    message="The swap check failed. Run journalctl -b -u ${validator}.service for details."
+    if [[ -s ${failureFile} ]]; then
+      message=$(< ${failureFile})
+    fi
+    ${pkgs.libnotify}/bin/notify-send --app-name=Gimbal --urgency=critical \
+      "Hibernation swap is off" "$message"
+  '';
 in
 {
   options.gimbal.swap = {
@@ -54,7 +67,13 @@ in
 
       swapDevices = [ { device = swapFile; } ];
 
-      systemd.services.gimbal-hibernate-swap = {
+      # Noctalia runs this hook once its notification service is ready.
+      environment.etc."xdg/noctalia/gimbal-swap.toml".text = ''
+        [hooks]
+        started = ["${notifySwapFailure}"]
+      '';
+
+      systemd.services.${validator} = {
         description = "Check Btrfs hibernation swap size and resume offset";
         requiredBy = [ swapUnit ];
         before = [ swapUnit "shutdown.target" ];
@@ -67,20 +86,32 @@ in
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
+          RuntimeDirectory = validator;
+          # Leave the latest failure available to the desktop after the service exits.
+          RuntimeDirectoryPreserve = true;
         };
         path = [ pkgs.btrfs-progs pkgs.gawk ];
         script = ''
-          size=$(stat -c %s ${swapFile})
+          fail() {
+            printf '%s\n' "$1" >&2
+            printf '%s\n' "$1" > ${failureFile}
+            exit 1
+          }
+
+          rm -f ${failureFile}
+          if ! size=$(stat -c %s ${swapFile}); then
+            fail "Cannot read ${swapFile}. Check the /swap mount and create the Btrfs swap file."
+          fi
           ram_kib=$(awk '/^MemTotal:/ { print $2; exit }' /proc/meminfo)
           if (( size < ${toString cfg.sizeGiB} * ${toString gibibyte} || size < ram_kib * 1024 )); then
-            echo "${swapFile} must be at least the configured size and as large as RAM." >&2
-            exit 1
+            fail "Swap file too small. Recreate it to fit RAM and the ${toString cfg.sizeGiB} GiB minimum. Update resumeOffset."
           fi
 
-          actual_offset=$(btrfs inspect-internal map-swapfile -r ${swapFile})
+          if ! actual_offset=$(btrfs inspect-internal map-swapfile -r ${swapFile}); then
+            fail "Cannot map swap. Recreate it with btrfs filesystem mkswapfile. Update resumeOffset."
+          fi
           if [ "$actual_offset" != "${toString cfg.resumeOffset}" ]; then
-            echo "Update gimbal.swap.resumeOffset to $actual_offset before using ${swapFile}." >&2
-            exit 1
+            fail "Swap offset changed. Set gimbal.swap.resumeOffset to $actual_offset."
           fi
         '';
       };
