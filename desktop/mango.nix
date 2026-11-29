@@ -17,9 +17,13 @@ in
 
   environment.systemPackages = with pkgs; [
     ghostty
+    jq
     libnotify
     mission-center
     python3
+    wdisplays
+    wl-mirror
+    wlr-randr
   ];
 
   home-manager.users.${config.gimbal.user} = { config, lib, ... }: {
@@ -40,6 +44,15 @@ in
       palette="${config.xdg.configHome}/mango/noctalia.conf"
       if [[ ! -e "$palette" && ! -L "$palette" ]]; then
         run ${pkgs.coreutils}/bin/install -m 0644 ${./mango/noctalia.conf} "$palette"
+      fi
+    '';
+
+    # Ghostty loads config.ghostty after config. Seed only the earlier file so
+    # an existing config.ghostty keeps its contents and overrides these defaults.
+    home.activation.seedGhosttyConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      ghosttyConfig="${config.xdg.configHome}/ghostty/config"
+      if [[ ! -e "$ghosttyConfig" && ! -L "$ghosttyConfig" ]]; then
+        run ${pkgs.coreutils}/bin/install -D -m 0644 ${./ghostty/config} "$ghosttyConfig"
       fi
     '';
   };

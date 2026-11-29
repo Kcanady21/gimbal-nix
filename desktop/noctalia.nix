@@ -26,6 +26,11 @@
     # here, so gtk.iconTheme would be inert without gtk.enable = true).
     xdg.configFile."noctalia/gimbal.toml".text = builtins.readFile ./noctalia/gimbal.toml + ''
 
+      [[plugins.source]]
+      name = "gimbal"
+      kind = "path"
+      location = "${./noctalia/plugins}"
+
       [wallpaper.default]
       path = "${./noctalia/wallhaven-9oe8yd.jpg}"
     '';

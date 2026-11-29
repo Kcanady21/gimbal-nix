@@ -14,7 +14,20 @@ launch_apps_custom_command = "gimbal-session app -- $CMD"
 # Recolour Mango and GTK apps with Noctalia's palette.
 # The GTK templates write ~/.config/gtk-{3,4}.0/noctalia.css,
 # imports it into gtk.css and sets gtk-theme adw-gtk3[-dark] + color-scheme (templates/gtk/apply.sh).
-builtin_ids = ["mango", "gtk3", "gtk4"]
+builtin_ids = ["mango", "gtk3", "gtk4", "ghostty"]
+
+[plugins]
+enabled = ["kyle/mango_layouts", "kyle/mango-displays"]
+
+[bar.main]
+# Noctalia replaces the entire lane when end is set. Keep its 5.6 defaults.
+end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session", "mango-layouts", "mango-displays"]
+
+[widget.mango-layouts]
+type = "kyle/mango_layouts:btn"
+
+[widget.mango-displays]
+type = "kyle/mango-displays:bar"
 
 # Power menu actions for the Gimbal session (managed Mango or the in-session
 # fallback; both run `mmsg`).
