@@ -3,13 +3,21 @@
 polkit_agent = true   # Noctalia's authentication prompt for pkexec/polkit (none runs otherwise)
 telemetry_enabled = false
 
+# R4: launcher/dock apps go through `gimbal-session app`, so each lands in its
+# own app-gimbal-*.scope under app-graphical.slice (the S2 logout fix). The
+# custom command is ignored if Noctalia creates its own systemd services, so
+# that option must stay false. See proposals/noctalia-config.toml.
+launch_apps_as_systemd_services = false
+launch_apps_custom_command = "gimbal-session app -- $CMD"
+
 [theme.templates]
 # Recolour Mango and GTK apps with Noctalia's palette.
 # The GTK templates write ~/.config/gtk-{3,4}.0/noctalia.css,
 # imports it into gtk.css and sets gtk-theme adw-gtk3[-dark] + color-scheme (templates/gtk/apply.sh).
 builtin_ids = ["mango", "gtk3", "gtk4"]
 
-# Power menu actions for the Mango session.
+# Power menu actions for the Gimbal session (managed Mango or the in-session
+# fallback; both run `mmsg`).
 [[shell.session.actions]]
 action = "lock"
 shortcut = "1"

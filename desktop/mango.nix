@@ -4,6 +4,11 @@ let
 in
 {
   programs.mango.enable = true;
+  # R5: Gimbal is the only greeter entry. The fork's nixos-modules.nix adds
+  # mango.desktop to sessionPackages when this is true; gimbal-session's own
+  # in-session fallback (design section 7.2) is the safety net instead. The
+  # package, portals and mango portal config below all stay.
+  programs.mango.addLoginEntry = false;
   # The fork module supplies the GTK and wlr portals, with wlr selected for ScreenCast.
   services.pipewire = {
     enable = true;

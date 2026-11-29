@@ -1,9 +1,10 @@
 # N6: NixOS VM test that replaces the Ubuntu canary.
 #
 # Boots a Gimbal configuration, autologs in through greetd's initial_session
-# into `gimbal-session start`, and checks readiness, app scopes, teardown and
-# the broken-compositor path. Mango runs on wlroots' headless backend with
-# Mesa's llvmpipe, because the test VM has no GLES display.
+# into `gimbal-session start`, and checks readiness, app scopes, teardown, the
+# stale-display fix (R1), the readiness fallback (R2), the bad-compositor-path
+# rule (R3) and the single session entry (R5). Mango runs on wlroots' headless
+# backend with Mesa's llvmpipe, because the test VM has no GLES display.
 { pkgs, gimbalSessionPkg, gimbalSessionModule, mangoPkg, ... }:
 
 let
@@ -17,11 +18,39 @@ let
     WLR_RENDERER_ALLOW_SOFTWARE = "1";
   };
 
-  # The gimbal.session NixOS module writes /etc/gimbal-session/config. The
-  # test overrides it at runtime for the broken-compositor check.
+  # R2: a compositor that starts the real Mango but never signals ready. It
+  # drops "-r" and its value from the argv gimbal-session passes and keeps the
+  # rest (-s <finalize>), so Mango comes up and `start` waits out the real
+  # ready_timeout before falling back. This is the S3 canary case: a Mango that
+  # starts but breaks the handshake.
+  noReadyMango = pkgs.writeShellScript "mango-no-ready" ''
+    args=()
+    skip_next=0
+    for arg in "$@"; do
+      if [ "$skip_next" = 1 ]; then skip_next=0; continue; fi
+      if [ "$arg" = "-r" ]; then skip_next=1; continue; fi
+      args+=("$arg")
+    done
+    exec ${mangoPkg}/bin/mango "''${args[@]}"
+  '';
+
+  # Runtime overrides of /etc/gimbal-session/config (the module's file is a
+  # symlink into the read-only store, so each writes a regular file).
+  noReadyConfig = pkgs.writeText "gimbal-session-no-ready-config" ''
+    compositor.path = ${noReadyMango}
+    fallback.path = ${mangoPkg}/bin/mango
+  '';
+
+  # R3: only the compositor is bad, the fallback is usable.
   brokenConfig = pkgs.writeText "gimbal-session-broken-config" ''
     compositor.path = /nonexistent/gimbal-test-mango
     fallback.path = ${mangoPkg}/bin/mango
+  '';
+
+  # R3: both are bad, so there is nothing safe to fall back to.
+  bothBrokenConfig = pkgs.writeText "gimbal-session-both-broken-config" ''
+    compositor.path = /nonexistent/gimbal-test-mango
+    fallback.path = /nonexistent/gimbal-test-fallback
   '';
 in
 pkgs.testers.nixosTest {
@@ -30,15 +59,15 @@ pkgs.testers.nixosTest {
   nodes.machine = { config, pkgs, ... }: {
     imports = [ gimbalSessionModule ];
 
-    # A reduced Gimbal configuration: the gimbal.session module, the Mango
-    # fork's package/session entry, greetd autologin and a normal user. The
-    # hardware/storage/swap and home-manager desktop modules are intentionally
-    # left out of the disposable test VM; the session core is what is tested.
+    # A reduced Gimbal configuration: the gimbal.session module, greetd
+    # autologin and a normal user. The hardware/storage/swap and home-manager
+    # desktop modules are intentionally left out of the disposable test VM; the
+    # session core is what is tested. R5: no plain Mango session entry is added
+    # (desktop/mango.nix sets programs.mango.addLoginEntry = false), so only
+    # gimbal.desktop is registered.
     gimbal.session.enable = true;
     gimbal.session.compositor = mangoPkg;
     gimbal.session.package = gimbalSessionPkg;
-
-    services.displayManager.sessionPackages = [ mangoPkg ];
 
     users.users.kyle = {
       isNormalUser = true;
@@ -71,6 +100,11 @@ pkgs.testers.nixosTest {
     services.dbus.enable = true;
     documentation.enable = false;
 
+    # R5: expose the desktops derivation (the system's registered session
+    # data) so the test can inspect share/wayland-sessions.
+    environment.etc."gimbal-session/session-desktops".text =
+      "${config.services.displayManager.sessionData.desktops}";
+
     system.stateVersion = "26.11";
     virtualisation.memorySize = 2048;
     virtualisation.cores = 2;
@@ -84,6 +118,12 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
+    no_ready_config = "${noReadyConfig}"
+    broken_config = "${brokenConfig}"
+    both_broken_config = "${bothBrokenConfig}"
+    start_log = "/home/kyle/.local/state/gimbal-session/start.log"
+    state_dir = "/home/kyle/.local/state/gimbal-session"
+
     def as_kyle(cmd):
         """Run a command as kyle with the session bus and runtime dir set."""
         return (
@@ -92,7 +132,46 @@ pkgs.testers.nixosTest {
             "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd
         )
 
+    def terminate_session():
+        sid = machine.succeed(
+            "loginctl list-sessions --no-legend | awk '/kyle/ && /seat0/ {print $1; exit}'"
+        ).strip()
+        if sid:
+            machine.succeed(f"loginctl terminate-session {sid}")
+        machine.sleep(1)
+
+    def relogin(config_path=None):
+        """End the current login and restart greetd so initial_session logs in
+        again. Optionally install a runtime /etc/gimbal-session/config first.
+        Each `start` rotates start.log at startup; removing it here means the
+        file we then grep belongs to this login only."""
+        terminate_session()
+        if config_path is not None:
+            machine.succeed(
+                "rm -f /etc/gimbal-session/config && "
+                f"install -Dm0644 {config_path} /etc/gimbal-session/config"
+            )
+        machine.succeed(f"rm -f {start_log}")
+        # greetd only runs initial_session on its first start since boot; it
+        # gates that on this runfile (greetd(5) "general.runfile"). Clear it so
+        # the restart below really logs kyle in again.
+        machine.succeed("rm -f /run/greetd.run")
+        machine.succeed("systemctl restart greetd")
+        machine.wait_until_succeeds("systemctl is-active greetd", timeout=60)
+        machine.wait_until_succeeds(f"test -s {start_log}", timeout=60)
+
     machine.wait_for_unit("multi-user.target")
+
+    with subtest("R5: only gimbal.desktop is registered"):
+        desktops = machine.succeed("cat /etc/gimbal-session/session-desktops").strip()
+        entries = machine.succeed(
+            f"ls -1 '{desktops}/share/wayland-sessions/'"
+        ).strip().split()
+        assert entries == ["gimbal.desktop"], f"session entries: {entries}"
+        machine.succeed(
+            f"grep -q '^Exec=.*/bin/gimbal-session start' "
+            f"'{desktops}/share/wayland-sessions/gimbal.desktop'"
+        )
 
     with subtest("greetd autologin into gimbal-session start"):
         machine.wait_until_succeeds("systemctl is-active greetd")
@@ -113,12 +192,11 @@ pkgs.testers.nixosTest {
         # finalize handshake have arrived and the environment was imported.
         machine.wait_until_succeeds(
             "grep -q 'ready: .* imported, gimbal-session.target active' "
-            "/home/kyle/.local/state/gimbal-session/start.log",
+            f"{start_log}",
             timeout=90,
         )
         machine.succeed(
-            "grep -q 'compositor argv: .* -r 3 -s ' "
-            "/home/kyle/.local/state/gimbal-session/start.log"
+            f"grep -q 'compositor argv: .* -r 3 -s ' {start_log}"
         )
         machine.succeed(
             as_kyle("systemctl --user show gimbal-mango.service -p ManagedOOMPreference")
@@ -171,15 +249,86 @@ pkgs.testers.nixosTest {
             "journalctl -b --no-pager | grep -q 'gimbal-session: teardown complete'"
         )
 
-    with subtest("broken compositor path fails cleanly (design §7)"):
-        # Override /etc/gimbal-session/config with a nonexistent compositor.
-        # validate_binary_paths() in config.rs rejects it before readiness, so
-        # the code implements the "clean failure back to the greeter" branch,
-        # NOT the exec-plain-mango fallback.
-        # /etc/gimbal-session/config is a symlink into the read-only store.
+    with subtest("R1: a stale inherited display does not reach the compositor"):
+        # Linger keeps the user manager alive across logout. A plain-Mango
+        # login, or gimbal-session's own fallback, imports these and never
+        # removes them. Without UnsetEnvironment on gimbal-mango.service the
+        # next managed start sees them, Mango tries a nested backend and
+        # gimbal-session falls back too.
+        machine.succeed(
+            as_kyle(
+                "systemctl --user set-environment "
+                "WAYLAND_DISPLAY=wayland-stale DISPLAY=:99"
+            )
+        )
+        relogin()
+        machine.wait_until_succeeds(
+            as_kyle("systemctl --user is-active gimbal-mango.service"), timeout=90
+        )
+        machine.wait_until_succeeds(
+            f"grep -q 'ready: .* imported, gimbal-session.target active' {start_log}",
+            timeout=90,
+        )
+        machine.succeed(f"! grep -q 'falling back' {start_log}")
+        # The compositor's own environment must not carry the stale values.
+        pid = machine.succeed(
+            as_kyle("systemctl --user show gimbal-mango.service -p MainPID --value")
+        ).strip()
+        assert pid and pid != "0", pid
+        comp_env = machine.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ")
+        assert "WAYLAND_DISPLAY=wayland-stale" not in comp_env, comp_env
+        assert "DISPLAY=:99" not in comp_env, comp_env
+        # Clean up the deliberately stale values for the following subtests.
+        terminate_session()
+        machine.succeed(
+            as_kyle("systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY")
+        )
+
+    with subtest("R2: a Mango that never signals ready falls back (design §7.2)"):
+        # ready.timeout stays at its real 20 s value; the subtest therefore
+        # takes ~20 s longer than the others.
+        relogin(no_ready_config)
+        machine.wait_until_succeeds(
+            f"grep -q 'timed out after 20s waiting for Mango' {start_log}",
+            timeout=90,
+        )
+        machine.succeed(f"grep -q 'falling back to' {start_log}")
+        machine.succeed(f"test -f {state_dir}/fallback")
+        # Plain Mango is now the login command itself, in kyle's seat0 session.
+        machine.wait_until_succeeds("pgrep -u kyle -x mango >/dev/null", timeout=60)
+        machine.wait_until_succeeds(
+            "loginctl list-sessions --no-legend | grep -q 'kyle.*seat0'", timeout=60
+        )
+        active = machine.succeed(
+            as_kyle(
+                "systemctl --user list-units --no-legend --state=active "
+                "'gimbal-*' 'app-gimbal-*'"
+            )
+        ).strip()
+        assert active == "", f"gimbal units still active after fallback: {active}"
+
+    with subtest("R3: a bad compositor path with a good fallback falls back"):
+        relogin(broken_config)
+        machine.wait_until_succeeds(
+            f"grep -q 'configuration error: compositor.path' {start_log}",
+            timeout=60,
+        )
+        machine.succeed(f"grep -q 'falling back to' {start_log}")
+        machine.succeed(f"test -f {state_dir}/fallback")
+        machine.wait_until_succeeds("pgrep -u kyle -x mango >/dev/null", timeout=60)
+        active = machine.succeed(
+            as_kyle(
+                "systemctl --user list-units --no-legend --state=active "
+                "'gimbal-*' 'app-gimbal-*'"
+            )
+        ).strip()
+        assert active == "", f"gimbal units still active after fallback: {active}"
+
+    with subtest("R3: two bad paths exit with a clean configuration error"):
+        terminate_session()
         machine.succeed(
             "rm -f /etc/gimbal-session/config && "
-            "install -Dm0644 ${brokenConfig} /etc/gimbal-session/config"
+            f"install -Dm0644 {both_broken_config} /etc/gimbal-session/config"
         )
         out = machine.fail(
             "sudo -u kyle XDG_RUNTIME_DIR=/run/user/1000 "
@@ -187,14 +336,7 @@ pkgs.testers.nixosTest {
         )
         assert "configuration error" in out, out
         assert "/nonexistent/gimbal-test-mango" in out, out
-        still_active = machine.succeed(
-            "sudo -u kyle XDG_RUNTIME_DIR=/run/user/1000 systemctl --user "
-            "list-units --no-legend --state=active gimbal-mango.service"
-        ).strip()
-        assert still_active == "", f"Mango still active after broken config: {still_active}"
-
-    # A deliberately broken compositor in the *configuration* (rather than
-    # at runtime) makes the readiness subtest above fail, which is what the
-    # report's negative control changes.
+        assert "falling back" not in out, out
+        machine.fail("pgrep -x mango >/dev/null")
   '';
 }
