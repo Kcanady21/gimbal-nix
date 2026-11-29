@@ -1,4 +1,7 @@
-{ ... }:
+{ config, ... }:
+let
+  user = config.users.users.${config.gimbal.user};
+in
 {
   nix.gc = {
     automatic = true;
@@ -29,10 +32,10 @@
   # Installation: create these before the first user session. On an existing
   # system, stop the user session and move ordinary .cache or Downloads
   # directories out of /home before activating. After activation, confirm
-  # the paths are subvolumes, then copy the saved contents back as kyle.
+  # the paths are subvolumes, then copy the saved contents back as the user.
   systemd.tmpfiles.rules = [
     "v /home/.snapshots 0750 root root -"
-    "v /home/kyle/.cache 0700 kyle users -"
-    "v /home/kyle/Downloads 0755 kyle users -"
+    "v ${user.home}/.cache 0700 ${user.name} ${user.group} -"
+    "v ${user.home}/Downloads 0755 ${user.name} ${user.group} -"
   ];
 }

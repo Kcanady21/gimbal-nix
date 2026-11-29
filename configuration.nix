@@ -42,7 +42,7 @@
   services.xserver.xkb = { layout = "us"; variant = "workman"; };
   console.useXkbConfig = true;
 
-  users.users.kyle = {
+  users.users.${config.gimbal.user} = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" "render" ];
     openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFDhEGK6sX3kcgDQj3sOWDT0VCqberu6JEQ7SjjhbK7w gimbal-nixvm" ];

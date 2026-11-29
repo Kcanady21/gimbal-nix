@@ -6,7 +6,7 @@
     enable = true;
     settings = {
       session.default = "mango";
-      user.default = "kyle";
+      user.default = config.gimbal.user;
       keyboard = {
         inherit (config.services.xserver.xkb) layout variant;
         numlock = false;
@@ -15,8 +15,6 @@
   };
 
   environment.systemPackages = [ pkgs.adw-gtk3 ];
-  systemd.tmpfiles.rules = [
-    "d /home/kyle/.config/noctalia 0755 kyle users -"
-    "C /home/kyle/.config/noctalia/gimbal.toml 0644 kyle users - ${./noctalia/gimbal.toml}"
-  ];
+  home-manager.users.${config.gimbal.user}.xdg.configFile."noctalia/gimbal.toml".source =
+    ./noctalia/gimbal.toml;
 }

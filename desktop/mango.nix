@@ -1,4 +1,7 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
+let
+  mangoPackage = config.programs.mango.package;
+in
 {
   programs.mango.enable = true;
   # The fork module supplies the GTK and wlr portals, with wlr selected for ScreenCast.
@@ -13,14 +16,25 @@
     python3
   ];
 
-  # Seed writable guest defaults so Mango and Noctalia can update their config.
-  systemd.tmpfiles.rules = [
-    "d /home/kyle/.config 0700 kyle users -"
-    "d /home/kyle/.config/mango 0755 kyle users -"
-    "d /home/kyle/.config/mango/scripts 0755 kyle users -"
-    "C /home/kyle/.config/mango/config.conf 0644 kyle users - ${./mango/config.conf}"
-    "C /home/kyle/.config/mango/monitors.conf 0644 kyle users - ${./mango/monitors.conf}"
-    "C /home/kyle/.config/mango/noctalia.conf 0644 kyle users - ${./mango/noctalia.conf}"
-    "C /home/kyle/.config/mango/scripts/switch-layout.sh 0755 kyle users - ${./mango/scripts/switch-layout.sh}"
-  ];
+  home-manager.users.${config.gimbal.user} = { config, lib, ... }: {
+    wayland.windowManager.mango = {
+      enable = true;
+      package = mangoPackage;
+      systemd.enable = false;
+      extraConfig = builtins.readFile ./mango/config.conf;
+    };
+
+    xdg.configFile."mango/scripts/switch-layout.sh" = {
+      source = ./mango/scripts/switch-layout.sh;
+      executable = true;
+    };
+
+    # Give the first session a palette. Noctalia owns the writable copy thereafter.
+    home.activation.seedMangoPalette = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      palette="${config.xdg.configHome}/mango/noctalia.conf"
+      if [[ ! -e "$palette" && ! -L "$palette" ]]; then
+        run ${pkgs.coreutils}/bin/install -m 0644 ${./mango/noctalia.conf} "$palette"
+      fi
+    '';
+  };
 }
