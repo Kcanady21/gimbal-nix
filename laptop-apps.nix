@@ -60,7 +60,6 @@ in
       chatgpt
       (callPackage ./packages/artcraft-launcher.nix { })
       (callPackage ./packages/claude-desktop.nix { })
-      (callPackage ./packages/zen.nix { })
     ] ++ lib.optional (razeSource != null) raze;
   };
 }
