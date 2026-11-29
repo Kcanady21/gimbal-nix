@@ -21,13 +21,9 @@
     pkgs.adwaita-icon-theme
   ];
   home-manager.users.${config.gimbal.user} = { config, ... }: {
-    # Pin the icon theme as well, so GTK does not depend on XDG_DATA_DIRS
-    # ordering to find it.
-    gtk.iconTheme = {
-      package = pkgs.adwaita-icon-theme;
-      name = "Adwaita";
-    };
-
+    # No gtk.iconTheme needed: GTK finds Adwaita through XDG_DATA_DIRS once
+    # the package is in systemPackages (home-manager's gtk module is disabled
+    # here, so gtk.iconTheme would be inert without gtk.enable = true).
     xdg.configFile."noctalia/gimbal.toml".text = builtins.readFile ./noctalia/gimbal.toml + ''
 
       [wallpaper.default]
