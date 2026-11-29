@@ -1,4 +1,4 @@
-{ stdenv, fetchurl, dpkg, autoPatchelfHook, makeWrapper, wrapGAppsHook4
+{ stdenv, fetchurl, dpkg, autoPatchelfHook, makeWrapper, pkg-config, wrapGAppsHook4
 , gtk4, libadwaita, libglvnd, glib, wayland, cairo, gdk-pixbuf, graphene, pango }:
 stdenv.mkDerivation {
   pname = "gimbal-files";
@@ -7,7 +7,7 @@ stdenv.mkDerivation {
     url = "https://kcanady21.github.io/gimbal-files/apt/pool/main/g/gimbal-files/gimbal-files_0.1.8_amd64.deb";
     sha256 = "a84bd35035a3e2a7a5b14b2d137ab38e258befb342aa51811d39b670729586c3";
   };
-  nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper wrapGAppsHook4 ];
+  nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper pkg-config wrapGAppsHook4 ];
   buildInputs = [ stdenv.cc.cc.lib gtk4 libadwaita libglvnd glib wayland cairo gdk-pixbuf graphene pango ];
   unpackPhase = "dpkg-deb -x $src .";
   installPhase = ''
@@ -19,9 +19,12 @@ stdenv.mkDerivation {
       "$services/org.freedesktop.FileManager1.service"
     substituteInPlace "$services"/*.service \
       --replace-fail /usr/bin/ "$out/bin/"
-    # GTK must not call back into the portal frontend while it starts this backend.
+    # Avoid a circular wait when the portal frontend activates this backend.
+    mkdir -p "$out/lib"
+    $CC -shared -fPIC "${./gimbal-files-portal.c}" $(pkg-config --cflags --libs gtk4) \
+      -o "$out/lib/libgimbal-files-portal.so"
     makeWrapper "$out/bin/gimbal-files" "$out/bin/.gimbal-files-portal" \
-      --set GDK_DEBUG no-portals --add-flags --portal
+      --prefix LD_PRELOAD : "$out/lib/libgimbal-files-portal.so" --add-flags --portal
     substituteInPlace "$services/org.freedesktop.impl.portal.desktop.gimbal.service" \
       --replace-fail "$out/bin/gimbal-files --portal" "$out/bin/.gimbal-files-portal"
     runHook postInstall
