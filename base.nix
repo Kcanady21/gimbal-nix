@@ -1,12 +1,12 @@
 # Settings shared by the test VM and installed systems.
 { config, lib, pkgs, ... }:
 {
+  imports = [ ./kernel ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 20;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   fileSystems = lib.genAttrs [ "/" "/home" "/nix" "/var/log" ]
     (_: { options = [ "compress=zstd:1" "noatime" ]; })

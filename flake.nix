@@ -56,11 +56,13 @@
       # The installer writes the hardware and host-specific module.
       lib.mkInstalledSystem = machine: nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
         modules = desktopModules ++ [ ./laptop-apps.nix machine ];
       };
 
       nixosConfigurations.gimbal-vm = nixpkgs.lib.nixosSystem {
         inherit system;
+        specialArgs.kernelSkipFile = ./kernel-skip.json;
         modules = desktopModules ++ [ ./hardware-configuration.nix ./configuration.nix ];
       };
 
