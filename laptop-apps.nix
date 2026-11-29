@@ -16,28 +16,40 @@ in
 
     services.flatpak.enable = true;
 
-    # Bazaar needs a Flatpak remote; a fresh install has none. Add Flathub on
-    # the first boot that has network and retry on every later boot. The
-    # oneshot always exits 0, so an offline first boot neither leaves a
-    # failed unit nor holds up the boot.
+    # Start in the background so neither network readiness nor Flatpak
+    # downloads can delay the boot targets.
     systemd.services.gimbal-flathub = {
-      description = "Add the Flathub Flatpak remote";
+      description = "Set up the Flathub remote and app catalog";
       wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
-      after = [ "network-online.target" ];
-      serviceConfig = { Type = "oneshot"; };
+      serviceConfig.Type = "simple";
       script = ''
+        flatpak=${pkgs.flatpak}/bin/flatpak
+        if "$flatpak" remotes --system --columns=name | ${pkgs.gnugrep}/bin/grep -Fxq flathub; then
+          exit 0
+        fi
+
+        retry() {
+          for attempt in 1 2 3 4 5; do
+            if "$@"; then
+              return 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              ${pkgs.coreutils}/bin/sleep 5
+            fi
+          done
+          return 1
+        }
+
         url=https://dl.flathub.org/repo/flathub.flatpakrepo
-        for attempt in 1 2 3 4 5; do
-          if ${pkgs.flatpak}/bin/flatpak remote-add --if-not-exists --system flathub "$url"; then
-            echo "Flathub remote is configured."
-            exit 0
-          fi
-          echo "Could not reach Flathub (attempt $attempt); will retry." >&2
-          ${pkgs.coreutils}/bin/sleep 5
-        done
-        echo "Flathub is not configured yet; it will be retried on the next boot." >&2
-        exit 0
+        if ! retry "$flatpak" remote-add --if-not-exists --system flathub "$url"; then
+          echo "Flathub is not configured yet; it will be retried on the next boot." >&2
+          exit 0
+        fi
+        if ! retry "$flatpak" update --appstream --system --noninteractive; then
+          echo "Flathub is configured, but its app catalog could not be downloaded." >&2
+          exit 0
+        fi
+        echo "Flathub remote and app catalog are ready."
       '';
     };
 
@@ -46,7 +58,6 @@ in
     environment.systemPackages = with pkgs; [
       bazaar
       chatgpt
-      (callPackage ./packages/gimbal-files.nix { })
       (callPackage ./packages/artcraft-launcher.nix { })
       (callPackage ./packages/claude-desktop.nix { })
       (callPackage ./packages/zen.nix { })
