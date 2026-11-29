@@ -1,5 +1,5 @@
 {
-  description = "Gimbal OS on NixOS - test VM";
+  description = "Gimbal OS on NixOS";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   inputs.home-manager = {
     # TODO: When release-26.11 exists, switch to it, run nix flake update home-manager, and redeploy.
@@ -11,12 +11,11 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { nixpkgs, home-manager, mango, ... }: {
-    nixosConfigurations.gimbal-vm = nixpkgs.lib.nixosSystem {
+  outputs = { self, nixpkgs, home-manager, mango, ... }:
+    let
       system = "x86_64-linux";
-      modules = [
-        ./hardware-configuration.nix
-        ./configuration.nix
+      desktopModules = [
+        ./base.nix
         home-manager.nixosModules.home-manager
         { home-manager.sharedModules = [ mango.hmModules.mango ]; }
         ./user.nix
@@ -26,6 +25,24 @@
         ./storage.nix
         ./swap.nix
       ];
+    in {
+      # The installer writes the hardware and host-specific module.
+      lib.mkInstalledSystem = machine: nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = desktopModules ++ [ ./laptop-apps.nix machine ];
+      };
+
+      nixosConfigurations.gimbal-vm = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = desktopModules ++ [ ./hardware-configuration.nix ./configuration.nix ];
+      };
+
+      nixosConfigurations.gimbal-installer = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs.gimbalSource = self.outPath;
+        modules = [ ./installer/iso.nix ];
+      };
+
+      packages.${system}.installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
     };
-  };
 }

@@ -1,0 +1,35 @@
+# Settings shared by the test VM and installed systems.
+{ config, lib, pkgs, ... }:
+{
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.configurationLimit = 20;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  fileSystems = lib.genAttrs [ "/" "/home" "/nix" "/var/log" ]
+    (_: { options = [ "compress=zstd:1" "noatime" ]; })
+  // {
+    "/swap" = lib.mkIf (config.gimbal.swap.mode == "hibernate") {
+      inherit (config.fileSystems."/") device;
+      fsType = "btrfs";
+      options = [ "subvol=@swap" "noatime" ];
+    };
+  };
+  services.btrfs.autoScrub.enable = true;
+  networking.networkmanager.enable = true;
+
+  time.timeZone = lib.mkDefault "America/New_York";
+  i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
+  services.xserver.xkb = { layout = "us"; variant = "workman"; };
+  console.useXkbConfig = true;
+
+  users.users.${config.gimbal.user} = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "networkmanager" "video" "render" ];
+  };
+
+  environment.systemPackages = with pkgs; [ git vim htop curl wget pciutils usbutils file tree ];
+  system.stateVersion = "26.11";
+}
