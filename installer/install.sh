@@ -6,11 +6,13 @@ usage() {
   cat <<'HELP'
 Usage: gimbal-install --disk DISK [--profile laptop|desktop]
                      [--user USER] [--hostname HOST] [--swap-gib N]
-                     [--raze-source DIRECTORY] [--plan] [--allow-removable]
+                     [--snapshots yes|no] [--raze-source DIRECTORY]
+                     [--plan] [--allow-removable]
 
 This installer uses an entire disk and requires UEFI and internet access.
 The laptop profile uses a Btrfs swap file and zswap for hibernation.
 The desktop profile uses zram. Both suggest the detected RAM size rounded up.
+With --plan, snapshots default to no unless --snapshots yes is supplied.
 Removable disks and the installer media are refused as targets; pass
 --allow-removable to override that safety check.
 HELP
@@ -54,13 +56,14 @@ profile=laptop
 username=kyle
 hostname=
 swap_gib=
+snapshots=
 raze_source=
 plan=false
 allow_removable=false
 formatted=false
 while (($#)); do
   case "$1" in
-    --disk|--profile|--user|--hostname|--swap-gib|--raze-source)
+    --disk|--profile|--user|--hostname|--swap-gib|--snapshots|--raze-source)
       (($# >= 2)) || die "Missing value for $1."
       case "$1" in
         --disk) disk=$2 ;;
@@ -68,6 +71,9 @@ while (($#)); do
         --user) username=$2 ;;
         --hostname) hostname=$2 ;;
         --swap-gib) swap_gib=$2 ;;
+        --snapshots)
+          [[ $2 == yes || $2 == no ]] || die "Choose --snapshots yes or no."
+          snapshots=$2 ;;
         --raze-source) raze_source=$2 ;;
       esac
       shift 2 ;;
@@ -130,7 +136,10 @@ check_disk() {
 lsblk -d -o NAME,SIZE,MODEL,SERIAL "$disk"
 printf 'Profile: %s\nHost: %s\nUser: %s\nDetected RAM: %s GiB (rounded up)\nSwap: %s GiB\n' \
   "$profile" "$hostname" "$username" "$ram_gib" "$swap_gib"
-if $plan; then exit; fi
+if $plan; then
+  printf 'Home snapshots: %s\n' "${snapshots:-no}"
+  exit
+fi
 
 ((EUID == 0)) || die "Run this from the installer with sudo."
 [[ -t 0 ]] || die "Use an interactive terminal for disk confirmation and password setup."
@@ -142,6 +151,29 @@ source_dir=${GIMBAL_SOURCE:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pw
 check_disk
 curl -fsS --max-time 15 -o /dev/null https://cache.nixos.org/nix-cache-info ||
   die "Connect to the internet before installing. Use nmtui for Wi-Fi."
+
+if [[ -z $snapshots ]]; then
+  cat <<'PROMPT'
+
+Snapshots save automatic copies of your home folder (your files and app
+settings), hourly, daily and weekly, so you can recover a deleted file or an
+earlier version. You can undo Gimbal OS updates from the boot menu. Snapshots
+stay on this disk and cannot protect against disk failure. Gimbal prunes
+eligible snapshots to keep their space usage around 1% of the filesystem.
+PROMPT
+  while [[ -z $snapshots ]]; do
+    printf 'Turn on snapshots? [y/N] '
+    read -r answer || die "Cancelled."
+    case "${answer,,}" in
+      y|yes) snapshots=yes ;;
+      ""|n|no) snapshots=no ;;
+      *) printf 'Enter yes or no.\n' ;;
+    esac
+  done
+fi
+printf 'Home snapshots: %s\n' "$snapshots"
+snapshots_enabled=false
+if [[ $snapshots == yes ]]; then snapshots_enabled=true; fi
 
 printf '\nThis will erase the entire disk %s. Type ERASE %s to continue: ' "$disk" "$disk"
 read -r confirmation
@@ -230,6 +262,7 @@ cat > "$config_dir/configuration.nix" <<NIX
   imports = [ ./hardware-configuration.nix ];
   networking.hostName = "$hostname";
   gimbal.user = "$username";
+  gimbal.snapshots.enable = $snapshots_enabled;
   gimbal.swap.mode = "$mode";
   gimbal.swap.sizeGiB = $swap_gib;
   $offset_setting

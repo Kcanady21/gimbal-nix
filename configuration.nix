@@ -4,6 +4,7 @@
   boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
 
   networking.hostName = "gimbal-vm";
+  gimbal.snapshots.enable = true;
   gimbal.swap.mode = "hibernate";
   gimbal.swap.sizeGiB = lib.mkIf (config.gimbal.swap.mode == "hibernate") 16;
   gimbal.swap.resumeOffset = lib.mkIf (config.gimbal.swap.mode == "hibernate") 1083354;
