@@ -72,5 +72,14 @@
       };
 
       packages.${system}.installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
+
+      # N6: the NixOS VM test that replaces the Ubuntu canary. Run with
+      #   nix build .#checks.x86_64-linux.gimbal-session
+      checks.${system}.gimbal-session = import ./checks/gimbal-session.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        gimbalSessionPkg = gimbal-session.packages.${system}.gimbal-session;
+        gimbalSessionModule = gimbal-session.nixosModules.default;
+        mangoPkg = mango.packages.${system}.mango;
+      };
     };
 }
