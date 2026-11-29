@@ -14,7 +14,15 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, ... }:
+  # Handoff 05: the `nixos` branch is local-only until Kyle pushes it. The
+  # test VM has the repo mirrored at this exact path, so `git+file:` resolves
+  # there. After the push, switch to github:Kcanady21/gimbal-session/nixos.
+  inputs.gimbal-session = {
+    url = "git+file:///home/kyle/Documents/03.)%20Code-Projects/gimbal-session?ref=nixos";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.mango.follows = "mango";
+  };
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -32,6 +40,13 @@
         { home-manager.sharedModules = [ mango.hmModules.mango ]; }
         ./user.nix
         mango.nixosModules.mango
+        gimbal-session.nixosModules.default
+        # Enabled for both the VM and installed profiles. The compositor is the
+        # same Mango fork package home-manager uses.
+        ({ config, ... }: {
+          gimbal.session.enable = true;
+          gimbal.session.compositor = config.programs.mango.package;
+        })
         ./desktop/mango.nix
         ./desktop/noctalia.nix
         ./desktop/files.nix

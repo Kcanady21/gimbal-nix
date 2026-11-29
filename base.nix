@@ -28,6 +28,9 @@
   users.users.${config.gimbal.user} = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" "render" ];
+    # Syncthing (and gimbal-session's user units) need the user manager to
+    # be running before login, as it was on the Ubuntu desktop.
+    linger = true;
   };
 
   environment.systemPackages = with pkgs; [ git vim htop curl wget pciutils usbutils file tree ];

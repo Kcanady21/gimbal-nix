@@ -40,6 +40,30 @@
         "type": "github"
       }
     },
+    "gimbal-session": {
+      "inputs": {
+        "mango": [
+          "mango"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795961191,
+        "narHash": "sha256-AMof69zMJ6iEO0fenK6MK6UPXoA8zZiy1N//jJ6QbD4=",
+        "ref": "nixos",
+        "rev": "b0cd6d132143570d0cbe01f29b756d44ea66418a",
+        "revCount": 73,
+        "type": "git",
+        "url": "file:///home/kyle/Documents/03.%29%20Code-Projects/gimbal-session"
+      },
+      "original": {
+        "ref": "nixos",
+        "type": "git",
+        "url": "file:///home/kyle/Documents/03.%29%20Code-Projects/gimbal-session"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -132,6 +156,7 @@
     },
     "root": {
       "inputs": {
+        "gimbal-session": "gimbal-session",
         "home-manager": "home-manager",
         "mango": "mango",
         "nixpkgs": "nixpkgs",
