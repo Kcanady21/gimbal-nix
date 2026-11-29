@@ -34,6 +34,7 @@
         mango.nixosModules.mango
         ./desktop/mango.nix
         ./desktop/noctalia.nix
+        ./desktop/files.nix
         ./storage.nix
         ./swap.nix
       ];

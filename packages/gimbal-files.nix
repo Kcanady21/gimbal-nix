@@ -2,10 +2,10 @@
 , gtk4, libadwaita, libglvnd, glib, wayland, cairo, gdk-pixbuf, graphene, pango }:
 stdenv.mkDerivation {
   pname = "gimbal-files";
-  version = "0.1.7";
+  version = "0.1.8";
   src = fetchurl {
-    url = "https://kcanady21.github.io/gimbal-files/apt/pool/main/g/gimbal-files/gimbal-files_0.1.7_amd64.deb";
-    sha256 = "1d7b9ecf3f7b4b3bda8815d79ea1ff9bc31fe433df36f07fc13efa45cbb59c24";
+    url = "https://kcanady21.github.io/gimbal-files/apt/pool/main/g/gimbal-files/gimbal-files_0.1.8_amd64.deb";
+    sha256 = "a84bd35035a3e2a7a5b14b2d137ab38e258befb342aa51811d39b670729586c3";
   };
   nativeBuildInputs = [ dpkg autoPatchelfHook wrapGAppsHook4 ];
   buildInputs = [ stdenv.cc.cc.lib gtk4 libadwaita libglvnd glib wayland cairo gdk-pixbuf graphene pango ];
@@ -14,8 +14,11 @@ stdenv.mkDerivation {
     runHook preInstall
     mkdir -p "$out"
     cp -a usr/bin usr/share "$out/"
-    substituteInPlace "$out"/share/dbus-1/services/*.service \
-      --replace-quiet /usr/bin/ "$out/bin/"
+    services="$out/share/dbus-1/services"
+    mv "$services/io.github.kcanady21.GimbalFiles.FileManager1.service" \
+      "$services/org.freedesktop.FileManager1.service"
+    substituteInPlace "$services"/*.service \
+      --replace-fail /usr/bin/ "$out/bin/"
     runHook postInstall
   '';
 }
