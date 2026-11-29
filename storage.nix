@@ -18,6 +18,8 @@ in
 
     services.snapper = lib.mkIf snapshots {
       snapshotRootOnBoot = false;
+      snapshotInterval = "daily";
+      persistentTimer = true;
       configs.home = {
         SUBVOLUME = "/home";
         FSTYPE = "btrfs";
@@ -25,7 +27,7 @@ in
         TIMELINE_CLEANUP = true;
         # Keep the retention maxima and allow cleanup to prune below them
         # when the snapshots' exclusive space exceeds SPACE_LIMIT.
-        TIMELINE_LIMIT_HOURLY = "0-6";
+        TIMELINE_LIMIT_HOURLY = 0;
         TIMELINE_LIMIT_DAILY = "0-7";
         TIMELINE_LIMIT_WEEKLY = "0-4";
         TIMELINE_LIMIT_MONTHLY = 0;
