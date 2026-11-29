@@ -1,6 +1,9 @@
 {
   description = "Gimbal OS on NixOS";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+  # To refresh Mesa and Linux firmware, run `nix flake update nixpkgs-unstable`,
+  # then deploy the new system generation.
+  inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.home-manager = {
     # TODO: When release-26.11 exists, switch to it, run nix flake update home-manager, and redeploy.
     url = "github:nix-community/home-manager";
@@ -11,11 +14,20 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, home-manager, mango, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, ... }:
     let
       system = "x86_64-linux";
+      rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
       desktopModules = [
         ./base.nix
+        ({ lib, ... }: {
+          hardware.graphics = {
+            package = rollingPkgs.mesa;
+            package32 = rollingPkgs.pkgsi686Linux.mesa;
+          };
+          hardware.enableRedistributableFirmware = lib.mkDefault true;
+          nixpkgs.overlays = [ (_: _: { inherit (rollingPkgs) linux-firmware; }) ];
+        })
         home-manager.nixosModules.home-manager
         { home-manager.sharedModules = [ mango.hmModules.mango ]; }
         ./user.nix
