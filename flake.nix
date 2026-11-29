@@ -14,6 +14,7 @@
         ./configuration.nix
         mango.nixosModules.mango
         ./desktop/mango.nix
+        ./desktop/noctalia.nix
       ];
     };
   };

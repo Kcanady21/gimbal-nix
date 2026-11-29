@@ -1,7 +1,4 @@
-{ config, lib, pkgs, ... }:
-let
-  mango = lib.getExe config.programs.mango.package;
-in
+{ pkgs, ... }:
 {
   programs.mango.enable = true;
   # The fork module supplies the GTK and wlr portals, with wlr selected for ScreenCast.
@@ -26,17 +23,4 @@ in
     "C /home/kyle/.config/mango/noctalia.conf 0644 kyle users - ${./mango/noctalia.conf}"
     "C /home/kyle/.config/mango/scripts/switch-layout.sh 0755 kyle users - ${./mango/scripts/switch-layout.sh}"
   ];
-
-  # Start the VM desktop directly for the compositor bring-up in H1.
-  services.greetd = {
-    enable = true;
-    useTextGreeter = true;
-    settings = {
-      initial_session = {
-        command = mango;
-        user = "kyle";
-      };
-      default_session.command = "${pkgs.greetd}/bin/agreety --cmd ${mango}";
-    };
-  };
 }

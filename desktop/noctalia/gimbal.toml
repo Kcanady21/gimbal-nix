@@ -1,0 +1,38 @@
+# Gimbal OS defaults. Your own settings (Noctalia's Settings panel) override these.
+[shell]
+polkit_agent = true   # Noctalia's authentication prompt for pkexec/polkit (none runs otherwise)
+
+[theme.templates]
+# Recolour GTK apps (Thunar etc.) with Noctalia's palette: writes ~/.config/gtk-{3,4}.0/noctalia.css,
+# imports it into gtk.css and sets gtk-theme adw-gtk3[-dark] + color-scheme (templates/gtk/apply.sh).
+builtin_ids = ["gtk3", "gtk4"]
+
+# Power menu actions for the Mango session.
+[[shell.session.actions]]
+action = "lock"
+shortcut = "1"
+
+[[shell.session.actions]]
+action = "logout"
+command = "mmsg dispatch quit"
+shortcut = "2"
+
+[[shell.session.actions]]
+action = "lock_and_suspend"
+shortcut = "3"
+
+[[shell.session.actions]]
+action = "custom"
+label = "Hibernate"
+glyph = "hibernate"
+command = "systemctl hibernate"
+shortcut = "4"
+
+[[shell.session.actions]]
+action = "reboot"
+shortcut = "5"
+
+[[shell.session.actions]]
+action = "shutdown"
+shortcut = "6"
+variant = "destructive"
