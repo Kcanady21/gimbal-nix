@@ -1,11 +1,13 @@
 # Gimbal OS defaults. Your own settings (Noctalia's Settings panel) override these.
 [shell]
 polkit_agent = true   # Noctalia's authentication prompt for pkexec/polkit (none runs otherwise)
+telemetry_enabled = false
 
 [theme.templates]
-# Recolour GTK apps (Thunar etc.) with Noctalia's palette: writes ~/.config/gtk-{3,4}.0/noctalia.css,
+# Recolour Mango and GTK apps with Noctalia's palette.
+# The GTK templates write ~/.config/gtk-{3,4}.0/noctalia.css,
 # imports it into gtk.css and sets gtk-theme adw-gtk3[-dark] + color-scheme (templates/gtk/apply.sh).
-builtin_ids = ["gtk3", "gtk4"]
+builtin_ids = ["mango", "gtk3", "gtk4"]
 
 # Power menu actions for the Mango session.
 [[shell.session.actions]]

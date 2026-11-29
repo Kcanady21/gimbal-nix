@@ -15,6 +15,13 @@
   };
 
   environment.systemPackages = [ pkgs.adw-gtk3 ];
-  home-manager.users.${config.gimbal.user}.xdg.configFile."noctalia/gimbal.toml".source =
-    ./noctalia/gimbal.toml;
+  home-manager.users.${config.gimbal.user} = { config, ... }: {
+    xdg.configFile."noctalia/gimbal.toml".text = builtins.readFile ./noctalia/gimbal.toml + ''
+
+      [wallpaper.default]
+      path = "${./noctalia/wallhaven-9oe8yd.jpg}"
+    '';
+
+    home.file."${config.xdg.stateHome}/noctalia/.setup-complete".text = "";
+  };
 }
