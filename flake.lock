@@ -50,11 +50,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795964924,
-        "narHash": "sha256-dXM7vliYrZRVJUiPOvKEPsqTit7eu6IkpxGUVWNC1sc=",
+        "lastModified": 1795964940,
+        "narHash": "sha256-8iGiZnRKMsnOOswnoZqAeLPRmxsnDGK3uRGZsGrMsWA=",
         "ref": "nixos",
-        "rev": "794582c2b187b149dfcfbb300856f1856ddb60d6",
-        "revCount": 74,
+        "rev": "1b7d2c0bc946bc43cbaa851a5e8ab11fb1cc4da9",
+        "revCount": 75,
         "type": "git",
         "url": "file:///home/kyle/Documents/03.%29%20Code-Projects/gimbal-session"
       },
