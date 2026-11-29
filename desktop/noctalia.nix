@@ -1,4 +1,11 @@
 { config, pkgs, ... }:
+let
+  plugins = pkgs.applyPatches {
+    name = "gimbal-noctalia-plugins";
+    src = ./noctalia/plugins;
+    patches = [ ./noctalia/mango-displays-monitor-identity.patch ];
+  };
+in
 {
   programs.noctalia.enable = true;
 
@@ -29,7 +36,7 @@
       [[plugins.source]]
       name = "gimbal"
       kind = "path"
-      location = "${./noctalia/plugins}"
+      location = "${plugins}"
 
       [wallpaper.default]
       path = "${./noctalia/wallhaven-9oe8yd.jpg}"
