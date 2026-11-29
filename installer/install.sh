@@ -155,11 +155,12 @@ curl -fsS --max-time 15 -o /dev/null https://cache.nixos.org/nix-cache-info ||
 if [[ -z $snapshots ]]; then
   cat <<'PROMPT'
 
-Snapshots save automatic copies of your home folder (your files and app
-settings), hourly, daily and weekly, so you can recover a deleted file or an
-earlier version. You can undo Gimbal OS updates from the boot menu. Snapshots
-stay on this disk and cannot protect against disk failure. Gimbal prunes
-eligible snapshots to keep their space usage around 1% of the filesystem.
+Snapshots save a copy of your home folder (your files and app settings) once
+a day, so you can get back a file you deleted or an earlier version of it.
+Daily copies are kept for a week and weekly ones for a month. Snapshots
+don't cover the system itself: every Gimbal OS update can already be undone
+from the boot menu. Snapshots stay on this same disk, so they don't protect
+against a failed disk. Gimbal keeps their space around 1% of the disk.
 PROMPT
   while [[ -z $snapshots ]]; do
     printf 'Turn on snapshots? [y/N] '
