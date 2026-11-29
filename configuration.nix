@@ -26,7 +26,8 @@
     (_: { options = [ "compress=zstd:1" "noatime" ]; })
   // {
     "/swap" = lib.mkIf (config.gimbal.swap.mode == "hibernate") {
-      device = "/dev/disk/by-label/gimbal";
+      # The VM's @swap and @ subvolumes share the Btrfs filesystem UUID.
+      inherit (config.fileSystems."/") device;
       fsType = "btrfs";
       options = [ "subvol=@swap" "noatime" ];
     };
