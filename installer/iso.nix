@@ -1,5 +1,13 @@
 { modulesPath, pkgs, gimbalSource, gimbalRev, gimbalRevDate, gimbalInterface
 , gimbalInputSources, ... }:
+let
+  # Vendor downloads hosted on GitHub. A fallback install has GitHub blocked,
+  # and these are not in cache.nixos.org, so carry them on the ISO.
+  vendorSources = [
+    (pkgs.callPackage ../packages/zen.nix { }).src
+    (pkgs.callPackage ../packages/artcraft-launcher.nix { }).src
+  ];
+in
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
@@ -18,6 +26,8 @@
   # store and fetches nothing from GitHub.
   environment.etc."gimbal-flake-input-sources".text =
     pkgs.lib.concatMapStringsSep "\n" (path: "${path}") gimbalInputSources;
+  environment.etc."gimbal-vendor-sources".text =
+    pkgs.lib.concatMapStringsSep "\n" (path: "${path}") vendorSources;
   environment.systemPackages = [
     # The minimal ISO does not ship cryptsetup; the encryption path needs it.
     pkgs.cryptsetup
