@@ -27,4 +27,13 @@
   };
   services.qemuGuest.enable = true;
 
+  # Test VM only: agents work over SSH, which Noctalia doesn't count as
+  # activity, so idle sleep would suspend the VM mid-task. Keep the screen-off
+  # and lock steps from gimbal.toml so the VM still exercises them. Noctalia
+  # reads every *.toml in its config dir; this one sorts after gimbal.toml.
+  home-manager.users.${config.gimbal.user}.xdg.configFile."noctalia/vm.toml".text = ''
+    [idle.behavior.lock-and-suspend]
+    enabled = false
+  '';
+
 }
