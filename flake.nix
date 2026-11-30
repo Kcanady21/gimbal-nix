@@ -48,6 +48,19 @@
           compare it with GitHub's `stable`, and an uncommitted tree has no
           such commit. Commit the changes first.
         '');
+      # An offline fallback install pins every input by NAR hash, so the ISO
+      # must carry every input's source. Otherwise the installer would have to
+      # fetch them from GitHub, which is exactly what the fallback avoids.
+      installerInputSources =
+        map (input: input.outPath) [
+          nixpkgs
+          nixpkgs-unstable
+          home-manager
+          mango
+          gimbal-session
+          gimbal-files
+          nixos-hardware
+        ];
       desktopModules = [
         ./encryption.nix
         ./base.nix
@@ -118,6 +131,7 @@
           gimbalRev = installerRev;
           gimbalRevDate = self.lastModified or 0;
           gimbalInterface = self.lib.installerInterface;
+          gimbalInputSources = installerInputSources;
         };
         modules = [ ./installer/iso.nix ];
       };

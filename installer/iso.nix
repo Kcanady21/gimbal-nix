@@ -1,4 +1,5 @@
-{ modulesPath, pkgs, gimbalSource, gimbalRev, gimbalRevDate, gimbalInterface, ... }:
+{ modulesPath, pkgs, gimbalSource, gimbalRev, gimbalRevDate, gimbalInterface
+, gimbalInputSources, ... }:
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
@@ -12,6 +13,11 @@
   boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
   image.fileName = "gimbal-installer-x86_64.iso";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  # The fallback lock pins every flake input by NAR hash. This file keeps each
+  # input's source in the ISO closure, so a fallback install finds them in the
+  # store and fetches nothing from GitHub.
+  environment.etc."gimbal-flake-input-sources".text =
+    pkgs.lib.concatMapStringsSep "\n" (path: "${path}") gimbalInputSources;
   environment.systemPackages = [
     # The minimal ISO does not ship cryptsetup; the encryption path needs it.
     pkgs.cryptsetup
