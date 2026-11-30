@@ -687,7 +687,7 @@ fi
 # the installed system can rebuild without the update source. This is what T1
 # checks with GitHub blocked.
 nix --extra-experimental-features "nix-command flakes" \
-  flake archive --to /mnt "$config_dir" >/dev/null
+  flake archive --to /mnt --no-check-sigs "$config_dir" >/dev/null
 
 nixos-install --no-root-passwd --flake "path:$config_dir#gimbal"
 if [[ $profile == laptop ]]; then
