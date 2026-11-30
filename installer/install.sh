@@ -354,6 +354,65 @@ check_disk
 curl -fsS --max-time 15 -o /dev/null https://cache.nixos.org/nix-cache-info ||
   die "Connect to the internet before installing. Use nmtui for Wi-Fi."
 
+# Handoff 10 A4: where does this install get Gimbal OS?
+#
+# Installed systems follow GitHub `stable`. If GitHub is reachable, its
+# installer interface matches this ISO and its commit is not older, install
+# that. Otherwise install the ISO's own copy; the installed flake still points
+# at `stable`, so the next update comes from there.
+#
+# GIMBAL_FLAKE_URL replaces the GitHub URL for tests (for example a local Git
+# server). A normal install never needs it.
+gimbal_url=${GIMBAL_FLAKE_URL:-github:Kcanady21/gimbal-nix/stable}
+iso_rev=${GIMBAL_REV:-}
+iso_rev_date=${GIMBAL_REV_DATE:-0}
+iso_interface=${GIMBAL_INTERFACE:-}
+[[ $iso_rev =~ ^[0-9a-f]{40}$ ]] ||
+  die "This installer does not know which Gimbal OS commit it was built from. Use an ISO built from a clean commit."
+[[ $iso_interface =~ ^[0-9]+$ ]] ||
+  die "This installer does not know its installer interface. Use an ISO built from a clean commit."
+iso_short=${iso_rev:0:7}
+iso_date=$(date -u -d "@$iso_rev_date" +%F 2>/dev/null || printf 'unknown')
+source_phrase=GitHub
+if [[ -n ${GIMBAL_FLAKE_URL:-} ]]; then
+  source_phrase="the update source ($gimbal_url)"
+fi
+
+use_github=false
+remote_rev=
+remote_date=
+fallback_reason=
+if metadata=$(timeout 30 nix --extra-experimental-features "nix-command flakes" \
+    flake metadata --json -- "$gimbal_url" 2>/dev/null); then
+  remote_rev=$(jq -r '.locked.rev // empty' <<<"$metadata")
+  remote_date=$(jq -r '.locked.lastModified // empty' <<<"$metadata")
+  resolved=$(jq -r '.url // empty' <<<"$metadata")
+  if [[ -z $remote_rev || -z $resolved ]]; then
+    fallback_reason="The update source did not report a commit"
+  elif ! remote_interface=$(timeout 30 nix --extra-experimental-features "nix-command flakes" \
+        eval --json -- "$resolved#lib.installerInterface" 2>/dev/null); then
+    fallback_reason="The update source's installer interface could not be read"
+  elif [[ $remote_interface != "$iso_interface" ]]; then
+    fallback_reason="The update source needs installer interface $remote_interface, but this ISO has $iso_interface"
+  elif [[ -n $remote_date && $remote_date =~ ^[0-9]+$ && $remote_date -lt $iso_rev_date ]]; then
+    fallback_reason="The newest Gimbal OS (${remote_rev:0:7}, $(date -u -d "@$remote_date" +%F 2>/dev/null || printf 'unknown')) is older than this ISO ($iso_short, $iso_date)"
+  else
+    use_github=true
+  fi
+else
+  fallback_reason="GitHub couldn't be reached"
+fi
+
+if $use_github; then
+  printf 'Installing Gimbal OS %s (%s) from %s. This ISO has %s.\n' \
+    "${remote_rev:0:7}" \
+    "$(date -u -d "@${remote_date:-0}" +%F 2>/dev/null || printf 'unknown')" \
+    "$source_phrase" "$iso_short"
+else
+  printf '%s: installing Gimbal OS %s from this ISO. Updates will come from %s later.\n' \
+    "$fallback_reason" "$iso_short" "$source_phrase"
+fi
+
 # Handoff 08 B1: first question, before the snapshots/encryption prompts and
 # before any password or passphrase. Switching the console here means every
 # later secret is typed in the chosen layout.
@@ -494,10 +553,6 @@ fi
 
 nixos-generate-config --root /mnt
 config_dir=/mnt/etc/nixos
-mkdir "$config_dir/gimbal"
-tar -C "$source_dir" --exclude=.git --exclude=result --exclude='result-*' -cf - . |
-  tar -C "$config_dir/gimbal" --no-same-owner -xf -
-chmod -R u+w "$config_dir/gimbal"
 raze_setting=
 if [[ -n $raze_source ]]; then
   mkdir "$config_dir/raze-source"
@@ -530,8 +585,12 @@ else
   mk_call="gimbal.lib.mkInstalledSystem ./configuration.nix"
 fi
 cat > "$config_dir/flake.nix" <<NIX
+# Gimbal OS. Installed systems follow this input, normally the \`stable\`
+# branch on GitHub. Update with:
+#   nix flake update gimbal --flake /etc/nixos
+#   nixos-rebuild switch --flake /etc/nixos#gimbal
 {
-  inputs.gimbal.url = "path:./gimbal";
+  inputs.gimbal.url = "$gimbal_url";
   outputs = { gimbal, ... }: {
     nixosConfigurations.gimbal = $mk_call;
   };
@@ -553,7 +612,83 @@ cat > "$config_dir/configuration.nix" <<NIX
   $luks_settings
 }
 NIX
-nix --extra-experimental-features "nix-command flakes" flake lock "path:$config_dir"
+
+# Online: lock the input to the commit checked above (and its whole input
+# graph) from the network. The lock's `original` keeps following `stable`.
+#
+# Fallback: build the lock from the ISO's own flake.lock. That pins every
+# input, and the `gimbal` node claims this ISO's commit with the NAR hash of
+# the source store path that is already in the live system's store, so
+# installing it needs no fetch from the blocked update source.
+if $use_github; then
+  nix --extra-experimental-features "nix-command flakes" flake lock "path:$config_dir"
+  locked_rev=$(jq -r '.nodes.gimbal.locked.rev // empty' "$config_dir/flake.lock")
+  [[ -n $locked_rev ]] || die "Could not lock the Gimbal OS input."
+else
+  narrhash=$(nix --extra-experimental-features "nix-command flakes" hash path --sri "$source_dir")
+  case "$gimbal_url" in
+    github:*)
+      spec=${gimbal_url#github:}
+      owner=${spec%%/*}
+      rest=${spec#*/}
+      repo=${rest%%/*}
+      ref=
+      if [[ $rest == */* ]]; then ref=${rest#*/}; fi
+      [[ $repo =~ ^[A-Za-z0-9._-]+$ ]] ||
+        die "Could not read the GitHub repository from $gimbal_url."
+      fallback_locked=$(jq -nc \
+        --arg rev "$iso_rev" --arg nar "$narhash" --arg owner "$owner" --arg repo "$repo" \
+        '{type: "github", owner: $owner, repo: $repo, rev: $rev, narHash: $nar}')
+      fallback_original=$(jq -nc \
+        --arg owner "$owner" --arg repo "$repo" --arg ref "$ref" \
+        '{type: "github", owner: $owner, repo: $repo}
+         + (if $ref == "" then {} else {ref: $ref} end)')
+      ;;
+    git+http://*|git+https://*)
+      base=${gimbal_url%%\?*}
+      query=
+      if [[ $gimbal_url == *\?* ]]; then query=${gimbal_url#*\?}; fi
+      ref=
+      for pair in ${query//&/ }; do
+        if [[ $pair == ref=* ]]; then ref=${pair#ref=}; fi
+      done
+      [[ -n $ref ]] || die "GIMBAL_FLAKE_URL needs a ?ref= for the offline fallback."
+      fallback_locked=$(jq -nc \
+        --arg rev "$iso_rev" --arg nar "$narhash" --arg url "${base#git+}" --arg ref "$ref" \
+        --argjson modified "$iso_rev_date" \
+        '{type: "git", url: $url, ref: $ref, rev: $rev, narHash: $nar, lastModified: $modified}')
+      fallback_original=$(jq -nc --arg url "$base" --arg ref "$ref" \
+        '{type: "git", url: $url, ref: $ref}')
+      ;;
+    *)
+      die "GIMBAL_FLAKE_URL=$gimbal_url cannot be used for the offline fallback (use GitHub or git+http)."
+      ;;
+  esac
+  jq --argjson locked "$fallback_locked" --argjson original "$fallback_original" '
+    . as $src
+    | .nodes = ($src.nodes | with_entries(select(.key != $src.root)))
+    | .nodes |= with_entries(
+        if .value.inputs then
+          .value.inputs |= with_entries(
+            if (.value | type) == "array" then .value = (["gimbal"] + .value) else . end)
+        else . end)
+    | .nodes.gimbal = {
+        inputs: ($src.nodes[$src.root].inputs // {}),
+        locked: $locked,
+        original: $original
+      }
+    | .nodes.root = { inputs: { gimbal: "gimbal" } }
+  ' "$source_dir/flake.lock" > "$config_dir/flake.lock"
+  jq -e . "$config_dir/flake.lock" >/dev/null ||
+    die "Could not write the fallback flake.lock."
+fi
+
+# Put the flake and every locked input source in the installed store too, so
+# the installed system can rebuild without the update source. This is what T1
+# checks with GitHub blocked.
+nix --extra-experimental-features "nix-command flakes" \
+  flake archive --to /mnt "$config_dir" >/dev/null
+
 nixos-install --no-root-passwd --flake "path:$config_dir#gimbal"
 if [[ $profile == laptop ]]; then
   ln -sfn /etc/zoneinfo/America/New_York /mnt/etc/localtime
