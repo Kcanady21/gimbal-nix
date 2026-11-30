@@ -6,6 +6,7 @@ usage() {
   cat <<'HELP'
 Usage: gimbal-install --disk DISK [--profile laptop|desktop]
                       [--user USER] [--hostname HOST] [--swap-gib N]
+                      [--keyboard LAYOUT[:VARIANT]]
                       [--snapshots yes|no] [--encrypt yes|no]
                       [--raze-source DIRECTORY]
                       [--plan] [--allow-removable]
@@ -13,6 +14,9 @@ Usage: gimbal-install --disk DISK [--profile laptop|desktop]
 This installer uses an entire disk and requires UEFI and internet access.
 The laptop profile uses a Btrfs swap file and zswap for hibernation.
 The desktop profile uses zram. Both suggest the detected RAM size rounded up.
+The installer asks for the keyboard layout before anything secret is typed;
+Enter selects US QWERTY. --keyboard skips that menu (for example us or
+us:workman) and is required for a scripted install.
 With --plan, snapshots default to no and encryption defaults to yes unless
 --snapshots yes or --encrypt no is supplied.
 Removable disks and the installer media are refused as targets; pass
@@ -21,6 +25,124 @@ HELP
 }
 
 die() { printf 'gimbal-install: %s\n' "$*" >&2; exit 1; }
+
+# Handoff 08 B1: keyboard layout selection.
+#
+# The live ISO boots in US QWERTY. The first question switches the console so
+# the login password and the LUKS passphrase are typed in the chosen layout.
+# The choice is written into configuration.nix and reaches the X server, the
+# console, the initrd, the greeter and Mango through gimbal.keyboard.*.
+xkb_dir=${GIMBAL_XKB_DIR:-/usr/share/X11/xkb}
+
+# Check a name in xkeyboard-config's evdev.lst. For a variant, layout ties it
+# to the layout (the second column is "layout:"). On a live ISO the file is
+# always present; if it is not, ckbcomp still rejects an unknown layout.
+xkb_list_has() {
+  local section=$1 name=$2 layout=${3:-}
+  [[ -r $xkb_dir/rules/evdev.lst ]] || return 0
+  awk -v section="! $section" -v name="$name" -v layout="$layout" '
+    $0 == section { inside = 1; next }
+    /^!/ { inside = 0 }
+    inside && $1 == name {
+      if (layout == "" || $2 == layout ":") found = 1
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$xkb_dir/rules/evdev.lst"
+}
+
+keyboard_valid() {
+  local layout=$1 variant=$2
+  [[ $layout =~ ^[a-z0-9_+-]+$ ]] || return 1
+  [[ -z $variant || $variant =~ ^[a-z0-9_+-]+$ ]] || return 1
+  if [[ -r $xkb_dir/rules/evdev.lst ]]; then
+    xkb_list_has layout "$layout" || return 1
+    [[ -z $variant ]] || xkb_list_has variant "$variant" "$layout" || return 1
+    return 0
+  fi
+  # No list available (for example running the script outside the ISO): let
+  # ckbcomp reject an unknown layout, and treat its unknown-variant warning
+  # as a rejection too.
+  local err
+  err=$(ckbcomp -model pc105 -layout "$layout" -option '' -variant "$variant" 2>&1 >/dev/null) || return 1
+  [[ $err != *"WARNING"* && $err != *"Can not find"* ]]
+}
+
+keyboard_spec() {
+  local layout=$1 variant=$2
+  if [[ -n $variant ]]; then printf '%s:%s' "$layout" "$variant"; else printf '%s' "$layout"; fi
+}
+
+keyboard_name() {
+  local layout=$1 variant=$2
+  case "$layout:$variant" in
+    us:)                                  printf 'US QWERTY' ;;
+    us:workman)                           printf 'US Workman' ;;
+    us:dvorak)                            printf 'US Dvorak' ;;
+    us:colemak)                           printf 'US Colemak' ;;
+    gb:)                                  printf 'UK' ;;
+    de:)                                  printf 'German' ;;
+    fr:)                                  printf 'French' ;;
+    es:)                                  printf 'Spanish' ;;
+    *)
+      if [[ -n $variant ]]; then printf '%s (%s)' "$layout" "$variant"; else printf '%s' "$layout"; fi ;;
+  esac
+}
+
+# Generate the console keymap exactly as console.useXkbConfig does (same
+# ckbcomp, model and empty XKB options) and load it into the live console.
+apply_keyboard() {
+  local layout=$1 variant=$2
+  ckbcomp -model pc105 -layout "$layout" -option '' -variant "$variant" 2>/dev/null |
+    loadkeys - >/dev/null
+}
+
+ask_other_keyboard() {
+  while :; do
+    printf 'XKB layout (for example de): '
+    read -r layout || die "Cancelled."
+    printf 'XKB variant (optional, for example nodeadkeys): '
+    read -r variant || die "Cancelled."
+    if keyboard_valid "$layout" "$variant"; then return 0; fi
+    printf 'Unknown layout or variant "%s". Try again.\n' "$(keyboard_spec "$layout" "$variant")"
+  done
+}
+
+ask_keyboard() {
+  local choice
+  cat <<'PROMPT'
+
+Choose the keyboard layout. Press Enter for US QWERTY. The digits are on the
+same keys in every layout below, so the number works whatever the keyboard.
+  1) US QWERTY
+  2) US Workman
+  3) US Dvorak
+  4) US Colemak
+  5) UK
+  6) German
+  7) French
+  8) Spanish
+  9) Other
+PROMPT
+  while :; do
+    printf 'Keyboard layout [1]: '
+    read -r choice || die "Cancelled."
+    case "${choice:-1}" in
+      1) layout=us; variant=; break ;;
+      2) layout=us; variant=workman; break ;;
+      3) layout=us; variant=dvorak; break ;;
+      4) layout=us; variant=colemak; break ;;
+      5) layout=gb; variant=; break ;;
+      6) layout=de; variant=; break ;;
+      7) layout=fr; variant=; break ;;
+      8) layout=es; variant=; break ;;
+      9) ask_other_keyboard; break ;;
+      *) printf 'Enter a number from 1 to 9.\n' ;;
+    esac
+  done
+  keyboard=$(keyboard_spec "$layout" "$variant")
+  apply_keyboard "$layout" "$variant" || die "Could not load the $layout keyboard layout."
+  printf 'Keyboard layout: %s (%s)\n' "$(keyboard_name "$layout" "$variant")" "$keyboard"
+}
 
 # Resolve the whole disk that backs the live installer media (normally the
 # /iso mount). With the "copytoram" boot entry /iso is absent and this returns
@@ -106,6 +228,7 @@ profile=laptop
 username=kyle
 hostname=
 swap_gib=
+keyboard=
 snapshots=
 encrypt=
 raze_source=
@@ -114,7 +237,7 @@ allow_removable=false
 formatted=false
 while (($#)); do
   case "$1" in
-    --disk|--profile|--user|--hostname|--swap-gib|--snapshots|--encrypt|--raze-source)
+    --disk|--profile|--user|--hostname|--swap-gib|--keyboard|--snapshots|--encrypt|--raze-source)
       (($# >= 2)) || die "Missing value for $1."
       case "$1" in
         --disk) disk=$2 ;;
@@ -122,6 +245,7 @@ while (($#)); do
         --user) username=$2 ;;
         --hostname) hostname=$2 ;;
         --swap-gib) swap_gib=$2 ;;
+        --keyboard) keyboard=$2 ;;
         --snapshots)
           [[ $2 == yes || $2 == no ]] || die "Choose --snapshots yes or no."
           snapshots=$2 ;;
@@ -142,6 +266,15 @@ done
 hostname=${hostname:-gimbal-$profile}
 [[ $username =~ ^[a-z_][a-z0-9_-]{0,30}$ && $username != root ]] || die "Invalid username."
 [[ $hostname =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || die "Invalid hostname."
+# Validate --keyboard even with --plan, so a made-up layout is refused before
+# any disk work. Without the option the interactive menu chooses it later.
+if [[ -n $keyboard ]]; then
+  layout=${keyboard%%:*}
+  if [[ $keyboard == *:* ]]; then variant=${keyboard#*:}; else variant=; fi
+  keyboard_valid "$layout" "$variant" ||
+    die "Unknown keyboard layout '$keyboard'. Use LAYOUT or LAYOUT:VARIANT, for example us or us:workman."
+  keyboard=$(keyboard_spec "$layout" "$variant")
+fi
 [[ -n $disk ]] || die "Select a whole disk using --disk. Run lsblk to list disks."
 disk=$(realpath -e -- "$disk") || die "Disk does not exist."
 [[ -b $disk && $(lsblk -dnro TYPE "$disk") == disk ]] || die "$disk is not a whole disk."
@@ -193,7 +326,7 @@ if [[ $profile == laptop ]]; then
 fi
 
 lsblk -d -o NAME,SIZE,MODEL,SERIAL "$disk"
-printf 'Profile: %s\nHost: %s\nUser: %s\nDetected RAM: %s GiB (rounded up)\nSwap: %s GiB\nKeyboard layout: US Workman\n' \
+printf 'Profile: %s\nHost: %s\nUser: %s\nDetected RAM: %s GiB (rounded up)\nSwap: %s GiB\n' \
   "$profile" "$hostname" "$username" "$ram_gib" "$swap_gib"
 if [[ -n $hardware_profile ]]; then
   printf 'Hardware profile: %s\n' "$hardware_profile"
@@ -201,6 +334,10 @@ else
   printf 'Hardware profile: none (no Framework 13 hardware module for this machine)\n'
 fi
 if $plan; then
+  # --plan is not interactive; show the layout a real install would start
+  # with. Without --keyboard that is the menu default, US QWERTY.
+  if [[ -z $keyboard ]]; then keyboard=us; layout=us; variant=; fi
+  printf 'Keyboard layout: %s (%s)\n' "$(keyboard_name "$layout" "$variant")" "$keyboard"
   printf 'Home snapshots: %s\n' "${snapshots:-no}"
   printf 'Encryption: %s\n' "${encrypt:-yes}"
   exit
@@ -216,6 +353,16 @@ source_dir=${GIMBAL_SOURCE:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pw
 check_disk
 curl -fsS --max-time 15 -o /dev/null https://cache.nixos.org/nix-cache-info ||
   die "Connect to the internet before installing. Use nmtui for Wi-Fi."
+
+# Handoff 08 B1: first question, before the snapshots/encryption prompts and
+# before any password or passphrase. Switching the console here means every
+# later secret is typed in the chosen layout.
+if [[ -z $keyboard ]]; then
+  ask_keyboard
+else
+  apply_keyboard "$layout" "$variant" || die "Could not load the $layout keyboard layout."
+  printf 'Keyboard layout: %s (%s)\n' "$(keyboard_name "$layout" "$variant")" "$keyboard"
+fi
 
 if [[ -z $snapshots ]]; then
   cat <<'PROMPT'
@@ -395,6 +542,8 @@ cat > "$config_dir/configuration.nix" <<NIX
   imports = [ ./hardware-configuration.nix ];
   networking.hostName = "$hostname";
   gimbal.user = "$username";
+  gimbal.keyboard.layout = "$layout";
+  gimbal.keyboard.variant = "$variant";
   gimbal.snapshots.enable = $snapshots_enabled;
   gimbal.encryption.enable = $encryption_enabled;
   gimbal.swap.mode = "$mode";

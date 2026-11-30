@@ -1,6 +1,13 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 let
   mangoPackage = config.programs.mango.package;
+  keyboard = config.gimbal.keyboard;
+  # Keep the layout in one place: keyboard.nix owns it, Mango reads it here.
+  xkbRules =
+    "xkb_rules_layout=${keyboard.layout}\n"
+    + lib.optionalString (keyboard.variant != "") "xkb_rules_variant=${keyboard.variant}\n";
+  mangoConfig = lib.replaceStrings [ "#KEYBOARD_LAYOUT#" ] [ xkbRules ]
+    (builtins.readFile ./mango/config.conf);
 in
 {
   programs.mango.enable = true;
@@ -31,7 +38,7 @@ in
       enable = true;
       package = mangoPackage;
       systemd.enable = false;
-      extraConfig = builtins.readFile ./mango/config.conf;
+      extraConfig = mangoConfig;
     };
 
     xdg.configFile."mango/scripts/switch-layout.sh" = {

@@ -3,6 +3,11 @@
 {
   boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
 
+  # Handoff 08 B1: the test VM keeps Kyle's layout; the live ISO and a fresh
+  # install default to US QWERTY unless the installer menu says otherwise.
+  gimbal.keyboard.layout = "us";
+  gimbal.keyboard.variant = "workman";
+
   networking.hostName = "gimbal-vm";
   gimbal.snapshots.enable = true;
   gimbal.swap.mode = "hibernate";
