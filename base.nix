@@ -1,5 +1,9 @@
 # Settings shared by the test VM and installed systems.
 { config, lib, pkgs, ... }:
+let
+  # Placeholder wallpaper shared with the desktop (desktop/noctalia.nix).
+  wallpaper = import ./desktop/wallpaper.nix { inherit pkgs; };
+in
 {
   imports = [ ./kernel ./keyboard.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -22,7 +26,7 @@
     # generation menu.
     enableEditor = false;
     style = {
-      wallpapers = [ ./desktop/noctalia/wallhaven-9oe8yd.jpg ];
+      wallpapers = [ "${wallpaper}" ];
       wallpaperStyle = "stretched";
       interface = {
         branding = config.system.nixos.distroName;
@@ -31,7 +35,7 @@
         helpColorBright = "FFFFFF";
       };
       graphicalTerminal = {
-        # A dark translucent terminal keeps the menu readable over the photo.
+        # A dark translucent terminal keeps the menu readable over the wallpaper.
         background = "CC000000";
         brightBackground = "CC000000";
         foreground = "FFFFFF";

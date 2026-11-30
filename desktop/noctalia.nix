@@ -1,5 +1,7 @@
 { config, pkgs, ... }:
 let
+  # Placeholder wallpaper shared with the boot menu (base.nix).
+  wallpaper = import ./wallpaper.nix { inherit pkgs; };
   plugins = pkgs.applyPatches {
     name = "gimbal-noctalia-plugins";
     src = ./noctalia/plugins;
@@ -39,7 +41,7 @@ in
       location = "${plugins}"
 
       [wallpaper.default]
-      path = "${./noctalia/wallhaven-9oe8yd.jpg}"
+      path = "${wallpaper}"
     '';
 
     home.file."${config.xdg.stateHome}/noctalia/.setup-complete".text = "";
