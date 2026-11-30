@@ -1,10 +1,17 @@
-{ pkgs, ... }:
+{ gimbalFiles }:
+{ config, lib, pkgs, ... }:
 let
-  gimbalFiles = pkgs.callPackage ../packages/gimbal-files.nix { };
   zen = pkgs.callPackage ../packages/zen.nix { };
 in
 {
   environment.systemPackages = [ gimbalFiles zen ];
+  # D-Bus starts Gimbal through the user manager, which does not inherit
+  # the GVfs module path that NixOS supplies to PAM login sessions.
+  environment.etc."environment.d/60-gimbal-files-gvfs.conf".text =
+    lib.mkIf config.services.gvfs.enable ''
+      GIO_EXTRA_MODULES=${lib.concatStringsSep ":" (lib.toList config.environment.sessionVariables.GIO_EXTRA_MODULES)}
+    '';
+
   xdg.portal = {
     extraPortals = [ gimbalFiles ];
     config.mango."org.freedesktop.impl.portal.FileChooser" = [ "gimbal" "gtk" ];

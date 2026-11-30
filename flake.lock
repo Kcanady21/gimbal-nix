@@ -40,6 +40,27 @@
         "type": "github"
       }
     },
+    "gimbal-files": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795998930,
+        "narHash": "sha256-sMmEZUSwYVorLeVLMtzLBviI+nEi3uki3hgFVhJTHIE=",
+        "owner": "Kcanady21",
+        "repo": "gimbal-files",
+        "rev": "5a0caf37267a67b1cd8e5b79aa1f284c732f09ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kcanady21",
+        "ref": "v0.2.0",
+        "repo": "gimbal-files",
+        "type": "github"
+      }
+    },
     "gimbal-session": {
       "inputs": {
         "mango": [
@@ -176,6 +197,7 @@
     },
     "root": {
       "inputs": {
+        "gimbal-files": "gimbal-files",
         "gimbal-session": "gimbal-session",
         "home-manager": "home-manager",
         "mango": "mango",

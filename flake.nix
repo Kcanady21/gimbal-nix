@@ -21,12 +21,18 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.mango.follows = "mango";
   };
+  # Gimbal Files is built from source. Updating it: move the tag in the URL
+  # below, run `nix flake update gimbal-files`, then deploy.
+  inputs.gimbal-files = {
+    url = "github:Kcanady21/gimbal-files/v0.2.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
   # Handoff 07 L7: Framework 13 hardware profiles.
   inputs.nixos-hardware = {
     url = "github:NixOS/nixos-hardware";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, nixos-hardware, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, nixos-hardware, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -56,7 +62,9 @@
         })
         ./desktop/mango.nix
         ./desktop/noctalia.nix
-        ./desktop/files.nix
+        (import ./desktop/files.nix {
+          gimbalFiles = gimbal-files.packages.${system}.gimbal-files;
+        })
         ./storage.nix
         ./swap.nix
         ./laptop.nix
