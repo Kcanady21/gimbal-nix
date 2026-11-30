@@ -1,7 +1,7 @@
 # Settings shared by the test VM and installed systems.
 { config, lib, pkgs, ... }:
 {
-  imports = [ ./kernel ];
+  imports = [ ./kernel ./keyboard.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   boot.loader.systemd-boot.enable = true;
@@ -22,8 +22,9 @@
 
   time.timeZone = lib.mkDefault "America/New_York";
   i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
-  services.xserver.xkb = { layout = "us"; variant = "workman"; };
-  console.useXkbConfig = true;
+  # The Workman XKB + console keymap live in ./keyboard.nix, which is imported
+  # by the shared desktopModules (installed systems / VM) and by iso.nix (live
+  # installer) so both derive the layout from one setting (Handoff 07 L1).
 
   users.users.${config.gimbal.user} = {
     isNormalUser = true;
