@@ -23,8 +23,11 @@ hand.
 
 ## Installing
 
-1. Download `gimbal-installer-x86_64.iso` and its `.sha256` file, check the
-   checksum, and write the ISO to a USB stick.
+1. There is no published ISO to download yet. Build
+   `gimbal-installer-x86_64.iso` from a clean checkout (see
+   [Building the installer ISO](#building-the-installer-iso)), check its
+   `.sha256` file, and write the ISO to a USB stick. Published ISOs will come
+   later.
 2. Boot it in UEFI mode. The installer needs internet access (it fetches
    packages from `cache.nixos.org`); use `nmtui` for Wi-Fi if there is no wired
    connection.
@@ -58,13 +61,15 @@ is moved forward after a handoff is reviewed. To update a machine:
 
 ```sh
 sudo nix flake update gimbal --flake /etc/nixos
+sudo nixos-rebuild dry-build --flake /etc/nixos#gimbal
 sudo nixos-rebuild switch --flake /etc/nixos#gimbal
 ```
 
-A dedicated `gimbal update` command is planned. Until it exists, the two
-commands above are the update, and the usual NixOS rules apply: the kernel is
-only moved when a dry build would fetch it rather than compile it, and the
-previous generation stays in the Limine menu.
+A dedicated `gimbal update` command is planned. Until it exists, run the
+commands in that order. In the dry build's "will be built" list, look for a
+`linux-*.drv`. If one is listed, do not switch: the update would compile a
+kernel, so keep the current kernel and wait for an update Nix can fetch. That
+check is manual for now. The previous generation stays in the Limine menu.
 
 Rolling back needs no network: pick the previous generation in the boot menu.
 
@@ -100,16 +105,17 @@ The installer tries GitHub `stable` first. If it cannot be reached, or if
 to the copy on the ISO. Either way the installed flake points at GitHub
 `stable`, so the next update comes from there.
 
-Existing installs that were made before this scheme can be converted once with
-`installer/migrate-to-github.sh` from a current ISO:
+Existing installs that were made before this scheme can be converted once,
+after this repository is public:
 
 ```sh
-sudo /path/to/migrate-to-github.sh
+curl -fsSLo /tmp/migrate-to-github.sh https://raw.githubusercontent.com/Kcanady21/gimbal-nix/stable/installer/migrate-to-github.sh
+sudo bash /tmp/migrate-to-github.sh
 ```
 
 It backs up `/etc/nixos`, rewrites the Gimbal input to GitHub `stable`, checks
 that the update would not compile a kernel, switches, and only then removes the
-old copy in `/etc/nixos/gimbal/`.
+old copy in `/etc/nixos/gimbal/`. If any step fails, it restores the backup.
 
 ## License
 
