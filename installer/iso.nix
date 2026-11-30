@@ -1,4 +1,4 @@
-{ modulesPath, pkgs, gimbalSource, ... }:
+{ modulesPath, pkgs, gimbalSource, gimbalRev, gimbalRevDate, gimbalInterface, ... }:
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
@@ -22,8 +22,16 @@
     pkgs.ckbcomp
     pkgs.kbd
     pkgs.xkeyboardconfig
+    # install.sh reads `nix flake metadata --json` and builds the fallback
+    # flake.lock from the ISO's own lock.
+    pkgs.jq
     (pkgs.writeShellScriptBin "gimbal-install" ''
       export GIMBAL_SOURCE=${gimbalSource}
+      # The commit this ISO was built from, its commit time, and the installer
+      # interface it implements. install.sh compares them with GitHub `stable`.
+      export GIMBAL_REV=${gimbalRev}
+      export GIMBAL_REV_DATE=${toString gimbalRevDate}
+      export GIMBAL_INTERFACE=${toString gimbalInterface}
       export GIMBAL_XKB_DIR=${pkgs.xkeyboardconfig}/share/X11/xkb
       exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
     '')

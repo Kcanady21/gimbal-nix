@@ -38,6 +38,16 @@
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
       # The installer records one of these keys in the generated flake.nix.
       frameworkModules = import ./hardware-profiles.nix { nixosHardware = nixos-hardware; };
+      # The installer ISO records the commit it was built from. A dirty tree
+      # has `dirtyRev` instead of `rev`, and an ISO built from it could not be
+      # matched against GitHub's `stable`, so refuse to build one.
+      installerRev =
+        self.rev or (throw ''
+          Refusing to build the installer ISO from a tree that is not a clean
+          commit. The ISO records its own commit so installed systems can
+          compare it with GitHub's `stable`, and an uncommitted tree has no
+          such commit. Commit the changes first.
+        '');
       desktopModules = [
         ./encryption.nix
         ./base.nix
@@ -70,6 +80,11 @@
         ./laptop.nix
       ];
     in {
+      # Changes only when a newer Gimbal OS needs a newer installer, for
+      # example when machine.json replaces configuration.nix. Installed
+      # systems and the installer compare this number before taking an update.
+      lib.installerInterface = 1;
+
       # The installer writes the hardware and host-specific module.
       # Accept either the original single-path call (so an existing install
       # without the new setting still evaluates) or the attrset form carrying
@@ -98,7 +113,12 @@
 
       nixosConfigurations.gimbal-installer = nixpkgs.lib.nixosSystem {
         inherit system;
-        specialArgs.gimbalSource = self.outPath;
+        specialArgs = {
+          gimbalSource = self.outPath;
+          gimbalRev = installerRev;
+          gimbalRevDate = self.lastModified or 0;
+          gimbalInterface = self.lib.installerInterface;
+        };
         modules = [ ./installer/iso.nix ];
       };
 
