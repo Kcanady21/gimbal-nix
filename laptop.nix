@@ -108,12 +108,23 @@ in
     # before pam_unix.so, so a successful finger authenticates immediately
     # and a missing/failed finger falls through to the password prompt.
     services.fprintd.enable = true;
-    security.pam.services.greetd.fprintAuth = false;
     # Noctalia's lock screen authenticates against the "login" PAM service
     # (verified against the shipped noctalia-pam-helper ELF: pam_start with
     # "login"), not a noctalia-specific service and not "other". It exists by
     # default; keep fingerprint auth on it and let pam_unix handle passwords.
     security.pam.services.login.fprintAuth = true;
+    security.pam.services.greetd.fprintAuth = false;
+    # greetd's PAM auth stack substacks "login". That would pull the lock
+    # screen's pam_fprintd.so into the greeter even with greetd.fprintAuth
+    # off, letting a finger authenticate where it cannot unlock the keyring.
+    # Retarget just that substack at a dedicated password-only service that
+    # still unlocks the keyring; account/password/session keep including
+    # "login" as greetd normally does.
+    security.pam.services.gimbal-greeter = {
+      fprintAuth = false;
+      enableGnomeKeyring = true;
+    };
+    security.pam.services.greetd.rules.auth.login.modulePath = lib.mkForce "gimbal-greeter";
 
     # Driverless IPP printing: CUPS, cups-browsed for DNS-SD discovery and
     # Avahi with mDNS name resolution. The firewall is opened only for mDNS
