@@ -51,15 +51,35 @@ fi
 
 # Step 2: a full backup before anything changes. The gimbal copy stays in the
 # backup after the migration and can be deleted by hand later.
-backup=$config_dir.pre-github-$(date +%Y%m%d-%H%M%S)
-cp -a "$config_dir" "$backup"
-printf 'Backed up %s to %s\n' "$config_dir" "$backup"
+backup=
+migrated=false
+restored=false
+dry_log=
 
 restore() {
+  $restored && return 0
+  restored=true
   printf 'Restoring %s from %s...\n' "$config_dir" "$backup" >&2
   rm -rf -- "$config_dir"
   cp -a "$backup" "$config_dir"
 }
+
+# One trap covers every failure after the backup: `set -e` exits and every
+# die calls exit, so both reach the EXIT trap. `migrated` is only set after a
+# successful switch, so a successful run does not restore.
+cleanup() {
+  local status=$?
+  [[ -z $dry_log ]] || rm -f -- "$dry_log"
+  if [[ -n $backup && $migrated == false ]]; then
+    restore
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+backup=$config_dir.pre-github-$(date +%Y%m%d-%H%M%S)
+cp -a "$config_dir" "$backup"
+printf 'Backed up %s to %s\n' "$config_dir" "$backup"
 
 before_kernel=$(uname -r)
 old_version=
@@ -102,17 +122,14 @@ printf 'Gimbal OS input: %s\n' "$target"
 # included) to match the new stable's flake.lock.
 if ! nix --extra-experimental-features "nix-command flakes" \
     flake lock --update-input gimbal "$config_dir"; then
-  restore
   die "Could not lock the new Gimbal OS input. Check the network and try again."
 fi
 
 # Step 4b: a dry build. Stop and restore if it would compile a kernel instead
 # of fetching one.
 dry_log=$(mktemp)
-trap 'rm -f "$dry_log"' EXIT
 if ! nixos-rebuild dry-build --flake "$config_dir#gimbal" >"$dry_log" 2>&1; then
   cat "$dry_log" >&2
-  restore
   die "The dry build failed. See the output above."
 fi
 kernel_builds=$(awk '
@@ -122,15 +139,14 @@ kernel_builds=$(awk '
 ' "$dry_log" | grep -E 'linux-[0-9][^/ ]*\.drv' || true)
 if [[ -n $kernel_builds ]]; then
   printf 'This update would compile a kernel:\n%s\n' "$kernel_builds" >&2
-  restore
   die "Stopped: the update would build a kernel instead of fetching one."
 fi
 
-# Step 5: switch. A failure restores the backup.
+# Step 5: switch. A failure restores the backup through the EXIT trap.
 if ! nixos-rebuild switch --flake "$config_dir#gimbal"; then
-  restore
-  die "nixos-rebuild switch failed; restored the previous $config_dir."
+  die "nixos-rebuild switch failed. Restored the previous $config_dir."
 fi
+migrated=true
 
 # Step 6: only after a successful switch, drop the old copy. The backup stays.
 rm -rf -- "$gimbal_dir"
