@@ -29,6 +29,33 @@ type = "kyle/mango_layouts:btn"
 [widget.mango-displays]
 type = "kyle/mango-displays:bar"
 
+# Idle: dim for 30 s, then the action. Noctalia starts the fade at `timeout`
+# and runs the action after it, so screen-off's timeout is 270 s (5 min total)
+# and sleep's is 870 s (15 min total). Moving the pointer during the fade
+# cancels it. The lock timeout is 301 s rather than 300 s: at 300 s it would
+# join screen-off's still-active fade and lock at 5 min instead of 5 min 30 s.
+[idle]
+behavior_order = ["lock", "screen-off", "lock-and-suspend"]
+pre_action_fade_seconds = 30
+
+[idle.behavior.lock]
+action = "lock"
+enabled = true
+timeout = 301
+
+[idle.behavior.screen-off]
+action = "screen_off"
+enabled = true
+timeout = 270
+# 30 s timeout + the 30 s fade: the screen is off about a minute after a
+# manual lock, then the ordinary lock-and-suspend timeout still applies.
+locked_timeout = 30
+
+[idle.behavior.lock-and-suspend]
+action = "lock_and_suspend"
+enabled = true
+timeout = 870
+
 # Power menu actions for the Gimbal session (managed Mango or the in-session
 # fallback; both run `mmsg`).
 [[shell.session.actions]]
@@ -59,3 +86,9 @@ shortcut = "5"
 action = "shutdown"
 shortcut = "6"
 variant = "destructive"
+
+# The lid does suspend-then-hibernate. Noctalia's built-in lock_and_suspend
+# would otherwise run a plain `systemctl suspend`, so point its suspend at the
+# same command. lock_before_suspend = true still locks first.
+[shell.session.power]
+suspend = "systemctl suspend-then-hibernate"
