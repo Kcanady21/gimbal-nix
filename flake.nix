@@ -49,18 +49,14 @@
           such commit. Commit the changes first.
         '');
       # An offline fallback install pins every input by NAR hash, so the ISO
-      # must carry every input's source. Otherwise the installer would have to
-      # fetch them from GitHub, which is exactly what the fallback avoids.
+      # must carry every input's source, including transitive ones. Fetch each
+      # locked node into the store; referencing them in the ISO configuration
+      # keeps them in its closure.
       installerInputSources =
-        map (input: input.outPath) [
-          nixpkgs
-          nixpkgs-unstable
-          home-manager
-          mango
-          gimbal-session
-          gimbal-files
-          nixos-hardware
-        ];
+        map (node: builtins.fetchTree (builtins.removeAttrs node.locked [ "__final" ]))
+          (builtins.filter (node: node ? locked)
+            (builtins.attrValues
+              (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes));
       desktopModules = [
         ./encryption.nix
         ./base.nix
