@@ -5,14 +5,16 @@ export LC_ALL=C
 usage() {
   cat <<'HELP'
 Usage: gimbal-install --disk DISK [--profile laptop|desktop]
-                     [--user USER] [--hostname HOST] [--swap-gib N]
-                     [--snapshots yes|no] [--raze-source DIRECTORY]
-                     [--plan] [--allow-removable]
+                      [--user USER] [--hostname HOST] [--swap-gib N]
+                      [--snapshots yes|no] [--encrypt yes|no]
+                      [--raze-source DIRECTORY]
+                      [--plan] [--allow-removable]
 
 This installer uses an entire disk and requires UEFI and internet access.
 The laptop profile uses a Btrfs swap file and zswap for hibernation.
 The desktop profile uses zram. Both suggest the detected RAM size rounded up.
-With --plan, snapshots default to no unless --snapshots yes is supplied.
+With --plan, snapshots default to no and encryption defaults to yes unless
+--snapshots yes or --encrypt no is supplied.
 Removable disks and the installer media are refused as targets; pass
 --allow-removable to override that safety check.
 HELP
@@ -51,19 +53,68 @@ check_media_safety() {
   fi
 }
 
+# Handoff 07 L2: ask for the LUKS passphrase twice, without echoing it and
+# without writing it to a file, a log or a process's arguments. The only
+# output is the passphrase itself on stdout, captured by command substitution
+# into a shell variable; the caller feeds it to cryptsetup on stdin.
+read_passphrase() {
+  local first second
+  while :; do
+    printf 'New encryption passphrase: ' >&2
+    IFS= read -rs first || die "Cancelled."
+    printf '\n' >&2
+    if [[ -z $first ]]; then
+      printf 'The passphrase cannot be empty.\n' >&2
+      continue
+    fi
+    printf 'Repeat encryption passphrase: ' >&2
+    IFS= read -rs second || die "Cancelled."
+    printf '\n' >&2
+    if [[ $first == "$second" ]]; then
+      printf '%s' "$first"
+      return 0
+    fi
+    printf 'The passphrases did not match. Try again.\n' >&2
+  done
+}
+
+# Handoff 07 L7: nixos-hardware has one module per Framework 13 generation
+# and does not encode DMI strings. Map sys_vendor + product_name to the flake
+# output name. Type-1 product_version is a board revision code, not a
+# generation, so it is deliberately ignored. Only the laptop profile gets a
+# hardware module; the desktop profile and the VM get none.
+detect_hardware_profile() {
+  local vendor product
+  vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
+  product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+  [[ $vendor == "Framework" ]] || return 0
+  case "$product" in
+    "Laptop")                                      printf '%s' 'framework-11th-gen-intel' ;;
+    "Laptop (12th Gen Intel Core)")                 printf '%s' 'framework-12th-gen-intel' ;;
+    "Laptop (13th Gen Intel Core)")                 printf '%s' 'framework-13th-gen-intel' ;;
+    "Laptop 13 (Intel Core Ultra Series 1)")        printf '%s' 'framework-intel-core-ultra-series1' ;;
+    "Laptop 13 Pro (Intel Core Ultra Series 3)")     printf '%s' 'framework-intel-core-ultra-series3' ;;
+    "Laptop 13 (AMD Ryzen 7040Series)" | \
+    "Laptop 13 (AMD Ryzen 7040 Series)")              printf '%s' 'framework-13-7040-amd' ;;
+    "Laptop 13 (AMD Ryzen AI 300 Series)")           printf '%s' 'framework-amd-ai-300-series' ;;
+    *) return 0 ;;
+  esac
+}
+
 disk=
 profile=laptop
 username=kyle
 hostname=
 swap_gib=
 snapshots=
+encrypt=
 raze_source=
 plan=false
 allow_removable=false
 formatted=false
 while (($#)); do
   case "$1" in
-    --disk|--profile|--user|--hostname|--swap-gib|--snapshots|--raze-source)
+    --disk|--profile|--user|--hostname|--swap-gib|--snapshots|--encrypt|--raze-source)
       (($# >= 2)) || die "Missing value for $1."
       case "$1" in
         --disk) disk=$2 ;;
@@ -74,6 +125,9 @@ while (($#)); do
         --snapshots)
           [[ $2 == yes || $2 == no ]] || die "Choose --snapshots yes or no."
           snapshots=$2 ;;
+        --encrypt)
+          [[ $2 == yes || $2 == no ]] || die "Choose --encrypt yes or no."
+          encrypt=$2 ;;
         --raze-source) raze_source=$2 ;;
       esac
       shift 2 ;;
@@ -133,11 +187,22 @@ check_disk() {
   done < <(lsblk -nro KNAME "$disk")
 }
 
+hardware_profile=
+if [[ $profile == laptop ]]; then
+  hardware_profile=$(detect_hardware_profile)
+fi
+
 lsblk -d -o NAME,SIZE,MODEL,SERIAL "$disk"
-printf 'Profile: %s\nHost: %s\nUser: %s\nDetected RAM: %s GiB (rounded up)\nSwap: %s GiB\n' \
+printf 'Profile: %s\nHost: %s\nUser: %s\nDetected RAM: %s GiB (rounded up)\nSwap: %s GiB\nKeyboard layout: US Workman\n' \
   "$profile" "$hostname" "$username" "$ram_gib" "$swap_gib"
+if [[ -n $hardware_profile ]]; then
+  printf 'Hardware profile: %s\n' "$hardware_profile"
+else
+  printf 'Hardware profile: none (no Framework 13 hardware module for this machine)\n'
+fi
 if $plan; then
   printf 'Home snapshots: %s\n' "${snapshots:-no}"
+  printf 'Encryption: %s\n' "${encrypt:-yes}"
   exit
 fi
 
@@ -176,6 +241,33 @@ printf 'Home snapshots: %s\n' "$snapshots"
 snapshots_enabled=false
 if [[ $snapshots == yes ]]; then snapshots_enabled=true; fi
 
+# Handoff 07 L2: encryption is an installer question, after snapshots and
+# before ERASE. Enter (an empty answer) means yes.
+if [[ -z $encrypt ]]; then
+  cat <<'PROMPT'
+
+Encryption locks everything on this disk with a passphrase, so nobody can
+read your files if the computer is lost or stolen. You type the passphrase
+every time the computer starts, and when it wakes from hibernation (not from
+sleep). If you forget the passphrase, there is no way to get your files back.
+PROMPT
+  while [[ -z $encrypt ]]; do
+    printf 'Encrypt this disk? [Y/n] '
+    read -r answer || die "Cancelled."
+    case "${answer,,}" in
+      y|yes|"") encrypt=yes ;;
+      n|no) encrypt=no ;;
+      *) printf 'Enter yes or no.\n' ;;
+    esac
+  done
+fi
+printf 'Encryption: %s\n' "$encrypt"
+
+passphrase=
+if [[ $encrypt == yes ]]; then
+  passphrase=$(read_passphrase)
+fi
+
 printf '\nThis will erase the entire disk %s. Type ERASE %s to continue: ' "$disk" "$disk"
 read -r confirmation
 [[ $confirmation == "ERASE $disk" ]] || die "Cancelled."
@@ -187,13 +279,12 @@ parted --script "$disk" mklabel gpt \
 partprobe "$disk"
 udevadm settle
 esp=$(lsblk -npro NAME,PARTN "$disk" | awk '$2 == 1 { print $1 }')
-root=$(lsblk -npro NAME,PARTN "$disk" | awk '$2 == 2 { print $1 }')
-[[ -b $esp && -b $root ]] || die "New partitions did not appear."
+root_part=$(lsblk -npro NAME,PARTN "$disk" | awk '$2 == 2 { print $1 }')
+[[ -b $esp && -b $root_part ]] || die "New partitions did not appear."
 mkfs.fat -F32 -n GIMBALEFI "$esp"
-mkfs.btrfs -f -L gimbal "$root"
 formatted=true
-
 mounted=false
+luks_open=false
 cleanup() {
   local status=$?
   if ((status != 0)) && $formatted; then
@@ -207,9 +298,26 @@ MSG
   if $mounted; then
     umount -R /mnt || printf 'Could not unmount /mnt. Check the live system before rebooting.\n' >&2
   fi
+  if $luks_open; then
+    cryptsetup close gimbal-crypt || printf 'Could not close the gimbal-crypt mapping.\n' >&2
+  fi
   exit "$status"
 }
 trap cleanup EXIT
+
+# When encryption is on, partition 2 becomes LUKS2 and the Btrfs filesystem
+# (with every subvolume, including @swap) lives inside the mapping. The ESP
+# stays plain. The passphrase is fed to cryptsetup on stdin only.
+if [[ $encrypt == yes ]]; then
+  printf '%s' "$passphrase" | cryptsetup luksFormat --type luks2 --batch-mode --key-file=- "$root_part"
+  printf '%s' "$passphrase" | cryptsetup open --type luks --batch-mode --key-file=- "$root_part" gimbal-crypt
+  root=/dev/mapper/gimbal-crypt
+  luks_open=true
+else
+  root=$root_part
+fi
+unset passphrase
+mkfs.btrfs -f -L gimbal "$root"
 
 mount -o subvolid=5 "$root" /mnt
 mounted=true
@@ -250,11 +358,35 @@ if [[ -n $raze_source ]]; then
     tar -C "$config_dir/raze-source" --no-same-owner -xf -
   raze_setting="gimbal.razeSource = ./raze-source;"
 fi
-cat > "$config_dir/flake.nix" <<'NIX'
+
+# nixos-generate-config writes the device line for the opened mapping; the
+# extra LUKS tuning is added here. allowDiscards keeps fstrim working on the
+# SSD (at the cost of revealing free blocks to someone holding the disk);
+# bypassWorkqueues avoids dm-crypt's read/write workqueue overhead on SSDs.
+encryption_enabled=false
+luks_settings=
+if [[ $encrypt == yes ]]; then
+  grep -q 'boot.initrd.luks.devices' "$config_dir/hardware-configuration.nix" ||
+    die "nixos-generate-config did not write a LUKS device for the encrypted root."
+  encryption_enabled=true
+  luks_settings='boot.initrd.luks.devices."gimbal-crypt" = {
+    allowDiscards = true;
+    bypassWorkqueues = true;
+  };'
+fi
+
+# Existing installs call mkInstalledSystem with a single path; when a Framework
+# model was detected, pass the profile key as well.
+if [[ -n $hardware_profile ]]; then
+  mk_call="gimbal.lib.mkInstalledSystem { machine = ./configuration.nix; hardwareProfile = \"$hardware_profile\"; }"
+else
+  mk_call="gimbal.lib.mkInstalledSystem ./configuration.nix"
+fi
+cat > "$config_dir/flake.nix" <<NIX
 {
   inputs.gimbal.url = "path:./gimbal";
   outputs = { gimbal, ... }: {
-    nixosConfigurations.gimbal = gimbal.lib.mkInstalledSystem ./configuration.nix;
+    nixosConfigurations.gimbal = $mk_call;
   };
 }
 NIX
@@ -264,10 +396,12 @@ cat > "$config_dir/configuration.nix" <<NIX
   networking.hostName = "$hostname";
   gimbal.user = "$username";
   gimbal.snapshots.enable = $snapshots_enabled;
+  gimbal.encryption.enable = $encryption_enabled;
   gimbal.swap.mode = "$mode";
   gimbal.swap.sizeGiB = $swap_gib;
   $offset_setting
   $raze_setting
+  $luks_settings
 }
 NIX
 nix --extra-experimental-features "nix-command flakes" flake lock "path:$config_dir"
