@@ -9,6 +9,7 @@
   gimbal.keyboard.variant = "workman";
 
   networking.hostName = "gimbal-vm";
+  gimbal.user = "kyle";
   gimbal.snapshots.enable = true;
   gimbal.swap.mode = "hibernate";
   gimbal.swap.sizeGiB = lib.mkIf (config.gimbal.swap.mode == "hibernate") 16;

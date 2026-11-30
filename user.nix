@@ -1,8 +1,10 @@
 { config, lib, ... }:
 {
+  # No default: a public distro must not assume a user name. The installer
+  # writes it for installed systems, and the test VM sets it in
+  # configuration.nix.
   options.gimbal.user = lib.mkOption {
     type = lib.types.str;
-    default = "kyle";
     description = "Name of the local Gimbal desktop user.";
   };
 
