@@ -625,7 +625,7 @@ if $use_github; then
   locked_rev=$(jq -r '.nodes.gimbal.locked.rev // empty' "$config_dir/flake.lock")
   [[ -n $locked_rev ]] || die "Could not lock the Gimbal OS input."
 else
-  narrhash=$(nix --extra-experimental-features "nix-command flakes" hash path --sri "$source_dir")
+  narhash=$(nix --extra-experimental-features "nix-command flakes" hash path --sri "$source_dir")
   case "$gimbal_url" in
     github:*)
       spec=${gimbal_url#github:}
