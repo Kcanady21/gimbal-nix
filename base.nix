@@ -4,9 +4,52 @@
   imports = [ ./kernel ./keyboard.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.systemd-boot.configurationLimit = 20;
+  # Handoff 08 B3: Limine replaces systemd-boot on installed systems and the VM.
+  #
+  # The ESP is 1 GiB. Each generation copies its own kernel (~15 MB) and
+  # initrd (~30 MB) to /boot; a generation reuses an older file when its
+  # kernel or initrd is unchanged. Worst case is every kept generation with a
+  # different kernel and initrd: 12 * (15 + 30) MB = 540 MB, plus one kept
+  # kernel from the K1 kernel-skip path (~15 MB), Limine and the wallpaper
+  # (< 2 MB). That is ~560 MB of the 1022 MiB ESP, leaving roughly 45% free.
+  boot.loader.systemd-boot.enable = false;
+  boot.loader.limine = {
+    enable = true;
+    efiSupport = true;
+    maxGenerations = 12;
+    # false is the module default; stated because editing kernel parameters
+    # at boot is a root shell on an unencrypted disk. Recovery still has the
+    # generation menu.
+    enableEditor = false;
+    style = {
+      wallpapers = [ ./desktop/noctalia/wallhaven-9oe8yd.jpg ];
+      wallpaperStyle = "stretched";
+      interface = {
+        branding = config.system.nixos.distroName;
+        brandingColor = "FFFFFF";
+        helpColor = "FFFFFF";
+        helpColorBright = "FFFFFF";
+      };
+      graphicalTerminal = {
+        # A dark translucent terminal keeps the menu readable over the photo.
+        background = "CC000000";
+        brightBackground = "CC000000";
+        foreground = "FFFFFF";
+        brightForeground = "FFFFFF";
+      };
+    };
+    # The module installs EFI/Limine/BOOTX64.EFI and an NVRAM entry. This also
+    # copies the same binary to the removable fallback path, so firmware that
+    # loses its NVRAM entries (BIOS updates, fwupd) can still boot the disk.
+    additionalFiles."EFI/BOOT/BOOTX64.EFI" =
+      "${config.boot.loader.limine.package}/share/limine/BOOTX64.EFI";
+  };
+  boot.loader.timeout = 5;
   boot.loader.efi.canTouchEfiVariables = true;
+
+  # Rename the boot menu's entries and groups from "NixOS" to "Gimbal OS".
+  # This also changes NAME/PRETTY_NAME in /etc/os-release; ID stays "nixos".
+  system.nixos.distroName = "Gimbal OS";
 
   fileSystems = lib.genAttrs [ "/" "/home" "/nix" "/var/log" ]
     (_: { options = [ "compress=zstd:1" "noatime" ]; })
@@ -19,6 +62,19 @@
   };
   services.btrfs.autoScrub.enable = true;
   networking.networkmanager.enable = true;
+
+  # Handoff 08 B2: tap Super alone to open Noctalia's launcher. keyd sits
+  # below XKB, so it behaves the same with every gimbal.keyboard layout.
+  # The Razer Naga V2 HyperSpeed sends its onboard chords (for example
+  # Super+O) as modifier+key in one instant, which the Super-tap overload
+  # mishandles; keep that device out so its chords reach Mango untouched.
+  services.keyd = {
+    enable = true;
+    keyboards.default = {
+      ids = [ "*" "-1532:00b4" ];
+      settings.main.leftmeta = "overload(meta, f13)";
+    };
+  };
 
   time.timeZone = lib.mkDefault "America/New_York";
   i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
@@ -34,6 +90,6 @@
     linger = true;
   };
 
-  environment.systemPackages = with pkgs; [ git vim htop curl wget pciutils usbutils file tree ];
+  environment.systemPackages = with pkgs; [ efibootmgr git vim htop curl wget pciutils usbutils file tree ];
   system.stateVersion = "26.11";
 }
