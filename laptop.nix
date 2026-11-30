@@ -6,6 +6,10 @@
 { config, lib, pkgs, ... }:
 let
   laptop = config.gimbal.swap.mode == "hibernate";
+  pam = config.security.pam.services;
+  passwordFirst = service: {
+    rules.auth.fprintd.order = pam.${service}.rules.auth.unix.order + 1;
+  };
 in
 {
   config = {
@@ -101,18 +105,13 @@ in
     services.udev.packages = [ pkgs.brightnessctl ];
 
     # ---------------------------------------------------------------- L4 --
-    # Fingerprint. fprintd.enablePam turns fprintAuth on for *every* PAM
-    # service, so the greeter is explicitly turned back off: a finger cannot
-    # unlock the keyring unlocked above. sudo, polkit-1 and the lock screen
-    # keep fprintAuth (default true). pam_fprintd.so is "sufficient" and runs
-    # before pam_unix.so, so a successful finger authenticates immediately
-    # and a missing/failed finger falls through to the password prompt.
+    # Try the password immediately. Submitting an empty password falls
+    # through to fingerprint authentication.
     services.fprintd.enable = true;
-    # Noctalia's lock screen authenticates against the "login" PAM service
-    # (verified against the shipped noctalia-pam-helper ELF: pam_start with
-    # "login"), not a noctalia-specific service and not "other". It exists by
-    # default; keep fingerprint auth on it and let pam_unix handle passwords.
-    security.pam.services.login.fprintAuth = true;
+    security.pam.services.sudo = passwordFirst "sudo";
+    security.pam.services.polkit-1 = passwordFirst "polkit-1";
+    # Noctalia authenticates the lock screen through "login".
+    security.pam.services.login = passwordFirst "login" // { fprintAuth = true; };
     security.pam.services.greetd.fprintAuth = false;
     # greetd's PAM auth stack substacks "login". That would pull the lock
     # screen's pam_fprintd.so into the greeter even with greetd.fprintAuth
@@ -142,7 +141,7 @@ in
 
     # ---------------------------------------------------------------- L5 --
     # Lid close: sleep at once, then hibernate 90 minutes into the sleep.
-    # External power and docked keep systemd's defaults (suspend / ignore).
+    # This applies on battery and AC. A docked system ignores the lid.
     #
     # Hibernation-safety net: systemd refuses a sleep operation outright when
     # the mode is not advertised (verb_operate() checks allow[operation]), and
@@ -153,7 +152,6 @@ in
     # again" and re-suspends, so the laptop never does nothing or stays awake.
     services.logind.settings.Login = lib.mkIf laptop {
       HandleLidSwitch = "suspend-then-hibernate";
-      HandleLidSwitchExternalPower = "suspend";
       HandleLidSwitchDocked = "ignore";
     };
     systemd.sleep.settings.Sleep = lib.mkIf laptop {
@@ -162,12 +160,17 @@ in
     };
 
     # ---------------------------------------------------------------- L6 --
-    # Automatic time zone on the laptop (Geoclue, Wi-Fi lookups via BeaconDB,
-    # NixOS's geoclue2 default). automatic-timezoned sets time.timeZone to
-    # null, which would leave the machine on UTC until the first fix; force
-    # America/New_York at a higher priority so the initial zone is never UTC.
-    # timedatectl can still change /etc/localtime at runtime after a fix.
+    # automatic-timezoned leaves /etc/localtime writable by timedated.
     services.automatic-timezoned.enable = lib.mkIf laptop true;
-    time.timeZone = lib.mkIf laptop (lib.mkForce "America/New_York");
+    # NixOS removes the previous generation's managed link during etc setup.
+    # Seed it again after that step and retain any time zone set at runtime.
+    system.activationScripts.gimbal-localtime = lib.mkIf laptop {
+      deps = [ "etc" ];
+      text = ''
+        if [ ! -e /etc/localtime ] && [ ! -L /etc/localtime ]; then
+          ln -s /etc/zoneinfo/America/New_York /etc/localtime
+        fi
+      '';
+    };
   };
 }

@@ -406,6 +406,9 @@ cat > "$config_dir/configuration.nix" <<NIX
 NIX
 nix --extra-experimental-features "nix-command flakes" flake lock "path:$config_dir"
 nixos-install --no-root-passwd --flake "path:$config_dir#gimbal"
+if [[ $profile == laptop ]]; then
+  ln -sfn /etc/zoneinfo/America/New_York /mnt/etc/localtime
+fi
 printf '\nSet the local login and sudo password for %s.\n' "$username"
 until nixos-enter --root /mnt -c "passwd -- $username"; do
   printf 'Passwords did not match. Try again.\n' >&2
