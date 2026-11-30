@@ -21,11 +21,19 @@
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.mango.follows = "mango";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, ... }:
+  # Handoff 07 L7: Framework 13 hardware profiles.
+  inputs.nixos-hardware = {
+    url = "github:NixOS/nixos-hardware";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, nixos-hardware, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
+      # The installer records one of these keys in the generated flake.nix.
+      frameworkModules = import ./hardware-profiles.nix { nixosHardware = nixos-hardware; };
       desktopModules = [
+        ./encryption.nix
         ./base.nix
         ({ lib, ... }: {
           hardware.graphics = {
@@ -51,14 +59,28 @@
         ./desktop/files.nix
         ./storage.nix
         ./swap.nix
+        ./laptop.nix
       ];
     in {
       # The installer writes the hardware and host-specific module.
-      lib.mkInstalledSystem = machine: nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
-        modules = desktopModules ++ [ ./laptop-apps.nix machine ];
-      };
+      # Accept either the original single-path call (so an existing install
+      # without the new setting still evaluates) or the attrset form carrying
+      # the detected Framework hardware-profile key.
+      lib.mkInstalledSystem = args:
+        let
+          machine = if builtins.isPath args then args else args.machine;
+          hardwareProfile =
+            if builtins.isPath args then null
+            else (args.hardwareProfile or null);
+          hardwareModules =
+            if hardwareProfile != null && builtins.hasAttr hardwareProfile frameworkModules
+            then [ frameworkModules.${hardwareProfile} ]
+            else [ ];
+        in nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
+          modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
+        };
 
       nixosConfigurations.gimbal-vm = nixpkgs.lib.nixosSystem {
         inherit system;
