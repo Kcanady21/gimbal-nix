@@ -19,6 +19,10 @@ in
   ];
 
   boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
+  # NixOS' ISO module sets image.baseName to `nixos-<label>-<system>` and names
+  # the built file from it. Force the documented name so `nix build
+  # .#installer-iso` produces `result/iso/gimbal-installer-x86_64.iso`.
+  image.baseName = pkgs.lib.mkForce "gimbal-installer-x86_64";
   image.fileName = "gimbal-installer-x86_64.iso";
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   # The fallback lock pins every flake input by NAR hash. This file keeps each
