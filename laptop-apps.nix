@@ -11,9 +11,6 @@ in
   };
 
   config = {
-    nixpkgs.config.allowUnfreePredicate = pkg:
-      builtins.elem (lib.getName pkg) [ "chatgpt" "chatgpt-primary-runtime" ];
-
     services.flatpak.enable = true;
 
     # Start in the background so neither network readiness nor Flatpak
@@ -53,13 +50,14 @@ in
       '';
     };
 
-    services.tailscale.enable = true;
     services.udev.packages = lib.optional (razeSource != null) raze;
+    # Kyle, 2026-12-02: ChatGPT, Claude Desktop, the ArtCraft launcher and
+    # Tailscale are no longer installed by default; the installed system stays
+    # minimal, and they come back later as optional apps in Gimbal Manager.
+    # packages/claude-desktop.nix and packages/artcraft-launcher.nix stay for
+    # that.
     environment.systemPackages = with pkgs; [
       bazaar
-      chatgpt
-      (callPackage ./packages/artcraft-launcher.nix { })
-      (callPackage ./packages/claude-desktop.nix { })
     ] ++ lib.optional (razeSource != null) raze;
   };
 }

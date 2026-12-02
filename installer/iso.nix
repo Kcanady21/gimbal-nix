@@ -5,7 +5,6 @@ let
   # and these are not in cache.nixos.org, so carry them on the ISO.
   vendorSources = [
     (pkgs.callPackage ../packages/zen.nix { }).src
-    (pkgs.callPackage ../packages/artcraft-launcher.nix { }).src
   ];
   # Handoff 11: the UTF-8 locales glibc can build, one `name/UTF-8` per line,
   # for the installer to validate the chosen locale against what NixOS can
