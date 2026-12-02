@@ -839,7 +839,13 @@ MSG
     swapoff "$build_swap" || printf 'Could not turn off the install swap %s.\n' "$build_swap" >&2
   fi
   if $mounted; then
-    umount -R /mnt || printf 'Could not unmount /mnt. Check the live system before rebooting.\n' >&2
+    # After a cancel, killed builds can hold the target for a few seconds.
+    local tries
+    for tries in $(seq 1 30); do
+      umount -R /mnt 2>/dev/null && { mounted=false; break; }
+      sleep 1
+    done
+    $mounted && { umount -R /mnt || printf 'Could not unmount /mnt. Check the live system before rebooting.\n' >&2; }
   fi
   if $luks_open; then
     cryptsetup close gimbal-crypt || printf 'Could not close the gimbal-crypt mapping.\n' >&2
