@@ -94,6 +94,9 @@ in
     linger = true;
   };
 
-  environment.systemPackages = with pkgs; [ efibootmgr git vim htop curl wget pciutils usbutils file tree ];
+  environment.systemPackages = with pkgs; [ efibootmgr git vim htop curl wget pciutils usbutils file tree ]
+    # Nix language server and formatter for Gimbal Text: option completion,
+    # hover and the outline for this config, and Format Document on .nix files.
+    ++ [ pkgs.nixd pkgs.nixfmt ];
   system.stateVersion = "26.11";
 }
