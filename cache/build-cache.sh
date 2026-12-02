@@ -3,8 +3,11 @@
 # `gimbal-apps`: Gimbal Files, Text, Gimage, Session, Mango and the Xwayland
 # build Gimbal's font setup gives; the same store paths installed systems use) and write them, with every dependency of theirs
 # that cache.nixos.org doesn't have, into a signed Nix binary cache folder.
-# Nothing else goes in: no per-machine files and no repackaged proprietary
-# apps (ChatGPT, Claude Desktop, ArtCraft), which aren't ours to redistribute.
+# Nothing else goes in: no per-machine files, and none of the third-party
+# apps gimbal-nix repackages from their vendors' own builds: ChatGPT and
+# Claude Desktop are proprietary, and ArtCraft's launcher (Apache-2.0/MIT) is
+# open source but already prebuilt by its developers, so caching it gains
+# nothing.
 #
 #   cache/build-cache.sh SECRET_KEY_FILE OUT_DIR
 #
