@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the open-source packages Gimbal OS compiles from source (the flake's
-# `gimbal-apps`: Gimbal Files, Text, Gimage, Session and Mango, the same store
-# paths installed systems use) and write them, with every dependency of theirs
+# `gimbal-apps`: Gimbal Files, Text, Gimage, Session, Mango and the Xwayland
+# build Gimbal's font setup gives; the same store paths installed systems use) and write them, with every dependency of theirs
 # that cache.nixos.org doesn't have, into a signed Nix binary cache folder.
 # Nothing else goes in: no per-machine files and no repackaged proprietary
 # apps (ChatGPT, Claude Desktop, ArtCraft), which aren't ours to redistribute.

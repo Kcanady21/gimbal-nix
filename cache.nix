@@ -1,7 +1,7 @@
 # The Gimbal package cache (Kyle, 2026-12-02): signed prebuilt copies of the
 # Gimbal apps, which cache.nixos.org doesn't have because they aren't in
 # nixpkgs. Without it every install and update compiles Gimbal Files, Text,
-# Gimage and Session from source. cache/build-cache.sh fills it; it is
+# Gimage and Session (and Mango, and Xwayland) from source. cache/build-cache.sh fills it; it is
 # published from Kcanady21/gimbal-cache through GitHub Pages.
 #
 # NixOS adds cache.nixos.org itself (nix.settings.substituters = mkAfter

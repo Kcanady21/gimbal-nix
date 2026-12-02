@@ -80,6 +80,10 @@
         gimage = gimage.packages.${system}.default;
         gimbal-session = gimbal-session.packages.${system}.gimbal-session;
         mango = mango.packages.${system}.mango;
+        # NixOS builds Xwayland with the system's font path
+        # (nixos/modules/programs/xwayland.nix), so Gimbal's font setup gives
+        # a build cache.nixos.org doesn't have. It's the same on every install.
+        xwayland = (self.lib.mkInstalledSystem ./cache/reference.nix).config.programs.xwayland.package;
       };
       desktopModules = [
         ./encryption.nix
