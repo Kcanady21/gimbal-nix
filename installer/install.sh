@@ -597,7 +597,7 @@ cmd_probe() {
   # Per-disk facts lsblk doesn't give: by-id name, installer media, OS guesses.
   local extras='{}' path kind real byid media part fstype parttype os oses
   while read -r path kind; do
-    [[ $kind == disk ]] || continue
+    [[ $kind == disk && $path != /dev/zram* && $path != /dev/ram* ]] || continue
     real=$(realpath -e -- "$path")
     byid=$(by_id_name "$real")
     media=false
@@ -670,7 +670,8 @@ cmd_probe() {
         },
         network: {cache_nixos_org: $cache, github: $github},
         disks: [
-          .blockdevices[] | select(.type == "disk") |
+          # zram swap (in the live session) is memory, not a disk.
+          .blockdevices[] | select(.type == "disk" and (.path | test("^/dev/(zram|ram)") | not)) |
           . as $d | ($extras[$d.path] // {by_id: null, installer_media: false, oses: {}}) as $x |
           {
             path: .path,

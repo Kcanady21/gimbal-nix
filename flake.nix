@@ -45,7 +45,13 @@
     url = "github:Kcanady21/gimage/v0.1.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, ... }:
+  # Gimbal Installer, the graphical installer on the live USB (I3). Built
+  # from source like the other Gimbal apps.
+  inputs.gimbal-installer = {
+    url = "github:Kcanady21/gimbal-installer/v0.1.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -180,8 +186,14 @@
           # instead of compiling them (or downloading them from the Gimbal
           # cache) when stable still has these versions.
           gimbalAppPackages = builtins.attrValues gimbalApps;
+          # The live desktop uses the same kernel module as installed systems.
+          kernelSkipFile = ./kernel-skip.json;
         };
-        modules = [ ./installer/iso.nix ];
+        modules = desktopModules ++ [
+          ./installer/iso.nix
+          gimbal-installer.nixosModules.default
+          ./installer/live.nix
+        ];
       };
 
       packages.${system} = {

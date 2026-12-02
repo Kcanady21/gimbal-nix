@@ -13,6 +13,19 @@ let
   supportedLocales = pkgs.runCommand "gimbal-supported-locales" { } ''
     grep -oE '^[A-Za-z0-9_@.-]+/UTF-8' ${pkgs.glibcLocales}/share/i18n/SUPPORTED | sort -u > $out
   '';
+  # gimbal-install: the installer script with the ISO's facts.
+  gimbalInstall = pkgs.writeShellScriptBin "gimbal-install" ''
+      export GIMBAL_SOURCE=${gimbalSource}
+      # The commit this ISO was built from, its commit time, and the installer
+      # interface it implements. install.sh compares them with GitHub `stable`.
+      export GIMBAL_REV=${gimbalRev}
+      export GIMBAL_REV_DATE=${toString gimbalRevDate}
+      export GIMBAL_INTERFACE=${toString gimbalInterface}
+      export GIMBAL_XKB_DIR=${pkgs.xkeyboardconfig}/share/X11/xkb
+      export GIMBAL_ZONEINFO_DIR=${pkgs.tzdata}/share/zoneinfo
+      export GIMBAL_LOCALES_FILE=${supportedLocales}
+      exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
+  '';
 in
 {
   imports = [
@@ -61,17 +74,20 @@ in
     # install.sh reads `nix flake metadata --json` and builds the fallback
     # flake.lock from the ISO's own lock.
     pkgs.jq
-    (pkgs.writeShellScriptBin "gimbal-install" ''
-      export GIMBAL_SOURCE=${gimbalSource}
-      # The commit this ISO was built from, its commit time, and the installer
-      # interface it implements. install.sh compares them with GitHub `stable`.
-      export GIMBAL_REV=${gimbalRev}
-      export GIMBAL_REV_DATE=${toString gimbalRevDate}
-      export GIMBAL_INTERFACE=${toString gimbalInterface}
-      export GIMBAL_XKB_DIR=${pkgs.xkeyboardconfig}/share/X11/xkb
-      export GIMBAL_ZONEINFO_DIR=${pkgs.tzdata}/share/zoneinfo
-      export GIMBAL_LOCALES_FILE=${supportedLocales}
-      exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
-    '')
+    gimbalInstall
   ];
+
+  # The live user may run exactly this program as root through pkexec, for
+  # Gimbal Installer (installer/live.nix). pkexec reports the program's real
+  # path to polkit (polkit 128, src/programs/pkexec.c:708), so the rule
+  # names the store path, not the /run/current-system symlink.
+  programs.gimbal-installer.installCommand = "${gimbalInstall}/bin/gimbal-install";
+  # The lists Gimbal Installer offers are the ones gimbal-install checks.
+  environment.sessionVariables = {
+    # Gimbal Installer runs exactly this path (the one the rule allows).
+    GIMBAL_INSTALL = "${gimbalInstall}/bin/gimbal-install";
+    GIMBAL_XKB_DIR = "${pkgs.xkeyboardconfig}/share/X11/xkb";
+    GIMBAL_ZONEINFO_DIR = "${pkgs.tzdata}/share/zoneinfo";
+    GIMBAL_LOCALES_FILE = "${supportedLocales}";
+  };
 }

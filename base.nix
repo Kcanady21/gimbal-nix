@@ -5,7 +5,7 @@ let
   wallpaper = import ./desktop/wallpaper.nix { inherit pkgs; };
 in
 {
-  imports = [ ./kernel ./keyboard.nix ./timezone.nix ./cache.nix ];
+  imports = [ ./kernel ./keyboard.nix ./timezone.nix ./cache.nix ./profile.nix ./boot-splash.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Handoff 08 B3: Limine replaces systemd-boot on installed systems and the VM.
@@ -17,7 +17,8 @@ in
   # kernel from the K1 kernel-skip path (~15 MB), Limine and the wallpaper
   # (< 2 MB). That is ~560 MB of the 1022 MiB ESP, leaving roughly 45% free.
   boot.loader.systemd-boot.enable = false;
-  boot.loader.limine = {
+  # The installer USB boots through the ISO's own loader (gimbal.live).
+  boot.loader.limine = lib.mkIf (!config.gimbal.live) {
     enable = true;
     efiSupport = true;
     maxGenerations = 12;
@@ -48,14 +49,14 @@ in
     additionalFiles."EFI/BOOT/BOOTX64.EFI" =
       "${config.boot.loader.limine.package}/share/limine/BOOTX64.EFI";
   };
-  boot.loader.timeout = 5;
-  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.timeout = lib.mkIf (!config.gimbal.live) 5;
+  boot.loader.efi.canTouchEfiVariables = lib.mkIf (!config.gimbal.live) true;
 
   # Rename the boot menu's entries and groups from "NixOS" to "Gimbal OS".
   # This also changes NAME/PRETTY_NAME in /etc/os-release; ID stays "nixos".
   system.nixos.distroName = "Gimbal OS";
 
-  fileSystems = lib.genAttrs [ "/" "/home" "/nix" "/var/log" ]
+  fileSystems = lib.mkIf (!config.gimbal.live) (lib.genAttrs [ "/" "/home" "/nix" "/var/log" ]
     (_: { options = [ "compress=zstd:1" "noatime" ]; })
   // {
     "/swap" = lib.mkIf (config.gimbal.swap.mode == "hibernate") {
@@ -63,8 +64,8 @@ in
       fsType = "btrfs";
       options = [ "subvol=@swap" "noatime" ];
     };
-  };
-  services.btrfs.autoScrub.enable = true;
+  });
+  services.btrfs.autoScrub.enable = !config.gimbal.live;
   networking.networkmanager.enable = true;
 
   # Handoff 08 B2: tap Super alone to open Noctalia's launcher. keyd sits

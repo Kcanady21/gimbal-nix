@@ -7,6 +7,16 @@ let
     src = ./noctalia/plugins;
     patches = [ ./noctalia/mango-displays-monitor-identity.patch ];
   };
+  # The installer USB's live desktop (gimbal.live) never locks or suspends
+  # on its own: someone may be reading or waiting for an install.
+  idleSettings = text:
+    if !config.gimbal.live then text
+    else builtins.replaceStrings
+      (map (b: "[idle.behavior.${b}]\naction = \"${actionOf b}\"\nenabled = true") behaviors)
+      (map (b: "[idle.behavior.${b}]\naction = \"${actionOf b}\"\nenabled = false") behaviors)
+      text;
+  behaviors = [ "lock" "screen-off" "lock-and-suspend" ];
+  actionOf = b: { lock = "lock"; screen-off = "screen_off"; lock-and-suspend = "lock_and_suspend"; }.${b};
 in
 {
   programs.noctalia.enable = true;
@@ -49,7 +59,7 @@ in
     # No gtk.iconTheme needed: GTK finds Adwaita through XDG_DATA_DIRS once
     # the package is in systemPackages (home-manager's gtk module is disabled
     # here, so gtk.iconTheme would be inert without gtk.enable = true).
-    xdg.configFile."noctalia/gimbal.toml".text = builtins.readFile ./noctalia/gimbal.toml + ''
+    xdg.configFile."noctalia/gimbal.toml".text = idleSettings (builtins.readFile ./noctalia/gimbal.toml) + ''
 
       [[plugins.source]]
       name = "gimbal"
