@@ -8,6 +8,8 @@
   gimbal.keyboard.variant = "";
   gimbal.swap.mode = "zram";
   fileSystems."/" = { device = "/dev/disk/by-label/gimbal"; fsType = "btrfs"; options = [ "subvol=@" ]; };
+  fileSystems."/home" = { device = "/dev/disk/by-label/gimbal"; fsType = "btrfs"; options = [ "subvol=@home" ]; };
+  fileSystems."/nix" = { device = "/dev/disk/by-label/gimbal"; fsType = "btrfs"; options = [ "subvol=@nix" ]; };
   fileSystems."/var/log" = { device = "/dev/disk/by-label/gimbal"; fsType = "btrfs"; options = [ "subvol=@log" ]; };
   fileSystems."/boot" = { device = "/dev/disk/by-label/GIMBALEFI"; fsType = "vfat"; };
   nixpkgs.hostPlatform = "x86_64-linux";
