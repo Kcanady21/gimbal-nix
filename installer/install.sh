@@ -903,7 +903,7 @@ bg_run() {
 # The Gimbal packages that compile from source during an install (they're not
 # in cache.nixos.org). Each takes minutes where everything else takes
 # seconds, so the progress bar gives them half of the download stage.
-heavy_regex="-(gimbal-files|gimbal-text|gimage|gimbal-session|mango|raze-remap)-[0-9][0-9.]*\.drv('|$)"
+heavy_regex="-(gimbal-files|gimbal-text|gimage|gimbal-session|mango|raze-remap)-([0-9][0-9.]*|nightly)\.drv('|$)"
 
 # Turn Nix's internal-json log (stdin) into log and progress events between
 # $1 and $1 + $2. $3 is how many heavy builds the dry run listed.

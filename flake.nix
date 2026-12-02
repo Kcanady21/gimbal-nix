@@ -70,6 +70,17 @@
           (builtins.filter (node: node ? locked)
             (builtins.attrValues
               (builtins.fromJSON (builtins.readFile ./flake.lock)).nodes));
+      # The open-source packages Gimbal OS builds from source (not in
+      # cache.nixos.org): the same store paths installed systems use. They go
+      # on the installer ISO and into the Gimbal package cache
+      # (cache/build-cache.sh), and nothing else does.
+      gimbalApps = {
+        gimbal-files = gimbal-files.packages.${system}.gimbal-files;
+        gimbal-text = gimbal-text.packages.${system}.default;
+        gimage = gimage.packages.${system}.default;
+        gimbal-session = gimbal-session.packages.${system}.gimbal-session;
+        mango = mango.packages.${system}.mango;
+      };
       desktopModules = [
         ./encryption.nix
         ./base.nix
@@ -160,11 +171,21 @@
           gimbalRevDate = self.lastModified or 0;
           gimbalInterface = self.lib.installerInterface;
           gimbalInputSources = installerInputSources;
+          # The Gimbal apps built from source, the same store paths installed
+          # systems use. On the ISO, the install copies them from the stick
+          # instead of compiling them (or downloading them from the Gimbal
+          # cache) when stable still has these versions.
+          gimbalAppPackages = builtins.attrValues gimbalApps;
         };
         modules = [ ./installer/iso.nix ];
       };
 
-      packages.${system}.installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
+      packages.${system} = {
+        installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
+        # cache/build-cache.sh builds these.
+        gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
+          (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) gimbalApps);
+      };
 
       # N6: the NixOS VM test that replaces the Ubuntu canary. Run with
       #   nix build .#checks.x86_64-linux.gimbal-session

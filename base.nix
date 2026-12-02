@@ -5,7 +5,7 @@ let
   wallpaper = import ./desktop/wallpaper.nix { inherit pkgs; };
 in
 {
-  imports = [ ./kernel ./keyboard.nix ./timezone.nix ];
+  imports = [ ./kernel ./keyboard.nix ./timezone.nix ./cache.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Handoff 08 B3: Limine replaces systemd-boot on installed systems and the VM.

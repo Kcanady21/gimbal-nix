@@ -1,5 +1,5 @@
 { modulesPath, pkgs, gimbalSource, gimbalRev, gimbalRevDate, gimbalInterface
-, gimbalInputSources, ... }:
+, gimbalInputSources, gimbalAppPackages, ... }:
 let
   # Vendor downloads hosted on GitHub. A fallback install has GitHub blocked,
   # and these are not in cache.nixos.org, so carry them on the ISO.
@@ -23,7 +23,17 @@ in
     # before the first secret is typed; the answer goes into the installed
     # system's configuration.nix and drives everything from this module.
     ../keyboard.nix
+    # The Gimbal package cache, so the install downloads the Gimbal apps
+    # instead of compiling them (nix build --store /mnt reads the live
+    # system's nix.conf).
+    ../cache.nix
   ];
+
+  # The Gimbal apps and their runtime closures go on the stick. nixos-install
+  # and gimbal-install's build use the live store as a substituter
+  # (`auto?trusted=1`), so an install of the same versions copies them
+  # instead of compiling them.
+  isoImage.storeContents = gimbalAppPackages;
 
   boot.kernelParams = [ "console=tty0" "console=ttyS0,115200" ];
   # NixOS' ISO module sets image.baseName to `nixos-<label>-<system>` and names
