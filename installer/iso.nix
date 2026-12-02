@@ -7,6 +7,13 @@ let
     (pkgs.callPackage ../packages/zen.nix { }).src
     (pkgs.callPackage ../packages/artcraft-launcher.nix { }).src
   ];
+  # Handoff 11: the UTF-8 locales glibc can build, one `name/UTF-8` per line,
+  # for the installer to validate the chosen locale against what NixOS can
+  # generate (i18n.nix builds glibcLocales from i18n.supportedLocales). Only
+  # this small list goes on the ISO, not glibcLocales itself.
+  supportedLocales = pkgs.runCommand "gimbal-supported-locales" { } ''
+    grep -oE '^[A-Za-z0-9_@.-]+/UTF-8' ${pkgs.glibcLocales}/share/i18n/SUPPORTED | sort -u > $out
+  '';
 in
 {
   imports = [
@@ -53,6 +60,8 @@ in
       export GIMBAL_REV_DATE=${toString gimbalRevDate}
       export GIMBAL_INTERFACE=${toString gimbalInterface}
       export GIMBAL_XKB_DIR=${pkgs.xkeyboardconfig}/share/X11/xkb
+      export GIMBAL_ZONEINFO_DIR=${pkgs.tzdata}/share/zoneinfo
+      export GIMBAL_LOCALES_FILE=${supportedLocales}
       exec ${pkgs.bash}/bin/bash ${./install.sh} "$@"
     '')
   ];

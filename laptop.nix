@@ -168,7 +168,7 @@ in
       deps = [ "etc" ];
       text = ''
         if [ ! -e /etc/localtime ] && [ ! -L /etc/localtime ]; then
-          ln -s /etc/zoneinfo/America/New_York /etc/localtime
+          ln -s /etc/zoneinfo/${config.gimbal.timeZone} /etc/localtime
         fi
       '';
     };

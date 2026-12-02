@@ -35,6 +35,17 @@ in
       '';
     };
 
+    diskFallback = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        With zram, also swap to /swap/swapfile (a Btrfs swap file on its own
+        @swap subvolume) at a lower priority than zram. The installer turns
+        it on for desktops with 8 GiB of RAM or less (Kyle, 2026-12-02: 8 GB
+        is 8 GB, laptop or desktop, and swap is mandatory there).
+      '';
+    };
+
     resumeOffset = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
       default = null;
@@ -115,6 +126,18 @@ in
           fi
         '';
       };
+    })
+
+    (lib.mkIf (cfg.mode == "zram" && cfg.diskFallback) {
+      assertions = [
+        {
+          assertion = (swapFilesystem.fsType or "") == "btrfs";
+          message = "gimbal.swap.diskFallback requires a dedicated /swap Btrfs mount.";
+        }
+      ];
+      # Below zram (zramSwap.priority, 5 by default): the disk takes only what
+      # zram can't hold.
+      swapDevices = [ { device = swapFile; priority = 0; } ];
     })
 
     (lib.mkIf (cfg.mode == "zram") {

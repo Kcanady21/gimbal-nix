@@ -38,11 +38,19 @@ hand.
    ```
 
    Use `--profile desktop` for a desktop. The installer asks for the keyboard
-   layout, snapshots, encryption and the disk confirmation before it erases
-   anything. `gimbal-install --help` lists the non-interactive options.
+   layout, your user name and full name, the time zone, the language,
+   snapshots, encryption (off unless you choose it), your password and the
+   disk confirmation before it erases anything. `gimbal-install --help` lists
+   the non-interactive options.
+
+   A graphical installer can drive the same script: `gimbal-install probe
+   --json` describes the computer, and `gimbal-install run --answers FILE
+   --confirm-erase DISK --events` installs from a JSON answers file, with the
+   secrets on stdin and JSON progress events on stdout.
 
 The laptop profile needs a swap file at least as large as RAM, because it uses
-hibernation. The desktop profile uses zram.
+hibernation. The desktop profile uses zram, plus a disk swap file behind it
+when the machine has 8 GiB of RAM or less.
 
 The installer refuses removable media and the stick it booted from unless
 `--allow-removable` is passed.

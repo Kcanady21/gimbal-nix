@@ -5,7 +5,7 @@ let
   wallpaper = import ./desktop/wallpaper.nix { inherit pkgs; };
 in
 {
-  imports = [ ./kernel ./keyboard.nix ];
+  imports = [ ./kernel ./keyboard.nix ./timezone.nix ];
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Handoff 08 B3: Limine replaces systemd-boot on installed systems and the VM.
@@ -80,7 +80,7 @@ in
     };
   };
 
-  time.timeZone = lib.mkDefault "America/New_York";
+  # time.timeZone comes from gimbal.timeZone (timezone.nix).
   i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
   # The Workman XKB + console keymap live in ./keyboard.nix, which is imported
   # by the shared desktopModules (installed systems / VM) and by iso.nix (live
