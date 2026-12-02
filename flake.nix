@@ -27,12 +27,25 @@
     url = "github:Kcanady21/gimbal-files/v0.2.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
+  # Gimbal Text is built from source too. Replace v0.1.0 with the first
+  # release tag that carries flake.nix, then run
+  # `nix flake update gimbal-text` and deploy.
+  inputs.gimbal-text = {
+    url = "github:Kcanady21/gimbal-text/v0.1.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
   # Handoff 07 L7: Framework 13 hardware profiles.
   inputs.nixos-hardware = {
     url = "github:NixOS/nixos-hardware";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, nixos-hardware, ... }:
+  # Gimage is built from source too. Updating it: move the tag in the URL
+  # below, run `nix flake update gimage`, then deploy.
+  inputs.gimage = {
+    url = "github:Kcanady21/gimage/v0.1.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -84,9 +97,28 @@
         (import ./desktop/files.nix {
           gimbalFiles = gimbal-files.packages.${system}.gimbal-files;
         })
+        # Gimbal Text replaces GNOME Text Editor. The module installs the
+        # package, enables its polkit action and makes it the default for its
+        # MIME types (text/plain, Markdown, Nix and the source/config types in
+        # packaging/io.github.kcanady21.GimbalText.desktop).
+        gimbal-text.nixosModules.default
+        { programs.gimbal-text.enable = true; }
+        # The GNOME desktop module in nixpkgs includes GNOME Text Editor; it
+        # is not installed today, but keep it out if a future module pulls it
+        # in.
+        ({ pkgs, ... }: { environment.gnome.excludePackages = [ pkgs.gnome-text-editor ]; })
         ./storage.nix
         ./swap.nix
         ./laptop.nix
+        # Gimage is the image viewer. Its module installs the package and makes
+        # it the default for every image type in its desktop file, with
+        # lib.mkDefault so desktop/files.nix keeps its own choices. Gimbal OS
+        # never installed Loupe, so there is nothing to exclude.
+        gimage.nixosModules.default
+        { programs.gimage.enable = true; }
+        # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
+        # which Gimbal Files offers in its menus when it is installed.
+        ./desktop/apps.nix
       ];
     in {
       # Changes only when a newer Gimbal OS needs a newer installer, for

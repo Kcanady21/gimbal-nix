@@ -40,6 +40,27 @@
         "type": "github"
       }
     },
+    "gimage": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796220494,
+        "narHash": "sha256-W/z514/gsRq70B6OF+G3ZnKuZ0DIwqBVsVv4AjhOMjk=",
+        "owner": "Kcanady21",
+        "repo": "gimage",
+        "rev": "4b05bf21291c7f7d495759fd83e9ddd2f3b2b37c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kcanady21",
+        "ref": "v0.1.0",
+        "repo": "gimage",
+        "type": "github"
+      }
+    },
     "gimbal-files": {
       "inputs": {
         "nixpkgs": [
@@ -82,6 +103,27 @@
         "owner": "Kcanady21",
         "ref": "nixos",
         "repo": "gimbal-session",
+        "type": "github"
+      }
+    },
+    "gimbal-text": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796219285,
+        "narHash": "sha256-P2SOwK1rccCI+xsl6gJVHrhN3/c1Psalvav5CQSmnH0=",
+        "owner": "Kcanady21",
+        "repo": "gimbal-text",
+        "rev": "5450177e1a5d24feada33b67eb7aecbf73775a6a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kcanady21",
+        "ref": "v0.1.0",
+        "repo": "gimbal-text",
         "type": "github"
       }
     },
@@ -197,8 +239,10 @@
     },
     "root": {
       "inputs": {
+        "gimage": "gimage",
         "gimbal-files": "gimbal-files",
         "gimbal-session": "gimbal-session",
+        "gimbal-text": "gimbal-text",
         "home-manager": "home-manager",
         "mango": "mango",
         "nixos-hardware": "nixos-hardware",

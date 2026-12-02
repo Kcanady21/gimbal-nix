@@ -10,6 +10,13 @@ telemetry_enabled = false
 launch_apps_as_systemd_services = false
 launch_apps_custom_command = "gimbal-session app -- $CMD"
 
+[theme]
+# "Sync App Color Scheme": Noctalia sets the system dark/light preference
+# (org.gnome.desktop.interface color-scheme, through dconf) to follow its
+# Theme Mode, so libadwaita apps (Gimbal Files, Gimbal Text, Gimage, Calculator,
+# Disks...) switch with it. desktop/noctalia.nix supplies dconf and gsettings.
+sync_color_scheme = true
+
 [theme.templates]
 # Recolour Mango and GTK apps with Noctalia's palette.
 # The GTK templates write ~/.config/gtk-{3,4}.0/noctalia.css,
