@@ -69,6 +69,11 @@ pinned = ["zen", "io.github.kcanady21.GimbalFiles", "io.github.kcanady21.GimbalT
 [widget.clock]
 anchor = true
 
+# No "Nothing Playing" next to the clock: the media widget shows only while
+# something plays (Kyle, Dec 3, as on his desktop).
+[widget.media]
+hide_when_no_media = true
+
 [widget.mango-layouts]
 type = "kyle/mango_layouts:btn"
 
