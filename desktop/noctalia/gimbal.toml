@@ -27,8 +27,31 @@ builtin_ids = ["mango", "gtk3", "gtk4", "ghostty"]
 enabled = ["kyle/mango_layouts", "kyle/mango-displays"]
 
 [bar.main]
+# See-through, with no shadow (Kyle, Dec 2; his own bar uses 0.35). Mango
+# blurs what's behind it (config.conf: blur_layer).
+background_opacity = 0.35
+shadow = false
 # Noctalia replaces the entire lane when end is set. Keep its 5.6 defaults.
 end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session", "mango-layouts", "mango-displays"]
+
+# A bottom dock that hides while the workspace has windows and shows when it
+# is empty or the pointer reaches the bottom edge (Kyle, Dec 2; values from his
+# own dock). Noctalia 5.6 has the dock off by default and puts it at the
+# bottom (config_types.h DockConfig). desktop/noctalia.nix adds Gimbal
+# Installer to the front of `pinned` on the live USB.
+[dock]
+enabled = true
+position = "bottom"
+smart_auto_hide = true
+auto_hide_reveal_delay_ms = 0
+reserve_space = false
+background_opacity = 0.38
+shadow = false
+icon_shadow = true
+icon_size = 46
+show_dots = true
+launcher_position = "start"
+pinned = ["zen", "io.github.kcanady21.GimbalFiles", "io.github.kcanady21.GimbalText", "com.mitchellh.ghostty", "io.missioncenter.MissionCenter"]
 
 [widget.mango-layouts]
 type = "kyle/mango_layouts:btn"

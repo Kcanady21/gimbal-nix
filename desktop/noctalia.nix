@@ -16,6 +16,11 @@ let
       (map (b: "[idle.behavior.${b}]\naction = \"${actionOf b}\"\nenabled = false") behaviors)
       text;
   behaviors = [ "lock" "screen-off" "lock-and-suspend" ];
+  # The live USB's dock starts with "Install Gimbal OS".
+  liveDock = text:
+    if !config.gimbal.live then text
+    else builtins.replaceStrings [ "pinned = [\"zen\"" ]
+      [ "pinned = [\"io.github.kcanady21.GimbalInstaller\", \"zen\"" ] text;
   actionOf = b: { lock = "lock"; screen-off = "screen_off"; lock-and-suspend = "lock_and_suspend"; }.${b};
 in
 {
@@ -59,7 +64,7 @@ in
     # No gtk.iconTheme needed: GTK finds Adwaita through XDG_DATA_DIRS once
     # the package is in systemPackages (home-manager's gtk module is disabled
     # here, so gtk.iconTheme would be inert without gtk.enable = true).
-    xdg.configFile."noctalia/gimbal.toml".text = idleSettings (builtins.readFile ./noctalia/gimbal.toml) + ''
+    xdg.configFile."noctalia/gimbal.toml".text = liveDock (idleSettings (builtins.readFile ./noctalia/gimbal.toml)) + ''
 
       [[plugins.source]]
       name = "gimbal"
