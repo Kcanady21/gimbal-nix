@@ -146,9 +146,15 @@
         # never installed Loupe, so there is nothing to exclude.
         gimage.nixosModules.default
         { programs.gimage.enable = true; }
-        # Gimbal Manager: Settings (Wi-Fi, with the eduroam form) for now. It
-        # needs no root for Wi-Fi: the user is in the networkmanager group.
+        # Gimbal Manager: Settings (Wi-Fi, with the eduroam form) and, through
+        # gimbald, apps imported from .deb files (apps.nix). Wi-Fi needs no
+        # root: the user is in the networkmanager group. gimbald, the root
+        # service that installs apps and rebuilds, runs on installed systems
+        # only; the USB stick has nothing to rebuild.
         { environment.systemPackages = [ gimbal-manager.packages.${system}.default ]; }
+        gimbal-manager.nixosModules.default
+        ({ config, ... }: { services.gimbald.enable = !config.gimbal.live; })
+        ./apps.nix
         # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
         # which Gimbal Files offers in its menus when it is installed.
         ./desktop/apps.nix
@@ -176,12 +182,15 @@
         in nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
+          # Written by gimbald beside configuration.nix (apps.nix).
+          specialArgs.appsFile = (builtins.dirOf machine) + "/apps.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
       nixosConfigurations.gimbal-vm = nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs.kernelSkipFile = ./kernel-skip.json;
+        specialArgs.appsFile = null;
         modules = desktopModules ++ [ ./hardware-configuration.nix ./configuration.nix ];
       };
 
@@ -200,6 +209,8 @@
           gimbalAppPackages = builtins.attrValues gimbalApps;
           # The live desktop uses the same kernel module as installed systems.
           kernelSkipFile = ./kernel-skip.json;
+          # Nothing to import on the USB stick.
+          appsFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix
