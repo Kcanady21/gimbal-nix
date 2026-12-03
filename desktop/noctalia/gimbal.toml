@@ -122,8 +122,12 @@ shortcut = "2"
 action = "lock_and_suspend"
 shortcut = "3"
 
+# Noctalia's own-command action is "command" (shell/session/
+# session_action_meta.cpp isKnown); any other name is skipped with only a log
+# warning, and `noctalia config validate` passes it. "custom" hid Hibernate
+# until Dec 3.
 [[shell.session.actions]]
-action = "custom"
+action = "command"
 label = "Hibernate"
 glyph = "hibernate"
 command = "systemctl hibernate"
