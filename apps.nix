@@ -3,12 +3,14 @@
 # machine's configuration.nix; mkInstalledSystem passes its path as
 # `appsFile`. The VM and the installer USB have none.
 #
-# apps.json has two lists:
+# apps.json has three lists:
 # - `debs`: imported .deb files, built by lib/deb-app.nix;
 # - `nixpkgs`: the NixOS versions chosen instead of a .deb (A10) or an
 #   install command (P6a). Only attributes from lib/deb-nixpkgs.nix and
 #   lib/install-commands.nix are accepted, and only those chosen are allowed
-#   when unfree.
+#   when unfree;
+# - `recipes`: verified recipes (recipes/, P6c1) and the users who set each
+#   one up. Only ids in recipes/index.nix are accepted.
 #
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
@@ -18,7 +20,7 @@ let
   apps =
     if appsFile != null && builtins.pathExists appsFile
     then builtins.fromJSON (builtins.readFile appsFile)
-    else { version = 1; debs = [ ]; nixpkgs = [ ]; };
+    else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
 
   known = import ./lib/deb-nixpkgs.nix;
@@ -26,6 +28,10 @@ let
   knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e)
     (lib.attrValues known ++ lib.attrValues commands));
   chosen = apps.nixpkgs or [ ];
+  recipes = import ./recipes/index.nix;
+  chosenRecipes = apps.recipes or [ ];
+  unknownRecipes = lib.filter (r: !(recipes ? ${r.id})) chosenRecipes;
+  knownRecipes = lib.filter (r: recipes ? ${r.id} && (r.users or [ ]) != [ ]) chosenRecipes;
   unknown = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
   chosenKnown = lib.filter (n: knownByAttr ? ${n.attr}) chosen;
   # The names allowUnfreePredicate sees: taken from the hand list, not from
@@ -51,9 +57,12 @@ let
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
+    inherit recipes;
   });
 in
 {
+  imports = [ ./recipes ];
+
   assertions = [
     {
       assertion = (apps.version or 1) <= 1;
@@ -63,7 +72,13 @@ in
       assertion = unknown == [ ];
       message = "apps.json lists NixOS apps Gimbal doesn't offer: ${lib.concatMapStringsSep ", " (n: n.attr) unknown}.";
     }
+    {
+      assertion = unknownRecipes == [ ];
+      message = "apps.json lists recipes Gimbal doesn't have: ${lib.concatMapStringsSep ", " (r: r.id) unknownRecipes}.";
+    }
   ];
+
+  gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
 
   environment.systemPackages =
     map debApp (apps.debs or [ ])
