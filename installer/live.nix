@@ -20,9 +20,10 @@
   gimbal.swap.mode = "zram";
 
   # NetworkManager (base.nix) runs Wi-Fi, so Noctalia's network menu and
-  # nmtui both work. NixOS's installation device turns on wpa_supplicant
-  # instead; the two can't share the Wi-Fi card.
-  networking.wireless.enable = lib.mkForce false;
+  # nmtui both work. It needs wpa_supplicant, which NixOS's NetworkManager
+  # module turns on under D-Bus control (networking.wireless.dbusControlled).
+  # Don't force networking.wireless off here: that removed wpa_supplicant and
+  # left the live USB with no Wi-Fi networks (Kyle, 2026-12-02).
 
 
   # The login keyring is unlocked by the password typed at the greeter

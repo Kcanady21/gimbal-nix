@@ -7,7 +7,16 @@ let
     "xkb_rules_layout=${keyboard.layout}\n"
     + lib.optionalString (keyboard.variant != "") "xkb_rules_variant=${keyboard.variant}\n";
   mangoConfig = lib.replaceStrings [ "#KEYBOARD_LAYOUT#" ] [ xkbRules ]
-    (builtins.readFile ./mango/config.conf);
+    (builtins.readFile ./mango/config.conf)
+    # The live USB: Gimbal Installer writes the layout chosen on its Keyboard
+    # page here. Mango reloads its config whenever one of its files changes
+    # (the display plugin's monitors.conf, Noctalia's colours), and a reload
+    # goes back to the layout above, so the choice has to live in a file.
+    # Sourced last, so it wins.
+    + lib.optionalString config.gimbal.live ''
+
+      source_optional=~/.config/mango/live-keyboard.conf
+    '';
 in
 {
   programs.mango.enable = true;
