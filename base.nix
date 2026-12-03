@@ -68,6 +68,20 @@ in
   services.btrfs.autoScrub.enable = !config.gimbal.live;
   networking.networkmanager.enable = true;
 
+  # School and work Wi-Fi (eduroam) with a certificate file from the school:
+  # NetworkManager stores that certificate root-only (0600) under
+  # /etc/NetworkManager/system-connections and gives wpa_supplicant its path,
+  # but NixOS runs wpa_supplicant as its own unprivileged user, so the login
+  # fails with "Permission denied" (found in the build VM, Dec 3; Gimbal
+  # Manager docs/notes/M1.md). Let it read (never write) files it can see.
+  # Its sandbox still shows it only /etc and /nix/store, read-only. Other
+  # distros run wpa_supplicant as full root. Kyle approved this, Dec 3.
+  systemd.services.wpa_supplicant.serviceConfig =
+    lib.mkIf (config.networking.wireless.enable && config.networking.wireless.enableHardening) {
+      AmbientCapabilities = [ "CAP_DAC_READ_SEARCH" ];
+      CapabilityBoundingSet = [ "CAP_DAC_READ_SEARCH" ];
+    };
+
   # Handoff 08 B2: tap Super alone to open Noctalia's launcher. keyd sits
   # below XKB, so it behaves the same with every gimbal.keyboard layout.
   # The Razer Naga V2 HyperSpeed sends its onboard chords (for example
