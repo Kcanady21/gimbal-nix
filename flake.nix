@@ -48,7 +48,7 @@
   # Gimbal Installer, the graphical installer on the live USB (I3). Built
   # from source like the other Gimbal apps.
   inputs.gimbal-installer = {
-    url = "github:Kcanady21/gimbal-installer/v0.1.1";
+    url = "github:Kcanady21/gimbal-installer/v0.1.2";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, ... }:
