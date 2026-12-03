@@ -37,7 +37,8 @@
   # Code and tools
   code = { attr = "vscode"; name = "Visual Studio Code"; };
   cursor = { attr = "code-cursor"; name = "Cursor"; pname = "cursor"; };
-  windsurf = { attr = "windsurf"; name = "Windsurf"; pname = "devin-desktop"; };
+  # nixpkgs renamed Windsurf to devin-desktop; the .deb is still `windsurf`.
+  windsurf = { attr = "devin-desktop"; name = "Windsurf"; };
   sublime-text = { attr = "sublime4"; name = "Sublime Text"; pname = "sublimetext4"; };
   sublime-merge = { attr = "sublime-merge"; name = "Sublime Merge"; };
   github-desktop = { attr = "github-desktop"; name = "GitHub Desktop"; };
