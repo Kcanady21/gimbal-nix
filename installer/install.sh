@@ -998,6 +998,35 @@ swap_on() {
   swapon "$build_swap" && swap_active=true
 }
 
+# Wi-Fi networks joined on the live USB (from the installer's Internet page or
+# the top bar's network menu) are NetworkManager profiles in
+# /etc/NetworkManager/system-connections. Copy the Wi-Fi ones to the installed
+# system, which keeps profiles in the same place, so it rejoins the network on
+# its first boot (Kyle, Dec 3). A password NetworkManager stored stays in the
+# file, which is root-only (0600) as NetworkManager itself writes it; one held
+# by the live user's keyring is not in the file and is asked for again.
+copy_wifi_profiles() {
+  local src=/etc/NetworkManager/system-connections
+  local dst=/mnt/etc/NetworkManager/system-connections
+  local profile copied=0
+  [[ -d $src ]] || return 0
+  install -d -m 0700 -o root -g root -- "$dst" || return 0
+  for profile in "$src"/*.nmconnection; do
+    [[ -f $profile && ! -L $profile ]] || continue
+    grep -qxE 'type=(wifi|802-11-wireless)' "$profile" || continue
+    # permissions= would tie the profile to the live user "nixos", who doesn't
+    # exist on the installed system; interface-name= to the live system's
+    # device name. Without them any user and any Wi-Fi card can use it.
+    install -D -m 0600 -o root -g root -- "$profile" "$dst/${profile##*/}" || continue
+    sed -i -e '/^permissions=/d' -e '/^interface-name=/d' -- "$dst/${profile##*/}" || true
+    copied=$((copied + 1))
+  done
+  if ((copied > 0)); then
+    say "Saved $copied Wi-Fi network(s) for the installed system."
+  fi
+  return 0
+}
+
 swap_off() {
   if $swap_active; then
     swapoff "$build_swap" && swap_active=false
@@ -1213,6 +1242,7 @@ NIX
   current_stage_title="installing Gimbal OS"
   bg_run nixos-install --no-root-passwd --system "$system_path"
   rm -f -- "$out_link"
+  copy_wifi_profiles
   if [[ $profile == laptop ]]; then
     ln -sfn "/etc/zoneinfo/$timezone" /mnt/etc/localtime
   fi

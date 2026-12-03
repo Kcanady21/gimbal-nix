@@ -31,8 +31,18 @@ enabled = ["kyle/mango_layouts", "kyle/mango-displays"]
 # blurs what's behind it (config.conf: blur_layer).
 background_opacity = 0.35
 shadow = false
-# Noctalia replaces the entire lane when end is set. Keep its 5.6 defaults.
-end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session", "mango-layouts", "mango-displays"]
+# Noctalia replaces the entire lane when center or end is set. Media sits to
+# the left of the clock, and the brightness and Control Center buttons are
+# left out (Kyle, Dec 3, as on his own bar): the brightness keys still work,
+# and a click on the bar opens the Control Center (below). Otherwise these are
+# Noctalia 5.6's defaults plus the two Mango plugins.
+center = ["media", "clock"]
+end = ["tray", "notifications", "clipboard", "network", "bluetooth", "volume", "battery", "session", "mango-layouts", "mango-displays"]
+
+# A left click on any empty part of the bar toggles the Control Center at the
+# pointer, as on Kyle's desktop. Right click does the same by default.
+[bar.main.dead_zone.actions]
+left = "panel-toggle control-center home"
 
 # A bottom dock that hides while the workspace has windows and shows when it
 # is empty or the pointer reaches the bottom edge (Kyle, Dec 2; values from his

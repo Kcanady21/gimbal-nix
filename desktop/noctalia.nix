@@ -66,6 +66,20 @@ in
     # here, so gtk.iconTheme would be inert without gtk.enable = true).
     xdg.configFile."noctalia/gimbal.toml".text = liveDock (idleSettings (builtins.readFile ./noctalia/gimbal.toml)) + ''
 
+      # Listing any source replaces Noctalia's built-in list (config_service.cpp
+      # keeps defaultPluginSources() only when no [[plugins.source]] is set), so
+      # name its official and community sources too, or the plugin store shows
+      # only Gimbal's own. Later sources win when two offer the same plugin.
+      [[plugins.source]]
+      name = "official"
+      kind = "git"
+      location = "https://github.com/noctalia-dev/official-plugins"
+
+      [[plugins.source]]
+      name = "community"
+      kind = "git"
+      location = "https://github.com/noctalia-dev/community-plugins"
+
       [[plugins.source]]
       name = "gimbal"
       kind = "path"
