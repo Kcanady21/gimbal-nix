@@ -5,9 +5,10 @@
 #
 # apps.json has two lists:
 # - `debs`: imported .deb files, built by lib/deb-app.nix;
-# - `nixpkgs`: the NixOS versions chosen instead of a .deb (A10). Only
-#   attributes from lib/deb-nixpkgs.nix are accepted, and only those chosen
-#   are allowed when unfree.
+# - `nixpkgs`: the NixOS versions chosen instead of a .deb (A10) or an
+#   install command (P6a). Only attributes from lib/deb-nixpkgs.nix and
+#   lib/install-commands.nix are accepted, and only those chosen are allowed
+#   when unfree.
 #
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
@@ -21,7 +22,9 @@ let
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
 
   known = import ./lib/deb-nixpkgs.nix;
-  knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e) (lib.attrValues known));
+  commands = import ./lib/install-commands.nix;
+  knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e)
+    (lib.attrValues known ++ lib.attrValues commands));
   chosen = apps.nixpkgs or [ ];
   unknown = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
   chosenKnown = lib.filter (n: knownByAttr ? ${n.attr}) chosen;
@@ -42,10 +45,12 @@ let
       version = field (x: x.version or "") "";
       description = field (x: x.meta.description or "") "";
       unfree = field (x: lib.any (l: !(l.free or true)) (lib.toList (x.meta.license or [ ]))) false;
+      selfUpdating = e.selfUpdating or false;
     };
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
+    commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
   });
 in
 {
