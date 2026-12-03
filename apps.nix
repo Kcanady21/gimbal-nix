@@ -14,7 +14,10 @@
 # - `translated`: what an install command's `apt-get install` lines became
 #   (P6c2), by Debian package name: programs from lib/deb-programs.nix go
 #   on the system, libraries from lib/deb-depends.nix go to nix-ld. Only
-#   names in those two lists are accepted.
+#   names in those two lists are accepted. An entry may also list nixpkgs
+#   attributes the assistant picked (`packages` on the system, `libraries`
+#   to nix-ld, P6c3); gimbald checked each one, and this module refuses any
+#   that doesn't exist. Unfree ones fail the build: they aren't allowed.
 #
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
@@ -45,6 +48,11 @@ let
   translatedPrograms = lib.concatMap (n: debPrograms.${n} or [ ]) translatedNames;
   translatedLibraries = lib.concatMap
     (n: if debPrograms ? ${n} then [ ] else debLibraries.${n} or [ ]) translatedNames;
+  # The assistant's picks, by attribute.
+  attrOf = a: lib.attrByPath (lib.splitString "." a) null pkgs;
+  pickedPackages = lib.concatMap (t: t.packages or [ ]) (apps.translated or [ ]);
+  pickedLibraries = lib.concatMap (t: t.libraries or [ ]) (apps.translated or [ ]);
+  missingPicks = lib.filter (a: attrOf a == null) (pickedPackages ++ pickedLibraries);
   # The index's view: what each name installs, and whether it's a library
   # (nix-ld) or already part of every Gimbal OS (`base`, an empty list).
   # Names whose packages don't evaluate are left out.
@@ -103,6 +111,10 @@ in
       message = "apps.json asks for Debian packages Gimbal can't translate: ${lib.concatStringsSep ", " unknownDebs}.";
     }
     {
+      assertion = missingPicks == [ ];
+      message = "apps.json asks for packages Gimbal OS's nixpkgs doesn't have: ${lib.concatStringsSep ", " missingPicks}.";
+    }
+    {
       assertion = unknownRecipes == [ ];
       message = "apps.json lists recipes Gimbal doesn't have: ${lib.concatMapStringsSep ", " (r: r.id) unknownRecipes}.";
     }
@@ -114,12 +126,14 @@ in
     map debApp (apps.debs or [ ])
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
     ++ translatedPrograms
+    ++ lib.filter (p: p != null) (map attrOf pickedPackages)
     ++ [ index ];
   environment.pathsToLink = [ "/share/gimbal" ];
 
   # Libraries an install command asked for, for its prebuilt programs
   # (nix-ld is on for installed systems, laptop.nix).
-  programs.nix-ld.libraries = translatedLibraries;
+  programs.nix-ld.libraries = translatedLibraries
+    ++ lib.filter (p: p != null) (map attrOf pickedLibraries);
 
   # Always defined (home-manager reads it): with nothing chosen it allows
   # nothing, as before.
