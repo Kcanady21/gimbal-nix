@@ -10,7 +10,11 @@
 #   lib/install-commands.nix are accepted, and only those chosen are allowed
 #   when unfree;
 # - `recipes`: verified recipes (recipes/, P6c1) and the users who set each
-#   one up. Only ids in recipes/index.nix are accepted.
+#   one up. Only ids in recipes/index.nix are accepted;
+# - `translated`: what an install command's `apt-get install` lines became
+#   (P6c2), by Debian package name: programs from lib/deb-programs.nix go
+#   on the system, libraries from lib/deb-depends.nix go to nix-ld. Only
+#   names in those two lists are accepted.
 #
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
@@ -20,7 +24,7 @@ let
   apps =
     if appsFile != null && builtins.pathExists appsFile
     then builtins.fromJSON (builtins.readFile appsFile)
-    else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; };
+    else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
 
   known = import ./lib/deb-nixpkgs.nix;
@@ -32,6 +36,27 @@ let
   chosenRecipes = apps.recipes or [ ];
   unknownRecipes = lib.filter (r: !(recipes ? ${r.id})) chosenRecipes;
   knownRecipes = lib.filter (r: recipes ? ${r.id} && (r.users or [ ]) != [ ]) chosenRecipes;
+
+  # Install-command translation (P6c2): Debian names -> nixpkgs.
+  debPrograms = import ./lib/deb-programs.nix pkgs;
+  debLibraries = import ./lib/deb-depends.nix pkgs;
+  translatedNames = lib.concatMap (t: t.debs or [ ]) (apps.translated or [ ]);
+  unknownDebs = lib.filter (n: !(debPrograms ? ${n} || debLibraries ? ${n})) translatedNames;
+  translatedPrograms = lib.concatMap (n: debPrograms.${n} or [ ]) translatedNames;
+  translatedLibraries = lib.concatMap
+    (n: if debPrograms ? ${n} then [ ] else debLibraries.${n} or [ ]) translatedNames;
+  # The index's view: what each name installs, and whether it's a library
+  # (nix-ld) or already part of every Gimbal OS (`base`, an empty list).
+  # Names whose packages don't evaluate are left out.
+  debEntry = kind: list:
+    let
+      names = builtins.tryEval (map (p: p.name) list);
+    in
+    if !names.success then null
+    else { kind = if list == [ ] then "base" else kind; provides = names.value; };
+  debIndex = lib.filterAttrs (_: v: v != null)
+    (lib.mapAttrs (_: debEntry "library") debLibraries
+      // lib.mapAttrs (_: debEntry "program") debPrograms);
   unknown = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
   chosenKnown = lib.filter (n: knownByAttr ? ${n.attr}) chosen;
   # The names allowUnfreePredicate sees: taken from the hand list, not from
@@ -58,6 +83,7 @@ let
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
     inherit recipes;
+    debPackages = debIndex;
   });
 in
 {
@@ -73,6 +99,10 @@ in
       message = "apps.json lists NixOS apps Gimbal doesn't offer: ${lib.concatMapStringsSep ", " (n: n.attr) unknown}.";
     }
     {
+      assertion = unknownDebs == [ ];
+      message = "apps.json asks for Debian packages Gimbal can't translate: ${lib.concatStringsSep ", " unknownDebs}.";
+    }
+    {
       assertion = unknownRecipes == [ ];
       message = "apps.json lists recipes Gimbal doesn't have: ${lib.concatMapStringsSep ", " (r: r.id) unknownRecipes}.";
     }
@@ -83,8 +113,13 @@ in
   environment.systemPackages =
     map debApp (apps.debs or [ ])
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
+    ++ translatedPrograms
     ++ [ index ];
   environment.pathsToLink = [ "/share/gimbal" ];
+
+  # Libraries an install command asked for, for its prebuilt programs
+  # (nix-ld is on for installed systems, laptop.nix).
+  programs.nix-ld.libraries = translatedLibraries;
 
   # Always defined (home-manager reads it): with nothing chosen it allows
   # nothing, as before.

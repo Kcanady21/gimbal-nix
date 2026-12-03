@@ -9,11 +9,12 @@
 # - changes: what turning it on does, in plain words;
 # - links: install-command links it stands for, normalized like
 #   lib/install-commands.nix keys (a key also matches longer paths);
-# - packages: Debian/Fedora package names it provides, so a recorded
+# - packages: Debian package names it provides, so a recorded
 #   `apt-get install` of only these (and base packages) is covered;
 # - covers: other recorded lines it makes unnecessary; a line is covered
 #   when it contains every word of one entry (as parts of its words);
-# - distro: the Linux to show its script in the sandbox (ubuntu, fedora).
+# - distro: the Linux to show its script in the sandbox (ubuntu; scripts are
+#   translated from their Debian path only, A13).
 {
   docker = {
     name = "Docker";
@@ -23,7 +24,7 @@
     packages = [
       "docker-ce" "docker-ce-cli" "containerd.io" "docker-compose-plugin"
       "docker-ce-rootless-extras" "docker-buildx-plugin" "docker-model-plugin"
-      "docker.io" "docker-compose" "docker" "moby-engine"
+      "docker.io" "docker-compose"
     ];
     covers = [
       "usermod docker"
@@ -35,7 +36,6 @@
       "docker.list"
       "docker.asc"
       "docker.gpg"
-      "docker-ce.repo"
       "dockerd-rootless-setuptool"
     ];
     distro = "ubuntu";
@@ -53,7 +53,6 @@
       "pkgs.tailscale.com"
       "tailscale.list"
       "tailscale-archive-keyring"
-      "tailscale.repo"
       "tailscale set --operator"
     ];
     distro = "ubuntu";

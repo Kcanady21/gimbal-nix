@@ -34,6 +34,11 @@ with pkgs;
   libsystemd0 = [ systemdLibs ];
   libusb-1-0-0 = [ libusb1 ];
   libpci3 = [ pciutils ];
+  # FUSE 3: nixpkgs' fuse 3.18 provides libfuse3.so.4, so only Debian's
+  # libfuse3-4 matches (libfuse3-3 wants .so.3). FUSE 2 (libfuse2) is
+  # end-of-life and gone from nixpkgs, so neither is translated (AppImages
+  # run through programs.appimage instead).
+  libfuse3-4 = [ fuse3 ];
 
   # GTK and friends
   libgtk-3-0 = [ gtk3 ];
