@@ -51,7 +51,14 @@
     url = "github:Kcanady21/gimbal-installer/v0.1.3";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, ... }:
+  # Gimbal Manager, the settings and app manager (gimbal-manager-prompts/
+  # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
+  # move the tag below, run `nix flake update gimbal-manager`, then deploy.
+  inputs.gimbal-manager = {
+    url = "github:Kcanady21/gimbal-manager/v0.1.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -84,6 +91,7 @@
         gimbal-files = gimbal-files.packages.${system}.gimbal-files;
         gimbal-text = gimbal-text.packages.${system}.default;
         gimage = gimage.packages.${system}.default;
+        gimbal-manager = gimbal-manager.packages.${system}.default;
         gimbal-session = gimbal-session.packages.${system}.gimbal-session;
         mango = mango.packages.${system}.mango;
         # NixOS builds Xwayland with the system's font path
@@ -138,6 +146,9 @@
         # never installed Loupe, so there is nothing to exclude.
         gimage.nixosModules.default
         { programs.gimage.enable = true; }
+        # Gimbal Manager: Settings (Wi-Fi, with the eduroam form) for now. It
+        # needs no root for Wi-Fi: the user is in the networkmanager group.
+        { environment.systemPackages = [ gimbal-manager.packages.${system}.default ]; }
         # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
         # which Gimbal Files offers in its menus when it is installed.
         ./desktop/apps.nix

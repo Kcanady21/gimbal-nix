@@ -103,6 +103,27 @@
         "type": "github"
       }
     },
+    "gimbal-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796304108,
+        "narHash": "sha256-Nxy1RTrTLclf7Mjmoe18lqelaZ5A18Qzd13hfARHLyE=",
+        "owner": "Kcanady21",
+        "repo": "gimbal-manager",
+        "rev": "267efc7d89d664f2257b0e1c36530b60b6b2913e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kcanady21",
+        "ref": "v0.1.0",
+        "repo": "gimbal-manager",
+        "type": "github"
+      }
+    },
     "gimbal-session": {
       "inputs": {
         "mango": [
@@ -263,6 +284,7 @@
         "gimage": "gimage",
         "gimbal-files": "gimbal-files",
         "gimbal-installer": "gimbal-installer",
+        "gimbal-manager": "gimbal-manager",
         "gimbal-session": "gimbal-session",
         "gimbal-text": "gimbal-text",
         "home-manager": "home-manager",
