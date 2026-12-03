@@ -66,8 +66,9 @@ in
     ++ [ index ];
   environment.pathsToLink = [ "/share/gimbal" ];
 
-  nixpkgs.config.allowUnfreePredicate = lib.mkIf (unfreeAllowed != [ ])
-    (pkg: builtins.elem (lib.getName pkg) unfreeAllowed);
+  # Always defined (home-manager reads it): with nothing chosen it allows
+  # nothing, as before.
+  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeAllowed;
 
   # Double-clicking a .deb opens Gimbal Manager's preview (P4).
   xdg.mime.defaultApplications."application/vnd.debian.binary-package" =
