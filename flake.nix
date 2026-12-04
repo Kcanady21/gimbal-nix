@@ -124,6 +124,7 @@
         ./desktop/mango.nix
         ./desktop/noctalia.nix
         ./desktop/cursor.nix
+        ./desktop/window-buttons.nix
         (import ./desktop/files.nix {
           gimbalFiles = gimbal-files.packages.${system}.gimbal-files;
         })
