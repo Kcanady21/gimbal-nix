@@ -78,6 +78,70 @@ let
         /usr/*) ln -sfn "$out''${target#/usr}" "$link" ;;
       esac
     done
+    ${icons}
+  '';
+
+  # Icons a .deb keeps under /opt and copies into the icon theme from its
+  # maintainer script, which never runs here (A7): Chromium-style browsers
+  # (Brave, Chrome, Edge) ship /opt/<vendor>/<app>/product_logo_48.png and
+  # run `xdg-icon-resource install` in postinst, so their desktop entry's
+  # `Icon=brave-origin` names an icon nothing installs. For each desktop
+  # entry whose Icon= name has no icon in the package, take the images
+  # under opt/ named after it (<name>.png/.svg) or, failing that, Chromium's
+  # product_logo_<size>.png, and install them as share/icons/hicolor/
+  # <size>x<size>/apps/<name>.png (the size read from the PNG itself;
+  # scalable/ for SVG; share/pixmaps/ when no size fits the theme).
+  icons = ''
+    put_icon() {  # put_icon FILE DEST: never replaces the .deb's own icons
+      [ -e "$2" ] && return 0
+      mkdir -p "$(dirname "$2")"
+      cp "$1" "$2"
+    }
+    if [ -d "$out/share/applications" ] && [ -d "$out/opt" ]; then
+      for desktop in "$out"/share/applications/*.desktop; do
+        [ -f "$desktop" ] || continue
+        { grep '^Icon=' "$desktop" || true; } | cut -d= -f2- | sort -u | while read -r icon; do
+          case "$icon" in "" | */*) continue ;; esac
+          icon=''${icon%.png}; icon=''${icon%.svg}
+          if find "$out/share/icons" "$out/share/pixmaps" \
+               \( -name "$icon.png" -o -name "$icon.svg" -o -name "$icon.xpm" \) \
+               2>/dev/null | grep -q .; then
+            continue
+          fi
+          found=$(find "$out/opt" -type f \( -name "$icon.png" -o -name "$icon.svg" \))
+          [ -n "$found" ] || found=$(find "$out/opt" -type f -name 'product_logo_*.png')
+          [ -n "$found" ] || continue
+          echo "deb-app: icon $icon from the files under opt/"
+          printf '%s\n' "$found" | {
+            largest=""; largest_size=0
+            while read -r image; do
+              case "$image" in
+                *.svg)
+                  put_icon "$image" "$out/share/icons/hicolor/scalable/apps/$icon.svg"
+                  continue ;;
+              esac
+              # A PNG's width and height are the big-endian words at bytes
+              # 16 and 20 (its IHDR chunk).
+              b=$(od -An -tu1 -j16 -N8 "$image")
+              set -- $b
+              [ $# -eq 8 ] || continue
+              w=$(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 ))
+              h=$(( ($5 << 24) + ($6 << 16) + ($7 << 8) + $8 ))
+              [ "$w" -eq "$h" ] || continue
+              if [ "$w" -gt "$largest_size" ]; then largest=$image; largest_size=$w; fi
+              case " 16 22 24 32 48 64 96 128 192 256 512 " in
+                *" $w "*) put_icon "$image" "$out/share/icons/hicolor/''${w}x''${w}/apps/$icon.png" ;;
+              esac
+            done
+            # No size the theme lists: the largest as a plain pixmap.
+            if [ -n "$largest" ] && ! find "$out/share/icons/hicolor" -name "$icon.png" \
+                 2>/dev/null | grep -q .; then
+              put_icon "$largest" "$out/share/pixmaps/$icon.png"
+            fi
+          }
+        done
+      done
+    fi
   '';
 
   meta = {
