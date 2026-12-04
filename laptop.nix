@@ -72,7 +72,11 @@ in
     services.hardware.bolt.enable = true;
 
     # Prebuilt tarball programs and AppImages. The module already supplies a
-    # base library set; these are the common GUI/audio libraries on top.
+    # base library set; these are the common GUI/audio libraries on top,
+    # plus the library set imported .debs are patched against
+    # (lib/desktop-libs.nix): apps whose .deb is only a launcher download
+    # their real program at first start (Discord, Dropbox, the Minecraft
+    # launcher), and that program runs through nix-ld.
     programs.nix-ld = {
       enable = true;
       libraries = with pkgs; [
@@ -81,7 +85,7 @@ in
         libxkbcommon nspr nss pango
         libx11 libxcomposite libxcursor libxdamage libxext
         libxfixes libxi libxrandr libxrender libxcb
-      ];
+      ] ++ (import ./lib/desktop-libs.nix pkgs).libs;
     };
     programs.appimage = {
       enable = true;
