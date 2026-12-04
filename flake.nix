@@ -226,13 +226,24 @@
           (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) gimbalApps);
       };
 
-      # N6: the NixOS VM test that replaces the Ubuntu canary. Run with
-      #   nix build .#checks.x86_64-linux.gimbal-session
-      checks.${system}.gimbal-session = import ./checks/gimbal-session.nix {
-        pkgs = nixpkgs.legacyPackages.${system};
-        gimbalSessionPkg = gimbal-session.packages.${system}.gimbal-session;
-        gimbalSessionModule = gimbal-session.nixosModules.default;
-        mangoPkg = mango.packages.${system}.mango;
+      checks.${system} = {
+        # N6: the NixOS VM test that replaces the Ubuntu canary. Run with
+        #   nix build .#checks.x86_64-linux.gimbal-session
+        gimbal-session = import ./checks/gimbal-session.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          gimbalSessionPkg = gimbal-session.packages.${system}.gimbal-session;
+          gimbalSessionModule = gimbal-session.nixosModules.default;
+          mangoPkg = mango.packages.${system}.mango;
+        };
+
+        # Handoff 12: home snapshots. Run with
+        #   nix build .#checks.x86_64-linux.home-snapshots
+        home-snapshots = import ./checks/home-snapshots.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+        };
+
+        # The snapshot tool's unit tests (they run in its build).
+        gimbal-snapshots = nixpkgs.legacyPackages.${system}.callPackage ./snapshots { };
       };
     };
 }

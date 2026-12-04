@@ -1,77 +1,217 @@
 { config, lib, pkgs, ... }:
 let
+  cfg = config.gimbal.snapshots;
   user = config.users.users.${config.gimbal.user};
-  snapshots = config.gimbal.snapshots.enable;
+  snapshots = cfg.enable;
   qgroup = "1/0";
+  tool = pkgs.callPackage ./snapshots { };
+  stateDir = "/var/lib/gimbal-snapshots";
+
+  # Read by gimbal-snapshots (snapshots/gimbal_snapshots.py).
+  toolConfig = {
+    user = config.gimbal.user;
+    inherit (cfg) autoExcludeCaches thresholds;
+    # Big data that can be downloaded again: suggested for leaving out when
+    # they exist and are large (S4, S10). Relative to the home folder.
+    bigFolders = [
+      ".local/share/Steam/steamapps/common"
+      ".local/share/gnome-boxes/images"
+      ".local/share/libvirt/images"
+    ];
+    modelFolders = [
+      ".ollama/models"
+      ".lmstudio/models"
+      "Documents/Strata/models"
+      ".local/share/strata"
+      ".hermes"
+    ];
+  };
 in
 {
-  options.gimbal.snapshots.enable =
-    lib.mkEnableOption "automatic Btrfs snapshots of /home";
+  options.gimbal.snapshots = {
+    enable = lib.mkEnableOption "automatic Btrfs snapshots of /home";
 
-  config = {
-    nix.gc = {
-      automatic = true;
-      dates = "weekly";
-      options = "--delete-older-than 14d";
-    };
-    nix.settings.auto-optimise-store = true;
-
-    services.snapper = lib.mkIf snapshots {
-      snapshotRootOnBoot = false;
-      snapshotInterval = "daily";
-      persistentTimer = true;
-      configs.home = {
-        SUBVOLUME = "/home";
-        FSTYPE = "btrfs";
-        TIMELINE_CREATE = true;
-        TIMELINE_CLEANUP = true;
-        # Keep the retention maxima and allow cleanup to prune below them
-        # when the snapshots' exclusive space exceeds SPACE_LIMIT.
-        TIMELINE_LIMIT_HOURLY = 0;
-        TIMELINE_LIMIT_DAILY = "0-7";
-        TIMELINE_LIMIT_WEEKLY = "0-4";
-        TIMELINE_LIMIT_MONTHLY = 0;
-        TIMELINE_LIMIT_YEARLY = 0;
-        NUMBER_CLEANUP = true;
-        NUMBER_LIMIT = "0-10";
-        NUMBER_LIMIT_IMPORTANT = "0-4";
-        QGROUP = qgroup;
-        SPACE_LIMIT = "0.01";
+    excludeDirs = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {
+        ".cache" = "0700";
+        "Downloads" = "0755";
       };
-    };
-
-    # snapper setup-quota edits its config file. NixOS generates that file, so
-    # configure the group there and provision it before Snapper can create snapshots.
-    systemd.services.gimbal-home-snapshot-quota = lib.mkIf snapshots {
-      description = "Set up Btrfs quota accounting for Gimbal home snapshots";
-      wantedBy = [ "multi-user.target" ];
-      requiredBy = [ "snapperd.service" "snapper-timeline.service" "snapper-cleanup.service" ];
-      before = [ "snapperd.service" "snapper-timeline.service" "snapper-cleanup.service" ];
-      after = [ "systemd-tmpfiles-setup.service" ];
-      unitConfig.RequiresMountsFor = "/home";
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      path = [ pkgs.btrfs-progs pkgs.gawk ];
-      script = ''
-        btrfs quota enable /home
-        btrfs quota rescan -W /home
-        groups=$(btrfs qgroup show --raw /home)
-        if ! awk '$1 == "${qgroup}" { found=1 } END { exit !found }' <<<"$groups"; then
-          btrfs qgroup create ${qgroup} /home
-        fi
+      description = ''
+        Folders in the user's home (relative path = mode) created as their own
+        Btrfs subvolumes, which snapshots skip. Only folders that are harmless
+        to create empty before any app exists belong here; `gimbal snapshots
+        exclude` converts existing ones.
       '';
     };
 
-    # Btrfs snapshots of /home do not recurse into its nested subvolumes.
-    # Installation: create these before the first user session. On an existing
-    # system, stop the user session and move ordinary .cache or Downloads
-    # directories out of /home before activating. After activation, confirm
-    # the paths are subvolumes, then copy the saved contents back as the user.
-    systemd.tmpfiles.rules = [
-      "v ${user.home}/.cache 0700 ${user.name} ${user.group} -"
-      "v ${user.home}/Downloads 0755 ${user.name} ${user.group} -"
-    ] ++ lib.optional snapshots "v /home/.snapshots 0750 root root -";
+    autoExcludeCaches = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        The daily check turns folders marked with CACHEDIR.TAG (Cargo's
+        target/, Python's .venv, ...) into their own subvolumes, so build
+        output never fills the snapshots. Folders in use are skipped.
+      '';
+    };
+
+    thresholds = lib.mkOption {
+      type = lib.types.attrsOf lib.types.number;
+      default = { };
+      description = ''
+        Overrides of gimbal-snapshots' limits (DEFAULTS in
+        snapshots/gimbal_snapshots.py). The VM test uses small ones.
+      '';
+    };
   };
+
+  config = lib.mkMerge [
+    {
+      nix.gc = {
+        automatic = true;
+        dates = "weekly";
+        options = "--delete-older-than 14d";
+      };
+      nix.settings.auto-optimise-store = true;
+
+      # Btrfs snapshots of /home do not recurse into its nested subvolumes.
+      # Installation: these are created before the first user session. On an
+      # existing system, `gimbal snapshots exclude` converts a folder safely.
+      systemd.tmpfiles.rules =
+        lib.mapAttrsToList (dir: mode: "v ${user.home}/${dir} ${mode} ${user.name} ${user.group} -") cfg.excludeDirs
+        ++ lib.optionals snapshots [
+          "v /home/.snapshots 0750 root root -"
+          "d ${stateDir} 0755 root root -"
+        ];
+    }
+
+    (lib.mkIf snapshots {
+      # Handoff 12. Snapshots are for getting files back after a bad day, so
+      # running short of space must never delete them: that's exactly when a
+      # mass rewrite (ransomware, a broken sync) has made them large. Fixed
+      # counts, not ranges, so Snapper's SPACE_LIMIT/FREE_LIMIT cleanup has
+      # nothing it may delete (snapper 0.13.1 client/cleanup.cc: a config
+      # whose limits are all "degenerated", min = max, skips the quota and
+      # free-space passes). Snapshots go only when they age out; low space
+      # gives a warning instead (gimbal-snapshot-space).
+      services.snapper = {
+        snapshotRootOnBoot = false;
+        snapshotInterval = "hourly";
+        persistentTimer = true;
+        configs.home = {
+          SUBVOLUME = "/home";
+          FSTYPE = "btrfs";
+          TIMELINE_CREATE = true;
+          TIMELINE_CLEANUP = true;
+          TIMELINE_LIMIT_HOURLY = "24";
+          TIMELINE_LIMIT_DAILY = "7";
+          TIMELINE_LIMIT_WEEKLY = "4";
+          TIMELINE_LIMIT_MONTHLY = "0";
+          TIMELINE_LIMIT_QUARTERLY = "0";
+          TIMELINE_LIMIT_YEARLY = "0";
+          # Nothing on Gimbal OS takes "number" snapshots (no package-manager
+          # hooks); fixed numbers keep that cleanup degenerate too.
+          NUMBER_CLEANUP = true;
+          NUMBER_LIMIT = "10";
+          NUMBER_LIMIT_IMPORTANT = "4";
+          # The qgroup only measures now (gimbal-snapshots); it limits nothing.
+          QGROUP = qgroup;
+        };
+      };
+
+      environment.etc."gimbal/snapshots.json".text = builtins.toJSON toolConfig;
+      environment.systemPackages = [ tool ];
+
+      # snapper setup-quota edits its config file. NixOS generates that file, so
+      # configure the group there and provision it before Snapper can create snapshots.
+      systemd.services.gimbal-home-snapshot-quota = {
+        description = "Set up Btrfs quota accounting for Gimbal home snapshots";
+        wantedBy = [ "multi-user.target" ];
+        requiredBy = [ "snapperd.service" "snapper-timeline.service" "snapper-cleanup.service" ];
+        before = [ "snapperd.service" "snapper-timeline.service" "snapper-cleanup.service" ];
+        after = [ "systemd-tmpfiles-setup.service" ];
+        unitConfig.RequiresMountsFor = "/home";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        path = [ pkgs.btrfs-progs pkgs.gawk ];
+        script = ''
+          btrfs quota enable /home
+          btrfs quota rescan -W /home
+          groups=$(btrfs qgroup show --raw /home)
+          if ! awk '$1 == "${qgroup}" { found=1 } END { exit !found }' <<<"$groups"; then
+            btrfs qgroup create ${qgroup} /home
+          fi
+        '';
+      };
+
+      # S3: measure after every snapshot and cleanup, and at boot.
+      systemd.services.gimbal-snapshot-space = {
+        description = "Measure the space Gimbal home snapshots use";
+        wantedBy = [ "multi-user.target" "snapper-timeline.service" "snapper-cleanup.service" ];
+        after = [ "gimbal-home-snapshot-quota.service" "snapperd.service"
+                  "snapper-timeline.service" "snapper-cleanup.service" ];
+        wants = [ "gimbal-home-snapshot-quota.service" ];
+        unitConfig.RequiresMountsFor = "/home";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${tool}/bin/gimbal-snapshots space";
+        };
+      };
+
+      # S6-S10: the daily check.
+      systemd.services.gimbal-snapshot-check = {
+        description = "Check Gimbal home snapshots for unusual growth and big data";
+        after = [ "gimbal-home-snapshot-quota.service" "snapperd.service" "snapper-timeline.service" ];
+        wants = [ "gimbal-home-snapshot-quota.service" ];
+        unitConfig.RequiresMountsFor = "/home";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${tool}/bin/gimbal-snapshots check";
+          Nice = 10;
+          IOSchedulingClass = "idle";
+        };
+      };
+      systemd.timers.gimbal-snapshot-check = {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "daily";
+          Persistent = true;
+          RandomizedDelaySec = "30m";
+        };
+      };
+
+      # Notifications in the desktop session: on login, and whenever the
+      # measurements or the check's findings change. The service stays up while
+      # a notification with a "Show details" button is open.
+      systemd.user.services.gimbal-snapshot-notify = {
+        description = "Tell the user about Gimbal snapshot findings";
+        wantedBy = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        environment = {
+          PATH = lib.mkForce "/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin";
+          GIMBAL_TERMINAL = "ghostty";
+        };
+        serviceConfig = {
+          Type = "exec";
+          ExecStart = "${tool}/bin/gimbal-snapshots notify";
+          RuntimeMaxSec = "1h";
+        };
+      };
+      systemd.user.paths.gimbal-snapshot-notify = {
+        description = "Watch Gimbal snapshot findings";
+        wantedBy = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        pathConfig = {
+          PathChanged = [
+            "${stateDir}/space.json"
+            "${stateDir}/user-%U/check.json"
+          ];
+          Unit = "gimbal-snapshot-notify.service";
+        };
+      };
+    })
+  ];
 }

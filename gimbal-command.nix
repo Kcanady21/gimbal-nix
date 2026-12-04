@@ -7,7 +7,8 @@ let
     name = "gimbal";
     # git: `status` asks GitHub for the newest commit. nix and nixos-rebuild
     # come from the system PATH, so they always match the running system.
-    runtimeInputs = [ pkgs.jq pkgs.git pkgs.coreutils ];
+    # gimbal-snapshots: `gimbal snapshots` and the snapshot line of `status`.
+    runtimeInputs = [ pkgs.jq pkgs.git pkgs.coreutils (pkgs.callPackage ./snapshots { }) ];
     text = builtins.readFile ./gimbal-command.sh;
   };
 in

@@ -17,9 +17,18 @@ Commands:
   update   Download the latest Gimbal OS and switch to it
   apply    Switch to your own changes in /etc/nixos/configuration.nix
   status   Show which Gimbal OS this computer runs, and whether a newer one exists
+  snapshots
+           Show your home folder's snapshots: their space, what's left out of
+           them, and anything unusual the daily check found
+  snapshots exclude [FOLDER]
+           Leave FOLDER out of snapshots from now on (caches, games, AI models:
+           anything that can be downloaded again). Without FOLDER: suggestions
+  snapshots free FOLDER
+           Delete the snapshots that keep FOLDER's deleted files, after you
+           confirm
   help     Show this help
 
-update and apply ask for your password.
+update, apply, snapshots exclude FOLDER and snapshots free ask for your password.
 EOF
 }
 
@@ -60,6 +69,7 @@ cmd_status() {
   local rev date
   read -r rev date < <(locked)
   printf 'Gimbal OS %s (%s)\n' "$rev" "$date"
+  gimbal-snapshots status-line || true
 
   local repo ref latest
   read -r repo ref < <(followed) || true
@@ -103,10 +113,36 @@ cmd_apply() {
   printf 'Done. Your changes are active.\n'
 }
 
+# Handoff 12: the snapshot commands live in gimbal-snapshots. Changing
+# subvolumes and deleting snapshots needs root; showing doesn't.
+cmd_snapshots() {
+  local tool
+  tool=$(command -v gimbal-snapshots)
+  case ${1:-show} in
+    show) "$tool" show ;;
+    exclude)
+      if [[ $# -lt 2 ]]; then
+        "$tool" suggest
+      else
+        as_root "$tool" exclude "$2"
+      fi
+      ;;
+    free)
+      [[ $# -ge 2 ]] || die "Usage: gimbal snapshots free FOLDER"
+      as_root "$tool" free "$2"
+      ;;
+    *) die "unknown snapshots command \"$1\". Try: gimbal snapshots, gimbal snapshots exclude, gimbal snapshots free" ;;
+  esac
+}
+
 case ${1:-help} in
   update) cmd_update ;;
   apply) cmd_apply ;;
   status) cmd_status ;;
+  snapshots)
+    shift
+    cmd_snapshots "$@"
+    ;;
   help | -h | --help) usage ;;
   *)
     printf 'gimbal: unknown command "%s"\n\n' "$1" >&2

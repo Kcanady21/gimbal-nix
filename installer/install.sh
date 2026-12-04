@@ -1553,12 +1553,13 @@ cmd_terminal() {
   if [[ -z $snapshots ]]; then
     cat <<'PROMPT'
 
-Snapshots save a copy of your home folder (your files and app settings) once
-a day, so you can get back a file you deleted or an earlier version of it.
-Daily copies are kept for a week and weekly ones for a month. Snapshots
-don't cover the system itself: every Gimbal OS update can already be undone
-from the boot menu. Snapshots stay on this same disk, so they don't protect
-against a failed disk. Gimbal keeps their space around 1% of the disk.
+Snapshots save copies of your home folder (your files and app settings)
+every hour, so you can get back a file you deleted or an earlier version of
+it. Hourly copies are kept for a day, daily ones for a week and weekly ones
+for a month. They only store what changed, and caches and downloads are left
+out. They don't cover the system itself: every Gimbal OS update can already
+be undone from the boot menu. They stay on this same disk, so they don't
+protect against a failed disk.
 PROMPT
     while [[ -z $snapshots ]]; do
       printf 'Turn on snapshots? [y/N] '
