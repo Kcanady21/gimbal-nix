@@ -8,6 +8,10 @@
 pkgs:
 with pkgs;
 {
+  # Browsers an install script asks apt for (Brave's install.sh).
+  brave-browser = [ brave ];
+  brave-origin = [ brave-origin ];
+
   # Version control and downloads
   git = [ git ];
   git-lfs = [ git-lfs ];

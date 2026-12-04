@@ -17,6 +17,7 @@
   google-chrome-stable = { attr = "google-chrome"; name = "Google Chrome"; };
   microsoft-edge-stable = { attr = "microsoft-edge"; name = "Microsoft Edge"; };
   brave-browser = { attr = "brave"; name = "Brave"; };
+  brave-origin = { attr = "brave-origin"; name = "Brave Origin"; };
   vivaldi-stable = { attr = "vivaldi"; name = "Vivaldi"; };
 
   # Chat and calls

@@ -85,7 +85,8 @@ let
       description = field (x: x.meta.description or "") "";
       unfree = field (x: lib.any (l: !(l.free or true)) (lib.toList (x.meta.license or [ ]))) false;
       selfUpdating = e.selfUpdating or false;
-    };
+    } // lib.optionalAttrs (e ? vars) { inherit (e) vars; }
+      // lib.optionalAttrs (e ? distro) { inherit (e) distro; };
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
