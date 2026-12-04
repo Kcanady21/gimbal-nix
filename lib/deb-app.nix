@@ -215,6 +215,13 @@ let
           real=$(readlink -f "$program")
           case "$real" in "$out"/*) ;; *) continue ;; esac
           [ -f "$real" ] && [ -x "$real" ] || continue
+          if [ "$real" = "$program" ]; then
+            # The program itself, not a link into opt/: wrap it in place
+            # (it moves to .<name>-wrapped).
+            wrapProgram "$program" \
+              "''${gappsWrapperArgs[@]}" --prefix PATH : "${xdg-utils}/bin"
+            continue
+          fi
           rm "$program"
           makeWrapper "$real" "$out/bin/$name" \
             "''${gappsWrapperArgs[@]}" --prefix PATH : "${xdg-utils}/bin"
