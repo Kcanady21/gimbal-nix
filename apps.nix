@@ -11,6 +11,8 @@
 #   when unfree;
 # - `recipes`: verified recipes (recipes/, P6c1) and the users who set each
 #   one up. Only ids in recipes/index.nix are accepted;
+# - `appimages`: imported AppImages, built by lib/appimage-app.nix (P5a);
+#   ids may not clash with `debs` (gimbald's Remove looks in every list);
 # - `translated`: what an install command's `apt-get install` lines became
 #   (P6c2), by Debian package name: programs from lib/deb-programs.nix go
 #   on the system, libraries from lib/deb-depends.nix go to nix-ld. Only
@@ -21,7 +23,7 @@
 #
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
-# the app that opens .deb files.
+# the app that opens .deb files and AppImages.
 { config, lib, pkgs, appsFile ? null, ... }:
 let
   apps =
@@ -29,11 +31,16 @@ let
     then builtins.fromJSON (builtins.readFile appsFile)
     else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
+  appImageApp = pkgs.callPackage ./lib/appimage-app.nix { };
+  appimages = apps.appimages or [ ];
+  debIds = map (d: d.id) (apps.debs or [ ]);
+  clashingAppimages = lib.filter (a: builtins.elem a.id debIds) appimages;
 
   known = import ./lib/deb-nixpkgs.nix;
   commands = import ./lib/install-commands.nix;
+  knownAppimages = import ./lib/appimage-nixpkgs.nix;
   knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e)
-    (lib.attrValues known ++ lib.attrValues commands));
+    (lib.attrValues known ++ lib.attrValues commands ++ lib.attrValues knownAppimages));
   chosen = apps.nixpkgs or [ ];
   recipes = import ./recipes/index.nix;
   chosenRecipes = apps.recipes or [ ];
@@ -91,6 +98,7 @@ let
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
+    appimages = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownAppimages);
     inherit recipes;
     debPackages = debIndex;
   });
@@ -116,6 +124,10 @@ in
       message = "apps.json asks for packages Gimbal OS's nixpkgs doesn't have: ${lib.concatStringsSep ", " missingPicks}.";
     }
     {
+      assertion = clashingAppimages == [ ];
+      message = "apps.json lists an AppImage with the same id as a .deb: ${lib.concatMapStringsSep ", " (a: a.id) clashingAppimages}.";
+    }
+    {
       assertion = unknownRecipes == [ ];
       message = "apps.json lists recipes Gimbal doesn't have: ${lib.concatMapStringsSep ", " (r: r.id) unknownRecipes}.";
     }
@@ -125,6 +137,7 @@ in
 
   environment.systemPackages =
     map debApp (apps.debs or [ ])
+    ++ map appImageApp appimages
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
     ++ translatedPrograms
     ++ lib.filter (p: p != null) (map attrOf pickedPackages)
@@ -140,7 +153,12 @@ in
   # nothing, as before.
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeAllowed;
 
-  # Double-clicking a .deb opens Gimbal Manager's preview (P4).
-  xdg.mime.defaultApplications."application/vnd.debian.binary-package" =
-    "io.github.kcanady21.GimbalManager.desktop";
+  # Double-clicking a .deb (P4) or an AppImage (P5a, B8) opens Gimbal
+  # Manager's preview. Running AppImages from a terminal still works
+  # (programs.appimage.binfmt, laptop.nix).
+  xdg.mime.defaultApplications = lib.genAttrs [
+    "application/vnd.debian.binary-package"
+    "application/vnd.appimage"
+    "application/x-iso9660-appimage"
+  ] (_: "io.github.kcanady21.GimbalManager.desktop");
 }
