@@ -8,8 +8,11 @@
 # mode "patch" (the default): the programs are patched (autoPatchelfHook) to
 #   load their libraries from nixpkgs: a broad desktop set (the one
 #   packages/claude-desktop.nix uses, plus common extras) and whatever the
-#   .deb's Depends: maps to (lib/deb-depends.nix). Any library still missing
-#   fails the build, and gimbald retries with mode "fhs".
+#   .deb's Depends: maps to (lib/deb-depends.nix). A program (or Qt's
+#   platform plugin) with a library still missing fails the build, and
+#   gimbald retries with mode "fhs". Optional modules the app only opens
+#   while running may miss libraries: that part of the app doesn't load
+#   (the build log names it), the rest works.
 # mode "fhs": the unpacked .deb runs inside an FHS environment
 #   (buildFHSEnv with appimageTools' library set), with its /opt bound in.
 #
@@ -25,6 +28,16 @@ let
   fromDepends = lib.concatMap (d: depMap.${d} or [ ]) (app.depends or [ ]);
 
   inherit (import ./desktop-libs.nix pkgs) libs runtimeLibs;
+
+  # Libraries every Ubuntu has, which vendors' bundled copies of common
+  # libraries link without the .deb declaring them: Kerberos (Qt's
+  # libQt6Network, bundled by Zoom), the old libcrypt.so.1 (Debian's libc6
+  # depends on it; Webex's bundled Kerberos links it), zstd (dpkg itself
+  # depends on it; Zoom links it, which patch mode finds through another
+  # library's inputs but the FHS environment didn't have) and libgcrypt
+  # (systemd's library depends on it; Webex's app loader links it). Here
+  # and not in lib/desktop-libs.nix, which AppImages share.
+  ubuntuBase = with pkgs; [ krb5 libxcrypt-legacy zstd libgcrypt ];
 
   # The stored .deb, by name and hash: a fixed-output derivation that is
   # never built while gimbald's copy is in the store (what `requireFile`
@@ -47,6 +60,8 @@ let
   unpack = ''
     dpkg-deb --fsys-tarfile "$src" |
       tar -xf - --no-same-owner --exclude='*/chrome-sandbox'
+    # The maintainer scripts, read by `layout` (never run, A7).
+    dpkg-deb --control "$src" .deb-control
   '';
 
   # Copy usr/ to the top of $out and opt/ to $out/opt, then point absolute
@@ -64,7 +79,73 @@ let
         /usr/*) ln -sfn "$out''${target#/usr}" "$link" ;;
       esac
     done
+    ${scriptLinks}
+    ${binScripts}
+    ${optDesktop}
     ${icons}
+  '';
+
+  # Program links in /usr/bin that the .deb's postinst makes instead of
+  # shipping them (Warp: `ln -s /opt/warpdotdev/warp-terminal/warp
+  # /usr/bin/warp-terminal`, then `Exec=warp-terminal`; VS Code, Cursor,
+  # 1Password and electron-builder apps do the same). The script isn't run
+  # (A7); `ln -s` lines with a literal /opt or /usr target and a /usr/bin
+  # link are read from it and made in $out/bin, when the target is in the
+  # package and the .deb has no file of that name. update-alternatives
+  # lines are not taken: they name system-wide choices (x-www-browser,
+  # editor).
+  scriptLinks = ''
+    if [ -f .deb-control/postinst ]; then
+      sed -nE "s#.*\bln[[:space:]]+(-[A-Za-z]+[[:space:]]+)*-[A-Za-z]*s[A-Za-z]*[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(--[[:space:]]+)?['\"]?(/(opt|usr)/[^'\" ;|&]+)['\"]?[[:space:]]+['\"]?/usr/bin/([^'\" ;|&/]+)['\"]?([[:space:];|&].*)?\$#\4 \6#p" \
+        .deb-control/postinst | sort -u | while read -r target name; do
+        case "$target" in
+          /opt/*) real="$out$target" ;;
+          *) real="$out''${target#/usr}" ;;
+        esac
+        [ -e "$real" ] && [ ! -e "$out/bin/$name" ] && [ ! -L "$out/bin/$name" ] || continue
+        echo "deb-app: bin/$name -> $target (from postinst)"
+        mkdir -p "$out/bin"
+        ln -s "$real" "$out/bin/$name"
+      done
+    fi
+  '';
+
+  # Scripts in the .deb's /usr/bin that start the app by its /opt path
+  # (ONLYOFFICE's onlyoffice-desktopeditors runs
+  # /opt/onlyoffice/desktopeditors/DesktopEditors): each /opt/<folder> the
+  # package has is pointed at $out/opt/<folder>. Only text scripts (#!), not
+  # links or programs.
+  binScripts = ''
+    if [ -d "$out/bin" ] && [ -d "$out/opt" ]; then
+      for script in "$out"/bin/*; do
+        [ -f "$script" ] && [ ! -L "$script" ] || continue
+        [ "$(head -c2 "$script")" = "#!" ] || continue
+        for top in "$out"/opt/*; do
+          t=/opt/$(basename "$top")
+          grep -qF "$t" "$script" || continue
+          echo "deb-app: bin/$(basename "$script") runs $t: pointed at the package"
+          sed -i -E "s#(^|[^A-Za-z0-9_./-])$t([/\"' ]|\$)#\1$out$t\2#g" "$script"
+        done
+      done
+    fi
+  '';
+
+  # Desktop entries a postinst copies out of /opt instead of shipping in
+  # /usr/share/applications (Webex: `cp $INSTALL_DIR/bin/webex.desktop
+  # /usr/share/applications`). Only when the package has none of its own.
+  optDesktop = ''
+    own=no
+    for desktop in "$out"/share/applications/*.desktop; do
+      [ -e "$desktop" ] && own=yes
+    done
+    if [ $own = no ] && [ -d "$out/opt" ]; then
+      find "$out/opt" -name '*.desktop' -type f | while read -r desktop; do
+        grep -q '^\[Desktop Entry\]' "$desktop" || continue
+        echo "deb-app: desktop entry $(basename "$desktop") from opt/"
+        mkdir -p "$out/share/applications"
+        cp "$desktop" "$out/share/applications/"
+      done
+    fi
   '';
 
   # Icons a .deb keeps under /opt and copies into the icon theme from its
@@ -149,8 +230,12 @@ let
         fi
         chmod u+w "$desktop"
         exec_line=$(grep -m1 '^Exec=' "$desktop" | cut -d= -f2-)
-        program=''${exec_line%% *}
-        program=''${program#\"}; program=''${program%\"}
+        case "$exec_line" in
+          # A quoted program path may hold spaces (Mullvad's
+          # "/opt/Mullvad VPN/mullvad-vpn").
+          \"*) program=''${exec_line#\"}; program=''${program%%\"*} ;;
+          *) program=''${exec_line%% *} ;;
+        esac
         if [ -n "$program" ]; then
           name=$(basename "$program")
           ${makeLauncher} "$program" "$name"
@@ -166,10 +251,82 @@ let
     inherit (app) version;
     inherit src meta;
     nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper wrapGAppsHook3 ];
-    buildInputs = libs ++ fromDepends;
+    buildInputs = libs ++ ubuntuBase ++ fromDepends;
     runtimeDependencies = runtimeLibs;
     dontWrapGApps = true;
     dontStrip = true;
+    # Libraries a program opens by name while it runs (dlopen) aren't in
+    # its DT_NEEDED list, so autoPatchelf doesn't see them: Chromium and
+    # Electron open GTK this way (file dialogs, theme), Sublime Text its
+    # whole toolkit and libcurl. For each patched program or library, the
+    # library names written in it that the library set here has (the
+    # libraries autoPatchelf searched) get their folder added to the end of
+    # its RUNPATH, so what it already loads doesn't change. Files naming no
+    # such library are left as they were.
+    preFixup = ''
+      dlopenRunpath() {
+        local file name dir have libc
+        local -a add
+        # The C library's folder (libc.so.6, libm.so.6...) the loader
+        # always searches.
+        libc=$(dirname "$(cat "$NIX_CC/nix-support/dynamic-linker")")
+        while IFS= read -r -d "" file; do
+          isELF "$file" || continue
+          have=$(patchelf --print-rpath "$file" 2>/dev/null) || continue
+          have=":$have:"
+          add=()
+          while read -r name; do
+            # Already found through its RUNPATH.
+            ( IFS=:; for dir in $have; do [ -n "$dir" ] && [ -e "$dir/$name" ] && exit 0; done; exit 1 ) && continue
+            for dir in "''${autoPatchelfLibs[@]}"; do
+              [ -e "$dir/$name" ] || continue
+              [ "$dir" != "$libc" ] || break
+              case "$have" in *":$dir:"*) ;; *) add+=("$dir"); have="$have$dir:" ;; esac
+              break
+            done
+          done < <(grep -aoE 'lib[A-Za-z0-9_+-]+(\.[0-9]+)*\.so(\.[0-9]+)*' "$file" | sort -u)
+          [ ''${#add[@]} -gt 0 ] || continue
+          echo "deb-app: $file opens libraries from: ''${add[*]}"
+          patchelf --add-rpath "$(IFS=:; echo "''${add[*]}")" "$file"
+        done < <(find "$out" -type f -print0)
+      }
+
+      # autoPatchelf is told to accept any missing library (below), and this
+      # check fails the build instead when one is missing for something that
+      # has to load for the app to start: a program (ELF with an
+      # interpreter), with every library it links, or Qt's desktop platform
+      # plugins (platforms/libqxcb.so and libqwayland*.so: one of them loads
+      # at every start; the embedded ones like eglfs never do on a desktop,
+      # and Zoom ships its eglfs plugin without the library it needs).
+      # What's left are modules the app opens only for a feature: Chromium's
+      # Qt 5/6 shims (used only in a Qt desktop session), extensions' native
+      # modules (VS Code's Microsoft sign-in broker), unused Qt plugins.
+      requiredLibs() {
+        local file interp missing failed=0
+        while IFS= read -r -d "" file; do
+          isELF "$file" || continue
+          if interp=$(patchelf --print-interpreter "$file" 2>/dev/null); then
+            # 32-bit or other programs autoPatchelf didn't patch.
+            case "$interp" in "$NIX_STORE"/*) ;; *) continue ;; esac
+          else
+            case "$file" in */platforms/libqxcb.so | */platforms/libqwayland*.so) ;; *) continue ;; esac
+            interp=$(cat "$NIX_CC/nix-support/dynamic-linker")
+          fi
+          missing=$("$interp" --list "$file" 2>&1 | grep -E "not found|error while loading" | sort -u || true)
+          [ -n "$missing" ] || continue
+          echo "deb-app: $file can't load:" >&2
+          echo "$missing" >&2
+          failed=1
+        done < <(find "$out" -type f -print0)
+        if [ $failed -ne 0 ]; then
+          echo "deb-app: libraries a program needs to start are missing (above)." >&2
+          exit 1
+        fi
+      }
+      # After autoPatchelf, whose hook is already in postFixupHooks.
+      postFixupHooks+=(dlopenRunpath requiredLibs)
+    '';
+    autoPatchelfIgnoreMissingDeps = [ "*" ];
     unpackPhase = unpack;
     installPhase = ''
       runHook preInstall
@@ -231,7 +388,7 @@ let
   fhs = buildFHSEnv {
     pname = "${app.id}-env";
     inherit (app) version;
-    targetPkgs = p: (appimageTools.defaultFhsEnvArgs.targetPkgs p) ++ libs ++ fromDepends ++ [ root xdg-utils ];
+    targetPkgs = p: (appimageTools.defaultFhsEnvArgs.targetPkgs p) ++ libs ++ ubuntuBase ++ fromDepends ++ [ root xdg-utils ];
     inherit (appimageTools.defaultFhsEnvArgs) multiPkgs;
     extraBwrapArgs = [ "--ro-bind-try ${root}/opt /opt" ];
     runScript = writeShellScript "${app.id}-run" ''exec "$@"'';
@@ -254,7 +411,7 @@ let
           *) inside=/usr/bin/$program ;;
         esac
         [ -e "$out/bin/$name" ] && return 0
-        printf '#!${stdenv.shell}\nexec ${fhs}/bin/${app.id}-env %s "$@"\n' "$inside" > "$out/bin/$name"
+        printf '#!${stdenv.shell}\nexec ${fhs}/bin/${app.id}-env %q "$@"\n' "$inside" > "$out/bin/$name"
         chmod +x "$out/bin/$name"
       }
       if [ -d ${root}/bin ]; then
