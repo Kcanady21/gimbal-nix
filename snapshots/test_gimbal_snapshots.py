@@ -153,5 +153,33 @@ class Folders(unittest.TestCase):
         self.assertEqual(g.human(12), "12 bytes")
 
 
+class ShowDetails(unittest.TestCase):
+    """"Show details" must start the terminal outside the notifier's cgroup
+    (handoff 13: started directly, it was killed when the service exited)."""
+
+    def test_terminal_runs_as_its_own_unit(self):
+        cmd = g.details_command("ghostty", "/run/current-system/sw/bin/systemd-run")
+        self.assertEqual(cmd[:5], ["/run/current-system/sw/bin/systemd-run",
+                                   "--user", "--quiet", "--collect", "--"])
+        self.assertEqual(cmd[5:7], ["ghostty", "-e"])
+        self.assertIn("gimbal snapshots", cmd[-1])
+
+    def test_without_systemd_run_the_terminal_starts_directly(self):
+        self.assertEqual(g.details_command("ghostty", None)[:2], ["ghostty", "-e"])
+
+    def test_open_details_waits_for_systemd_run(self):
+        calls = []
+        saved = (g.shutil.which, g.subprocess.run, g.subprocess.Popen)
+        g.shutil.which = lambda name: "/bin/systemd-run" if name == "systemd-run" else None
+        g.subprocess.run = lambda cmd, **kw: calls.append(("run", cmd))
+        g.subprocess.Popen = lambda cmd, **kw: calls.append(("Popen", cmd))
+        try:
+            g.open_details("ghostty")
+        finally:
+            g.shutil.which, g.subprocess.run, g.subprocess.Popen = saved
+        self.assertEqual([c[0] for c in calls], ["run"])
+        self.assertEqual(calls[0][1][0], "/bin/systemd-run")
+
+
 if __name__ == "__main__":
     unittest.main()

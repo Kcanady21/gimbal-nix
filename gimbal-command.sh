@@ -52,8 +52,12 @@ as_root() {
 }
 
 # "<short commit> <date>" of the Gimbal OS commit the lock file pins.
+# Installs from the USB stick's own copy before handoff 13 have no
+# lastModified in the lock, so the date can be missing.
 locked() {
-  jq -r '.nodes.gimbal.locked | "\(.rev[0:7]) \(.lastModified | strftime("%b %d %Y"))"' \
+  jq -r '.nodes.gimbal.locked
+    | "\(.rev[0:7]) \(if (.lastModified | type) == "number"
+        then (.lastModified | strftime("%b %d %Y")) else "date unknown" end)"' \
     "$config_dir/flake.lock"
 }
 

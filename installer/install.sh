@@ -1291,9 +1291,12 @@ write_fallback_lock() {
       if [[ $rest == */* ]]; then ref=${rest#*/}; fi
       [[ $repo =~ ^[A-Za-z0-9._-]+$ ]] ||
         die "Could not read the GitHub repository from $gimbal_url."
+      # lastModified is the commit's time, as Nix records it for a github
+      # input; `gimbal status` and `gimbal update` read it (handoff 13).
       fallback_locked=$(jq -M -nc \
         --arg rev "$iso_rev" --arg nar "$narhash" --arg owner "$owner" --arg repo "$repo" \
-        '{type: "github", owner: $owner, repo: $repo, rev: $rev, narHash: $nar}')
+        --argjson modified "$iso_rev_date" \
+        '{type: "github", owner: $owner, repo: $repo, rev: $rev, narHash: $nar, lastModified: $modified}')
       fallback_original=$(jq -M -nc \
         --arg owner "$owner" --arg repo "$repo" --arg ref "$ref" \
         '{type: "github", owner: $owner, repo: $repo}

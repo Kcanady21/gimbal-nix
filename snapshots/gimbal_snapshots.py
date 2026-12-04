@@ -1099,10 +1099,34 @@ def cmd_notify(args):
             continue
         out, _ = p.communicate()
         if out.strip() == "details":
-            subprocess.Popen([terminal, "-e", "sh", "-c",
-                              "gimbal snapshots; echo; printf 'Press Enter to close. '; read _"],
-                             start_new_session=True)
+            open_details(terminal)
     return 0
+
+
+def details_command(terminal, systemd_run):
+    """The command that opens TERMINAL running `gimbal snapshots`.
+
+    The notifier is a systemd user service, so anything it starts stays in
+    its cgroup and is killed when it exits (KillMode=control-group): a
+    terminal started directly closed at once (handoff 13). Through
+    systemd-run the terminal is a unit of its own.
+    """
+    cmd = [terminal, "-e", "sh", "-c",
+           "gimbal snapshots; echo; printf 'Press Enter to close. '; read _"]
+    if systemd_run:
+        cmd = [systemd_run, "--user", "--quiet", "--collect", "--"] + cmd
+    return cmd
+
+
+def open_details(terminal):
+    systemd_run = shutil.which("systemd-run")
+    cmd = details_command(terminal, systemd_run)
+    if systemd_run:
+        # Wait for systemd-run: it returns once the unit has started, and it
+        # would be killed with this service if it were still asking.
+        subprocess.run(cmd, check=False, timeout=30)
+    else:
+        subprocess.Popen(cmd, start_new_session=True)
 
 
 COMMANDS = {
