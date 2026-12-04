@@ -12,6 +12,7 @@ let
   # 24.04 6.1 (60), Debian 13 7.1 (61), newer ones 8 (62). nixpkgs has no
   # FFmpeg 5 (59), so those names fall through to the FHS retry.
   ffmpegNames = ffmpeg: names: lib.genAttrs names (_: [ ffmpeg.lib ]);
+  gstCore = [ gst_all_1.gstreamer gst_all_1.gst-plugins-base ];
 in
 ffmpegNames ffmpeg_4 [
   "libavcodec58" "libavformat58" "libavutil56" "libavfilter7" "libavdevice58"
@@ -33,6 +34,8 @@ ffmpegNames ffmpeg_4 [
   # C and C++ runtime
   libc6 = [ ];
   libgcc-s1 = [ stdenv.cc.cc.lib ];
+  libgcc1 = [ stdenv.cc.cc.lib ];
+  libatomic1 = [ stdenv.cc.cc.lib ];
   libstdcxx6 = [ stdenv.cc.cc.lib ];
   "libstdc++6" = [ stdenv.cc.cc.lib ];
   zlib1g = [ zlib ];
@@ -43,10 +46,14 @@ ffmpegNames ffmpeg_4 [
   liblzma5 = [ xz ];
   libzstd1 = [ zstd ];
   libbz2-1 = [ bzip2 ];
+  "libbz2-1.0" = [ bzip2 ];
   libbrotli1 = [ brotli ];
   libsqlite3-0 = [ sqlite ];
   libssl3 = [ openssl ];
   libssl3t64 = [ openssl ];
+  # libcurl3 is the old name of the package with libcurl.so.4 (Sublime
+  # Text and the Minecraft launcher still ask for `libcurl3 | libcurl4`).
+  libcurl3 = [ curl ];
   libcurl4 = [ curl ];
   libcurl4t64 = [ curl ];
   libkrb5-3 = [ krb5 ];
@@ -72,9 +79,12 @@ ffmpegNames ffmpeg_4 [
   "libglib2.0-0t64" = [ glib ];
   libpango-1-0-0 = [ pango ];
   "libpango-1.0-0" = [ pango ];
+  "libpango1.0-0" = [ pango ];
+  "libpangocairo-1.0-0" = [ pango ];
   libcairo2 = [ cairo ];
   "libgdk-pixbuf-2.0-0" = [ gdk-pixbuf ];
   libgdk-pixbuf2-0-0 = [ gdk-pixbuf ];
+  "libgdk-pixbuf2.0-0" = [ gdk-pixbuf ];
   "libatk1.0-0" = [ at-spi2-core ];
   "libatk1.0-0t64" = [ at-spi2-core ];
   "libatk-bridge2.0-0" = [ at-spi2-core ];
@@ -90,6 +100,11 @@ ffmpegNames ffmpeg_4 [
   "libwebkit2gtk-4.1-0" = [ webkitgtk_4_1 ];
   "libsoup-3.0-0" = [ libsoup_3 ];
   libxml2 = [ libxml2 ];
+  "libxslt1.1" = [ libxslt ];
+  libpcre2-8-0 = [ pcre2 ];
+  libpcre2-16-0 = [ pcre2 ];
+  libpolkit-agent-1-0 = [ polkit ];
+  libpolkit-gobject-1-0 = [ polkit ];
   libfontconfig1 = [ fontconfig ];
   libfreetype6 = [ freetype ];
   libharfbuzz0b = [ harfbuzz ];
@@ -108,11 +123,17 @@ ffmpegNames ffmpeg_4 [
   libgbm1 = [ libgbm ];
   libdrm2 = [ libdrm ];
   libgl1 = [ libGL ];
+  libopengl0 = [ libglvnd ];
+  libglx0 = [ libglvnd ];
+  # The Mesa driver itself comes from the system (/run/opengl-driver).
+  libglx-mesa0 = [ ];
   libegl1 = [ libGL ];
   libgles2 = [ libGL ];
   libglu1-mesa = [ libGLU ];
   libvulkan1 = [ vulkan-loader ];
   libva2 = [ libva ];
+  libva-drm2 = [ libva ];
+  libva-x11-2 = [ libva ];
   libwayland-client0 = [ wayland ];
   libwayland-egl1 = [ wayland ];
   libasound2 = [ alsa-lib ];
@@ -126,6 +147,31 @@ ffmpegNames ffmpeg_4 [
   libx11-6 = [ libx11 ];
   libx11-xcb1 = [ libx11 ];
   libxcb1 = [ libxcb ];
+  # The XCB extension libraries Qt's xcb platform plugin links (Zoom,
+  # TeamViewer, Webex, ONLYOFFICE): nixpkgs keeps the core protocol ones in
+  # libxcb and the xcb-util ones in their own packages.
+  libxcb-cursor0 = [ libxcb-cursor ];
+  libxcb-image0 = [ libxcb-image ];
+  libxcb-keysyms1 = [ libxcb-keysyms ];
+  libxcb-icccm4 = [ libxcb-wm ];
+  libxcb-ewmh2 = [ libxcb-wm ];
+  libxcb-render-util0 = [ libxcb-render-util ];
+  libxcb-util1 = [ libxcb-util ];
+  libxkbcommon-x11-0 = [ libxkbcommon ];
+  libxcb-dri2-0 = [ libxcb ];
+  libxcb-dri3-0 = [ libxcb ];
+  libxcb-glx0 = [ libxcb ];
+  libxcb-present0 = [ libxcb ];
+  libxcb-randr0 = [ libxcb ];
+  libxcb-render0 = [ libxcb ];
+  libxcb-shape0 = [ libxcb ];
+  libxcb-shm0 = [ libxcb ];
+  libxcb-sync1 = [ libxcb ];
+  libxcb-xfixes0 = [ libxcb ];
+  libxcb-xinerama0 = [ libxcb ];
+  libxcb-xinput0 = [ libxcb ];
+  libxcb-xkb1 = [ libxcb ];
+  libxcb-xtest0 = [ libxcb ];
   libxcomposite1 = [ libxcomposite ];
   libxdamage1 = [ libxdamage ];
   libxext6 = [ libxext ];
@@ -149,19 +195,23 @@ ffmpegNames ffmpeg_4 [
   libnss3 = [ nss ];
   libnspr4 = [ nspr ];
 
-  # GStreamer: the libraries an app links against, and the plugin sets,
-  # which every Gimbal OS has system-wide (desktop/video.nix).
+  # GStreamer: the libraries an app links against. The plugin sets are on
+  # every Gimbal OS system-wide (desktop/video.nix), but an app asking for
+  # them uses GStreamer itself, often without naming its libraries
+  # (ONLYOFFICE's Qt media plugins link libgstreamer, libgstvideo, libgstapp
+  # and libgstpbutils and its Depends: only lists gstreamer1.0-libav and
+  # -plugins-ugly), so those names bring the core libraries.
   "libgstreamer1.0-0" = [ gst_all_1.gstreamer ];
   "libgstreamer-plugins-base1.0-0" = [ gst_all_1.gst-plugins-base ];
   "libgstreamer-gl1.0-0" = [ gst_all_1.gst-plugins-base ];
   "libgstreamer-plugins-bad1.0-0" = [ gst_all_1.gst-plugins-bad ];
-  "gstreamer1.0-plugins-base" = [ ];
-  "gstreamer1.0-plugins-good" = [ ];
-  "gstreamer1.0-plugins-bad" = [ ];
-  "gstreamer1.0-plugins-ugly" = [ ];
-  "gstreamer1.0-libav" = [ ];
-  "gstreamer1.0-vaapi" = [ ];
-  "gstreamer1.0-pipewire" = [ ];
+  "gstreamer1.0-plugins-base" = gstCore;
+  "gstreamer1.0-plugins-good" = gstCore;
+  "gstreamer1.0-plugins-bad" = gstCore;
+  "gstreamer1.0-plugins-ugly" = gstCore;
+  "gstreamer1.0-libav" = gstCore;
+  "gstreamer1.0-vaapi" = gstCore;
+  "gstreamer1.0-pipewire" = gstCore;
 
   # Tools some apps call at run time; deb-app.nix puts these on PATH.
   xdg-utils = [ xdg-utils ];
