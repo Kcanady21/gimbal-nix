@@ -48,14 +48,14 @@
   # Gimbal Installer, the graphical installer on the live USB (I3). Built
   # from source like the other Gimbal apps.
   inputs.gimbal-installer = {
-    url = "github:Kcanady21/gimbal-installer/v0.1.3";
+    url = "github:Kcanady21/gimbal-installer/v0.1.4";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Gimbal Manager, the settings and app manager (gimbal-manager-prompts/
   # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
   # move the tag below, run `nix flake update gimbal-manager`, then deploy.
   inputs.gimbal-manager = {
-    url = "github:Kcanady21/gimbal-manager/v0.3.0";
+    url = "github:Kcanady21/gimbal-manager/v0.3.1";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
