@@ -6,7 +6,30 @@
 # environment (gimbal-manager-prompts/SCOPE-APPS.md, A6).
 pkgs:
 with pkgs;
-{
+let
+  # FFmpeg's libraries, by the Debian package name, from the nixpkgs FFmpeg
+  # with the same sonames: Ubuntu 22.04 has FFmpeg 4.4 (libavcodec58),
+  # 24.04 6.1 (60), Debian 13 7.1 (61), newer ones 8 (62). nixpkgs has no
+  # FFmpeg 5 (59), so those names fall through to the FHS retry.
+  ffmpegNames = ffmpeg: names: lib.genAttrs names (_: [ ffmpeg.lib ]);
+in
+ffmpegNames ffmpeg_4 [
+  "libavcodec58" "libavformat58" "libavutil56" "libavfilter7" "libavdevice58"
+  "libswscale5" "libswresample3" "libpostproc55"
+]
+// ffmpegNames ffmpeg_6 [
+  "libavcodec60" "libavformat60" "libavutil58" "libavfilter9" "libavdevice60"
+  "libswscale7" "libswresample4" "libpostproc57"
+]
+// ffmpegNames ffmpeg_7 [
+  "libavcodec61" "libavformat61" "libavutil59" "libavfilter10" "libavdevice61"
+  "libswscale8" "libswresample5" "libpostproc58"
+]
+// ffmpegNames ffmpeg_8 [
+  "libavcodec62" "libavformat62" "libavutil60" "libavfilter11" "libavdevice62"
+  "libswscale9" "libswresample6"
+]
+// {
   # C and C++ runtime
   libc6 = [ ];
   libgcc-s1 = [ stdenv.cc.cc.lib ];
@@ -125,6 +148,20 @@ with pkgs;
   # NSS (Chromium and Electron)
   libnss3 = [ nss ];
   libnspr4 = [ nspr ];
+
+  # GStreamer: the libraries an app links against, and the plugin sets,
+  # which every Gimbal OS has system-wide (desktop/video.nix).
+  "libgstreamer1.0-0" = [ gst_all_1.gstreamer ];
+  "libgstreamer-plugins-base1.0-0" = [ gst_all_1.gst-plugins-base ];
+  "libgstreamer-gl1.0-0" = [ gst_all_1.gst-plugins-base ];
+  "libgstreamer-plugins-bad1.0-0" = [ gst_all_1.gst-plugins-bad ];
+  "gstreamer1.0-plugins-base" = [ ];
+  "gstreamer1.0-plugins-good" = [ ];
+  "gstreamer1.0-plugins-bad" = [ ];
+  "gstreamer1.0-plugins-ugly" = [ ];
+  "gstreamer1.0-libav" = [ ];
+  "gstreamer1.0-vaapi" = [ ];
+  "gstreamer1.0-pipewire" = [ ];
 
   # Tools some apps call at run time; deb-app.nix puts these on PATH.
   xdg-utils = [ xdg-utils ];
