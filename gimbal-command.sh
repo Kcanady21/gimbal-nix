@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # `gimbal`: short commands for updating an installed Gimbal OS (Kyle, Dec 3).
 #
-# A stopgap until gimbald (GIMBAL-OS-ARCHITECTURE.md section 4): for now it
-# runs the two NixOS commands itself, through sudo, so each change still asks
-# for the password. Built with writeShellApplication (gimbal-command.nix),
-# which adds `set -euo pipefail` and checks this file with ShellCheck.
+# `update` and `apply` ask gimbald through gimbal-client (gimbal-manager,
+# P5e): gimbald runs the rebuild, one change at a time, and puts the lock
+# back when an update fails; polkit asks for the password. `snapshots` still
+# uses sudo. Built with writeShellApplication (gimbal-command.nix), which adds
+# `set -euo pipefail` and checks this file with ShellCheck.
 
 config_dir=${GIMBAL_CONFIG_DIR:-/etc/nixos}
-flake_ref="$config_dir#gimbal"
 
 usage() {
   cat <<'EOF'
@@ -15,6 +15,9 @@ Usage: gimbal <command>
 
 Commands:
   update   Download the latest Gimbal OS and switch to it
+  update --keep-kernel
+           The same, keeping your current kernel when the new one isn't
+           built yet (instead of compiling it here)
   apply    Switch to your own changes in /etc/nixos/configuration.nix
   status   Show which Gimbal OS this computer runs, and whether a newer one exists
   snapshots
@@ -74,6 +77,20 @@ cmd_status() {
   read -r rev date < <(locked)
   printf 'Gimbal OS %s (%s)\n' "$rev" "$date"
   gimbal-snapshots status-line || true
+  # The nightly prepare's result (P5e): printed whatever the branch check
+  # below finds, as it never needs the network.
+  local state=/var/lib/gimbal/prepared/state.json
+  if [[ -r $state ]]; then
+    local prev pok pmsg
+    prev=$(jq -r '.rev[0:7]' "$state")
+    pok=$(jq -r '.ok' "$state")
+    pmsg=$(jq -r '.message' "$state")
+    if [[ $pok == true ]]; then
+      printf 'Gimbal OS %s is prepared: the update will be quick.\n' "$prev"
+    else
+      printf 'Preparing Gimbal OS %s: %s\n' "$prev" "$pmsg"
+    fi
+  fi
 
   local repo ref latest
   read -r repo ref < <(followed) || true
@@ -95,26 +112,16 @@ cmd_status() {
 
 cmd_update() {
   need_config
-  local before after
-  before=$(locked)
-  printf 'Checking for a newer Gimbal OS...\n'
-  as_root nix --extra-experimental-features 'nix-command flakes' \
-    flake update gimbal --flake "$config_dir"
-  after=$(locked)
-  if [[ $before == "$after" ]]; then
-    printf 'Gimbal OS is already up to date (%s).\n' "$after"
-    printf 'To switch to your own changes in %s/configuration.nix, run: gimbal apply\n' "$config_dir"
-    return 0
-  fi
-  printf 'Updating from %s to %s...\n' "${before%% *}" "${after%% *}"
-  as_root nixos-rebuild switch --flake "$flake_ref"
-  printf 'Done. Gimbal OS %s is running.\n' "${after%% *}"
+  case ${1:-} in
+    "") gimbal-client update ;;
+    --keep-kernel) gimbal-client update --keep-kernel ;;
+    *) die "unknown option \"$1\". Try: gimbal update, gimbal update --keep-kernel" ;;
+  esac
 }
 
 cmd_apply() {
   need_config
-  as_root nixos-rebuild switch --flake "$flake_ref"
-  printf 'Done. Your changes are active.\n'
+  gimbal-client apply
 }
 
 # Handoff 12: the snapshot commands live in gimbal-snapshots. Changing
@@ -140,7 +147,10 @@ cmd_snapshots() {
 }
 
 case ${1:-help} in
-  update) cmd_update ;;
+  update)
+    shift
+    cmd_update "$@"
+    ;;
   apply) cmd_apply ;;
   status) cmd_status ;;
   snapshots)
