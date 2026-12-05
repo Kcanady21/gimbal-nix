@@ -56,8 +56,10 @@ in
     # minimal, and they come back later as optional apps in Gimbal Manager.
     # packages/claude-desktop.nix and packages/artcraft-launcher.nix stay for
     # that.
-    environment.systemPackages = with pkgs; [
-      bazaar
-    ] ++ lib.optional (razeSource != null) raze;
+    # Bazaar left the default install on Dec 4, 2026 (Kyle, architecture
+    # D15): Gimbal Manager searches, installs, updates and removes Flatpaks
+    # itself. It can still be installed; it can't put anything out of step,
+    # since Flatpak keeps the only record.
+    environment.systemPackages = lib.optional (razeSource != null) raze;
   };
 }

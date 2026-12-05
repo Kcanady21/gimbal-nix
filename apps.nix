@@ -5,10 +5,13 @@
 #
 # apps.json has three lists:
 # - `debs`: imported .deb files, built by lib/deb-app.nix;
-# - `nixpkgs`: the NixOS versions chosen instead of a .deb (A10) or an
-#   install command (P6a). Only attributes from lib/deb-nixpkgs.nix and
-#   lib/install-commands.nix are accepted, and only those chosen are allowed
-#   when unfree;
+# - `nixpkgs`: NixOS apps: the versions chosen instead of a .deb (A10), an
+#   install command (P6a) or a Flatpak, and since P5b (F14, Kyle: "Yes, any
+#   package") any top-level package from Gimbal Manager's search. Hand-list
+#   attributes (lib/deb-nixpkgs.nix, install-commands.nix,
+#   appimage-nixpkgs.nix, flathub-nixpkgs.nix) are allowed when unfree by
+#   their hand-list name; a searched one by the `pname` gimbald recorded
+#   with `unfree`. Anything else must be a top-level attribute that exists;
 # - `recipes`: verified recipes (recipes/, P6c1) and the users who set each
 #   one up. Only ids in recipes/index.nix are accepted;
 # - `appimages`: imported AppImages, built by lib/appimage-app.nix (P5a);
@@ -22,8 +25,10 @@
 #   that doesn't exist. Unfree ones fail the build: they aren't allowed.
 #
 # This module also installs the index Gimbal Manager reads to offer the
-# NixOS version (share/gimbal/nixpkgs-apps.json), and makes Gimbal Manager
-# the app that opens .deb files and AppImages.
+# NixOS version (share/gimbal/nixpkgs-apps.json) and the whole package list
+# its search uses (share/gimbal/nixpkgs-packages.json, lib/nixpkgs-packages.nix),
+# and makes Gimbal Manager the app that opens .deb files, AppImages and
+# .flatpakref files.
 { config, lib, pkgs, appsFile ? null, ... }:
 let
   apps =
@@ -39,8 +44,20 @@ let
   known = import ./lib/deb-nixpkgs.nix;
   commands = import ./lib/install-commands.nix;
   knownAppimages = import ./lib/appimage-nixpkgs.nix;
+  knownFlathub = import ./lib/flathub-nixpkgs.nix;
   knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e)
-    (lib.attrValues known ++ lib.attrValues commands ++ lib.attrValues knownAppimages));
+    (lib.attrValues known ++ lib.attrValues commands ++ lib.attrValues knownAppimages
+      ++ lib.attrValues knownFlathub));
+  # The package list search uses (F11), for this system's own nixpkgs.
+  packageList = pkgs.callPackage ./lib/nixpkgs-packages.nix { } config.system.nixos.revision;
+  # nixpkgs apps that need system setup through their NixOS module, not
+  # just a package: search never installs them as a package (Gimbal Manager
+  # and gimbald both read this from the index).
+  needsSetup = [
+    "steam" "teamviewer" "virtualbox" "vmware-workstation" "sunshine"
+    "protonvpn-gui" "mullvad-vpn" "mullvad" "docker" "podman" "virt-manager"
+    "wireshark" "tailscale" "syncthing" "flatpak" "gamemode"
+  ];
   chosen = apps.nixpkgs or [ ];
   recipes = import ./recipes/index.nix;
   chosenRecipes = apps.recipes or [ ];
@@ -72,11 +89,17 @@ let
   debIndex = lib.filterAttrs (_: v: v != null)
     (lib.mapAttrs (_: debEntry "library") debLibraries
       // lib.mapAttrs (_: debEntry "program") debPrograms);
-  unknown = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
   chosenKnown = lib.filter (n: knownByAttr ? ${n.attr}) chosen;
-  # The names allowUnfreePredicate sees: taken from the hand list, not from
-  # the packages, so the check never needs pkgs (which depends on it).
-  unfreeAllowed = map (n: knownByAttr.${n.attr}.pname or n.attr) chosenKnown;
+  # From search (F14): top-level attributes only, never one needing setup.
+  chosenSearched = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
+  unknown = lib.filter
+    (n: lib.hasInfix "." n.attr || builtins.elem n.attr needsSetup || attrOf n.attr == null)
+    chosenSearched;
+  # The names allowUnfreePredicate sees: taken from the hand lists and from
+  # what gimbald recorded, not from the packages, so the check never needs
+  # pkgs (which depends on it).
+  unfreeAllowed = map (n: knownByAttr.${n.attr}.pname or n.attr) chosenKnown
+    ++ map (n: n.pname or n.attr) (lib.filter (n: n.unfree or false) chosenSearched);
 
   # One index entry: the app's version, description and licence from
   # Gimbal's own nixpkgs. A package nixpkgs dropped is left out.
@@ -99,7 +122,8 @@ let
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
     appimages = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownAppimages);
-    inherit recipes;
+    flathub = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownFlathub);
+    inherit recipes needsSetup;
     debPackages = debIndex;
   });
 in
@@ -113,7 +137,7 @@ in
     }
     {
       assertion = unknown == [ ];
-      message = "apps.json lists NixOS apps Gimbal doesn't offer: ${lib.concatMapStringsSep ", " (n: n.attr) unknown}.";
+      message = "apps.json lists NixOS apps Gimbal can't install as a package: ${lib.concatMapStringsSep ", " (n: n.attr) unknown}.";
     }
     {
       assertion = unknownDebs == [ ];
@@ -139,9 +163,10 @@ in
     map debApp (apps.debs or [ ])
     ++ map appImageApp appimages
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
+    ++ lib.filter (p: p != null) (map (n: attrOf n.attr) chosenSearched)
     ++ translatedPrograms
     ++ lib.filter (p: p != null) (map attrOf pickedPackages)
-    ++ [ index ];
+    ++ [ index packageList ];
   environment.pathsToLink = [ "/share/gimbal" ];
 
   # Libraries an install command asked for, for its prebuilt programs
@@ -153,12 +178,13 @@ in
   # nothing, as before.
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeAllowed;
 
-  # Double-clicking a .deb (P4) or an AppImage (P5a, B8) opens Gimbal
-  # Manager's preview. Running AppImages from a terminal still works
+  # Double-clicking a .deb (P4), an AppImage (P5a, B8) or a .flatpakref
+  # (P5b, F9) opens Gimbal Manager's preview. Running AppImages from a terminal still works
   # (programs.appimage.binfmt, laptop.nix).
   xdg.mime.defaultApplications = lib.genAttrs [
     "application/vnd.debian.binary-package"
     "application/vnd.appimage"
     "application/x-iso9660-appimage"
+    "application/vnd.flatpak.ref"
   ] (_: "io.github.kcanady21.GimbalManager.desktop");
 }

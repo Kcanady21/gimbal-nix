@@ -98,6 +98,9 @@
         # (nixos/modules/programs/xwayland.nix), so Gimbal's font setup gives
         # a build cache.nixos.org doesn't have. It's the same on every install.
         xwayland = (self.lib.mkInstalledSystem ./cache/reference.nix).config.programs.xwayland.package;
+        # Gimbal Manager's search list (P5b, F11): reduced from the channel's
+        # package list, so machines download 3 MB instead of building it.
+        nixpkgs-packages = nixpkgs.legacyPackages.${system}.callPackage ./lib/nixpkgs-packages.nix { } nixpkgs.rev;
       };
       desktopModules = [
         ./encryption.nix
@@ -193,7 +196,9 @@
         inherit system;
         specialArgs.kernelSkipFile = ./kernel-skip.json;
         specialArgs.appsFile = null;
-        modules = desktopModules ++ [ ./hardware-configuration.nix ./configuration.nix ];
+        # laptop-apps.nix as on installed systems: Flatpak with Flathub
+        # (Gimbal Manager P5b is tested against it here).
+        modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
       };
 
       nixosConfigurations.gimbal-installer = nixpkgs.lib.nixosSystem {
