@@ -109,6 +109,11 @@ in
     linger = true;
   };
 
+  # ~/.local/bin on PATH, as Ubuntu's .profile does: install scripts put
+  # their commands there (Claude Code, uv, ...) and direnv's needs it to
+  # install at all (install-script test set, P6c4; Kyle, Dec 5).
+  environment.localBinInPath = true;
+
   # unzip: install scripts (bun, Deno, fnm, Oh My Posh) check for the
   # command and stop without it; Gimbal Files reads zips on its own, so
   # nothing else brought it (install-script test set, P6c4; Kyle, Dec 5).
