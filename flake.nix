@@ -55,7 +55,7 @@
   # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
   # move the tag below, run `nix flake update gimbal-manager`, then deploy.
   inputs.gimbal-manager = {
-    url = "github:Kcanady21/gimbal-manager/v0.7.0";
+    url = "github:Kcanady21/gimbal-manager/v0.8.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
