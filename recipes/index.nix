@@ -18,7 +18,9 @@
 # - flathub: the Flatpak of the same app, so Gimbal Manager's search shows
 #   the two as one app, the recipe as its NixOS kind (P5b follow-up);
 # - unfree: package names (lib.getName) the recipe needs allowed when it
-#   isn't open source; apps.nix allows them while the recipe is on.
+#   isn't open source; apps.nix allows them while the recipe is on;
+# - debNote: what the vendor's .deb lacks without the recipe, shown beside
+#   the .deb choice when its Package: is in `packages` (P5f, F2).
 {
   docker = {
     name = "Docker";
@@ -59,6 +61,48 @@
     distro = "ubuntu";
     flathub = "com.valvesoftware.Steam";
     unfree = [ "steam" "steam-unwrapped" ];
+    debNote = "Without the setup, Steam can't start its games: it needs the 32-bit libraries and controller rules a .deb can't add.";
+  };
+
+  mullvad-vpn = {
+    name = "Mullvad VPN";
+    summary = "Mullvad's VPN app. Gimbal turns on NixOS's Mullvad setting, which runs the background service the app connects through.";
+    changes = [
+      "Install the Mullvad VPN app"
+      "Run its background service (mullvad-daemon)"
+      "Use systemd-resolved for DNS, as Mullvad expects"
+    ];
+    links = [ ];
+    packages = [ "mullvad-vpn" ];
+    covers = [ "systemctl mullvad-daemon" "repository.mullvad.net" "mullvad.list" "mullvad-keyring" ];
+    distro = "ubuntu";
+    debNote = "Without the setup, Mullvad VPN can't connect: it needs its background service (mullvad-daemon), which the .deb doesn't run here.";
+  };
+
+  proton-vpn = {
+    name = "Proton VPN";
+    summary = "Proton's VPN app, from NixOS. It connects through NetworkManager, which Gimbal OS already has.";
+    changes = [ "Install the Proton VPN app" ];
+    links = [ ];
+    packages = [ "protonvpn-stable-release" "protonvpn-beta-release" "proton-vpn-gnome-desktop" ];
+    covers = [ "repo.protonvpn.com" "protonvpn-stable-release" "protonvpn.list" ];
+    distro = "ubuntu";
+    debNote = "Proton's .deb only adds its download source for Ubuntu; there's no app in it.";
+  };
+
+  teamviewer = {
+    name = "TeamViewer";
+    summary = "Remote control and support. Gimbal turns on NixOS's TeamViewer setting, which runs the background service the app needs.";
+    changes = [
+      "Install TeamViewer"
+      "Run its background service (teamviewerd)"
+    ];
+    links = [ ];
+    packages = [ "teamviewer" ];
+    covers = [ "systemctl teamviewerd" "linux.teamviewer.com" "teamviewer.list" ];
+    distro = "ubuntu";
+    unfree = [ "teamviewer" ];
+    debNote = "Without the setup, TeamViewer doesn't open: it needs its background service (teamviewerd), which the .deb doesn't run here.";
   };
 
   tailscale = {

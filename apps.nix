@@ -55,7 +55,7 @@ let
   # and gimbald both read this from the index).
   needsSetup = [
     "steam" "teamviewer" "virtualbox" "vmware-workstation" "sunshine"
-    "protonvpn-gui" "mullvad-vpn" "mullvad" "docker" "podman" "virt-manager"
+    "protonvpn-gui" "proton-vpn" "mullvad-vpn" "mullvad" "docker" "podman" "virt-manager"
     "wireshark" "tailscale" "syncthing" "flatpak" "gamemode"
   ];
   chosen = apps.nixpkgs or [ ];
