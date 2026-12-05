@@ -41,8 +41,10 @@ ffmpegNames ffmpeg_4 [
   zlib1g = [ zlib ];
   libuuid1 = [ libuuid ];
   libffi8 = [ libffi ];
-  libicu72 = [ icu ];
-  libicu74 = [ icu ];
+  # The library version the Debian name promises (libicuuc.so.72, .74);
+  # plain `icu` is 78. Found by the install-script test set (P6c4).
+  libicu72 = [ icu72 ];
+  libicu74 = [ icu74 ];
   liblzma5 = [ xz ];
   libzstd1 = [ zstd ];
   libbz2-1 = [ bzip2 ];
@@ -99,7 +101,8 @@ ffmpegNames ffmpeg_4 [
   libdbusmenu-gtk3-4 = [ libdbusmenu-gtk3 ];
   "libwebkit2gtk-4.1-0" = [ webkitgtk_4_1 ];
   "libsoup-3.0-0" = [ libsoup_3 ];
-  libxml2 = [ libxml2 ];
+  # Debian's libxml2 is libxml2.so.2; nixpkgs' libxml2 2.15 is .so.16 (P6c4).
+  libxml2 = [ libxml2_13 ];
   "libxslt1.1" = [ libxslt ];
   libpcre2-8-0 = [ pcre2 ];
   libpcre2-16-0 = [ pcre2 ];
@@ -110,7 +113,8 @@ ffmpegNames ffmpeg_4 [
   libharfbuzz0b = [ harfbuzz ];
   libpng16-16 = [ libpng ];
   libpng16-16t64 = [ libpng ];
-  libjpeg8 = [ libjpeg ];
+  # libjpeg.so.8; plain libjpeg(-turbo) is libjpeg.so.62 (P6c4).
+  libjpeg8 = [ libjpeg8 ];
   libjpeg62-turbo = [ libjpeg ];
   libtiff6 = [ libtiff ];
   libwebp7 = [ libwebp ];
