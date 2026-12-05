@@ -159,6 +159,8 @@
         { environment.systemPackages = [ gimbal-manager.packages.${system}.default ]; }
         gimbal-manager.nixosModules.default
         ({ config, ... }: { services.gimbald.enable = !config.gimbal.live; })
+        # The weekly update check for imported .debs and AppImages (P5d, U6).
+        (import ./desktop/update-check.nix { gimbalManager = gimbal-manager.packages.${system}.default; })
         ./apps.nix
         # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
         # which Gimbal Files offers in its menus when it is installed.

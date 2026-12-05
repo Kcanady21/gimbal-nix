@@ -126,6 +126,9 @@ let
     flathub = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownFlathub);
     inherit recipes needsSetup;
     debPackages = debIndex;
+    # Where imported .debs are checked for updates (P5d), passed through as
+    # data: nothing in it is fetched at build time.
+    debUpdates = import ./lib/deb-updates.nix;
   });
 in
 {
