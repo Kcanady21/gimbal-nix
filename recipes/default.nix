@@ -3,6 +3,7 @@
 {
   imports = [
     ./docker.nix
+    ./steam.nix
     ./tailscale.nix
   ];
 }

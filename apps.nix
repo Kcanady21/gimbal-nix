@@ -99,7 +99,8 @@ let
   # what gimbald recorded, not from the packages, so the check never needs
   # pkgs (which depends on it).
   unfreeAllowed = map (n: knownByAttr.${n.attr}.pname or n.attr) chosenKnown
-    ++ map (n: n.pname or n.attr) (lib.filter (n: n.unfree or false) chosenSearched);
+    ++ map (n: n.pname or n.attr) (lib.filter (n: n.unfree or false) chosenSearched)
+    ++ lib.concatMap (r: recipes.${r.id}.unfree or [ ]) knownRecipes;
 
   # One index entry: the app's version, description and licence from
   # Gimbal's own nixpkgs. A package nixpkgs dropped is left out.

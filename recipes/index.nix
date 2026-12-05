@@ -14,7 +14,11 @@
 # - covers: other recorded lines it makes unnecessary; a line is covered
 #   when it contains every word of one entry (as parts of its words);
 # - distro: the Linux to show its script in the sandbox (ubuntu; scripts are
-#   translated from their Debian path only, A13).
+#   translated from their Debian path only, A13);
+# - flathub: the Flatpak of the same app, so Gimbal Manager's search shows
+#   the two as one app, the recipe as its NixOS kind (P5b follow-up);
+# - unfree: package names (lib.getName) the recipe needs allowed when it
+#   isn't open source; apps.nix allows them while the recipe is on.
 {
   docker = {
     name = "Docker";
@@ -39,6 +43,22 @@
       "dockerd-rootless-setuptool"
     ];
     distro = "ubuntu";
+  };
+
+  steam = {
+    name = "Steam";
+    summary = "Valve's game store and launcher. Gimbal turns on NixOS's Steam setting, with what games and controllers need.";
+    changes = [
+      "Install Steam with the 32-bit graphics and libraries games need"
+      "Let controllers like the Steam Controller and DualSense work"
+      "Open the firewall for Remote Play and game transfers on your network"
+    ];
+    links = [ ];
+    packages = [ "steam-launcher" "steam-installer" "steam" ];
+    covers = [ ];
+    distro = "ubuntu";
+    flathub = "com.valvesoftware.Steam";
+    unfree = [ "steam" "steam-unwrapped" ];
   };
 
   tailscale = {
