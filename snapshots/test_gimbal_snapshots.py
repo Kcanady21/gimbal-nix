@@ -2,6 +2,7 @@
 """Unit tests for gimbal_snapshots (run on every package build)."""
 
 import os
+import sys
 import tempfile
 import unittest
 
@@ -179,6 +180,58 @@ class ShowDetails(unittest.TestCase):
             g.shutil.which, g.subprocess.run, g.subprocess.Popen = saved
         self.assertEqual([c[0] for c in calls], ["run"])
         self.assertEqual(calls[0][1][0], "/bin/systemd-run")
+
+
+# Stand-ins for `btrfs send` and `btrfs receive --dump` that recreate the race
+# behind "btrfs send failed" (Dec 4): receive exits as soon as it reads the end
+# command; send's last splice() (the one that sees end-of-stream) comes after.
+FAKE_SEND = r"""
+import os, signal, sys, time
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+done = sys.argv[1]
+sys.stdout.buffer.write(b"new.gguf\nEND\n")
+sys.stdout.flush()
+for _ in range(500):
+    if os.path.exists(done):
+        break
+    time.sleep(0.01)
+time.sleep(0.1)
+r, w = os.pipe()
+os.close(w)
+os.splice(r, 1, 65536)
+"""
+
+FAKE_DUMP = r"""
+import sys
+done = sys.argv[1]
+for line in sys.stdin.buffer:
+    if line.strip() == b"END":
+        break
+    name = line.decode().strip()
+    print("mkfile ./b/" + name)
+    print("update_extent ./b/" + name + " offset=0 len=1000")
+sys.stdout.flush()
+open(done, "w").close()
+"""
+
+
+class SendPipe(unittest.TestCase):
+    def run_pair(self, send_extra=""):
+        with tempfile.TemporaryDirectory() as d:
+            done = os.path.join(d, "receive-done")
+            return g.diff_snapshots(d, d,
+                                    send_cmd=[sys.executable, "-c", FAKE_SEND + send_extra, done],
+                                    dump_cmd=[sys.executable, "-c", FAKE_DUMP, done])
+
+    def test_receive_finishing_first_doesnt_lose_the_pair(self):
+        pd = self.run_pair()
+        self.assertEqual(pd.written, {"new.gguf": 1000})
+
+    def test_a_real_send_failure_still_shows_with_its_message(self):
+        with self.assertRaises(RuntimeError) as e:
+            self.run_pair('sys.stderr.write("ERROR: send ioctl failed\\n"); sys.exit(1)')
+        self.assertIn("send 1, receive 0", str(e.exception))
+        self.assertIn("ERROR: send ioctl failed", str(e.exception))
 
 
 if __name__ == "__main__":

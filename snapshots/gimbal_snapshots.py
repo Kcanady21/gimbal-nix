@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
 
@@ -323,21 +324,49 @@ class PairDiff:
                 self._add_removed(origin, old_size - new_size)
 
 
-def diff_snapshots(old, new):
-    """Run `btrfs send --no-data -p OLD NEW | btrfs receive --dump`."""
-    send = subprocess.Popen(["btrfs", "send", "-q", "--no-data", "-p", old, new],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    dump = subprocess.Popen(["btrfs", "receive", "--dump"], stdin=send.stdout,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                            errors="surrogateescape")
-    send.stdout.close()
-    pd = PairDiff(old)
-    for line in dump.stdout:
-        pd.feed(line)
-    dump.wait()
-    send.wait()
-    if send.returncode != 0 or dump.returncode != 0:
-        raise RuntimeError("btrfs send failed for %s -> %s" % (old, new))
+def diff_snapshots(old, new, send_cmd=None, dump_cmd=None):
+    """Run `btrfs send --no-data -p OLD NEW | btrfs receive --dump`.
+
+    `btrfs receive --dump` exits as soon as it reads the stream's end command.
+    `btrfs send` copies the kernel's stream to stdout with splice() until that
+    returns 0, and an end-of-stream splice into a pipe nobody reads any more
+    raises SIGPIPE (fs/splice.c checks for readers first). So whenever receive
+    finished first, send died of SIGPIPE after a complete stream and the pair
+    was skipped. We keep our own copy of the pipe's read end and drain it, so
+    send always ends normally, and any real failure still shows.
+    """
+    send_cmd = send_cmd or ["btrfs", "send", "-q", "--no-data", "-p", old, new]
+    dump_cmd = dump_cmd or ["btrfs", "receive", "--dump"]
+    with tempfile.TemporaryFile() as send_err, tempfile.TemporaryFile() as dump_err:
+        send = subprocess.Popen(send_cmd, stdout=subprocess.PIPE, stderr=send_err)
+        dump = None
+        try:
+            dump = subprocess.Popen(dump_cmd, stdin=send.stdout, stdout=subprocess.PIPE,
+                                    stderr=dump_err, text=True, errors="surrogateescape")
+            pd = PairDiff(old)
+            for line in dump.stdout:
+                pd.feed(line)
+            dump.wait()
+            while send.stdout.read(65536):
+                pass
+            send.wait()
+        except BaseException:
+            for p in (dump, send):
+                if p is not None and p.poll() is None:
+                    p.kill()
+                    p.wait()
+            raise
+        finally:
+            send.stdout.close()
+            if dump is not None:
+                dump.stdout.close()
+        if send.returncode != 0 or dump.returncode != 0:
+            send_err.seek(0)
+            dump_err.seek(0)
+            detail = " ".join((send_err.read() + dump_err.read()).decode(errors="replace").split())
+            raise RuntimeError("btrfs send failed for %s -> %s (send %d, receive %d)%s"
+                               % (old, new, send.returncode, dump.returncode,
+                                  ": " + detail if detail else ""))
     return pd
 
 
