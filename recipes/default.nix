@@ -4,6 +4,7 @@
   imports = [
     ./docker.nix
     ./mullvad-vpn.nix
+    ./ollama.nix
     ./proton-vpn.nix
     ./steam.nix
     ./tailscale.nix

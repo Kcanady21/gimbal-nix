@@ -57,6 +57,7 @@ let
     "steam" "teamviewer" "virtualbox" "vmware-workstation" "sunshine"
     "protonvpn-gui" "proton-vpn" "mullvad-vpn" "mullvad" "docker" "podman" "virt-manager"
     "wireshark" "tailscale" "syncthing" "flatpak" "gamemode"
+    "ollama" "ollama-vulkan" "ollama-rocm" "ollama-cuda"
   ];
   chosen = apps.nixpkgs or [ ];
   recipes = import ./recipes/index.nix;

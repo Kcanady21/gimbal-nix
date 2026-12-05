@@ -20,7 +20,10 @@
 # - unfree: package names (lib.getName) the recipe needs allowed when it
 #   isn't open source; apps.nix allows them while the recipe is on;
 # - debNote: what the vendor's .deb lacks without the recipe, shown beside
-#   the .deb choice when its Package: is in `packages` (P5f, F2).
+#   the .deb choice when its Package: is in `packages` (P5f, F2);
+# - ownCovers: like covers, but only for the recipe's own install script
+#   (the command is one of its links), for lines too general to claim in
+#   other scripts (P6d, C3).
 {
   docker = {
     name = "Docker";
@@ -103,6 +106,30 @@
     distro = "ubuntu";
     unfree = [ "teamviewer" ];
     debNote = "Without the setup, TeamViewer doesn't open: it needs its background service (teamviewerd), which the .deb doesn't run here.";
+  };
+
+  ollama = {
+    name = "Ollama";
+    summary = "Runs AI models on this computer. Gimbal turns on NixOS's Ollama service, using your graphics card where it can.";
+    changes = [
+      "Install Ollama and run its background service"
+      "Use your graphics card where it can (Vulkan), or the processor"
+      "Listen on this computer only"
+    ];
+    links = [ "ollama.com/install.sh" ];
+    packages = [ ];
+    covers = [
+      "useradd ollama"
+      "usermod ollama"
+      "ollama.service"
+      "systemctl ollama"
+      "/bin/ollama"
+      "/lib/ollama"
+    ];
+    # Ollama's script also makes /bin, unpacks its download into / and
+    # reloads systemd: lines that only say what they are in its own script.
+    ownCovers = [ "install -d /bin" "tar -C /" "systemctl daemon-reload" ];
+    distro = "ubuntu";
   };
 
   tailscale = {
