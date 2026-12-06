@@ -125,6 +125,8 @@
           gimbal.session.compositor = config.programs.mango.package;
         })
         ./desktop/mango.nix
+        # Hold a key for accents (Gimbal Manager M7).
+        ./desktop/accents.nix
         ./desktop/displays.nix
         ./desktop/noctalia.nix
         ./desktop/cursor.nix

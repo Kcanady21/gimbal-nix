@@ -1,6 +1,9 @@
 { config, pkgs, lib, ... }:
 let
   mangoPackage = config.programs.mango.package;
+  # For `gimbal-manager --apply-shortcuts` (M6b); the gimbald module carries
+  # the package on the live ISO too.
+  gimbalManager = config.services.gimbald.package;
   keyboard = config.gimbal.keyboard;
   # Keep the layout in one place: keyboard.nix owns it, Mango reads it here.
   xkbRules =
@@ -56,6 +59,21 @@ in
       systemd.enable = false;
       extraConfig = mangoConfig;
     };
+
+    # Gimbal's default shortcuts, read by Gimbal Manager (M6b); Mango reads
+    # shortcuts.conf, written from them with the user's changes.
+    xdg.configFile."mango/default-shortcuts.conf".source = ./mango/default-shortcuts.conf;
+
+    # After each switch: shortcuts.conf again from the (maybe new) defaults
+    # and the user's changes, so new shortcuts arrive and changes stay. If
+    # Gimbal Manager can't, the defaults are used as they are: Mango must
+    # never be left without shortcuts.
+    home.activation.gimbalShortcuts = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      shortcuts="${config.xdg.configHome}/mango/shortcuts.conf"
+      if ! run ${gimbalManager}/bin/gimbal-manager --apply-shortcuts; then
+        run ${pkgs.coreutils}/bin/install -m 0644 ${./mango/default-shortcuts.conf} "$shortcuts"
+      fi
+    '';
 
     xdg.configFile."mango/scripts/switch-layout.sh" = {
       source = ./mango/scripts/switch-layout.sh;
