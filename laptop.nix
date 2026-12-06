@@ -157,13 +157,17 @@ in
     # hibernate fails (e.g. gimbal-hibernate-swap reported a bad swap),
     # systemd's execute_s2h() logs "Couldn't hibernate, will try to suspend
     # again" and re-suspends, so the laptop never does nothing or stays awake.
+    #
+    # Settings → Power (M9) changes the lid on battery and plugged in, and
+    # the delay, through power.json (power.nix); these are the defaults.
     services.logind.settings.Login = lib.mkIf laptop {
-      HandleLidSwitch = "suspend-then-hibernate";
+      HandleLidSwitch = config.gimbal.power.lid;
+      HandleLidSwitchExternalPower = config.gimbal.power.lidPluggedIn;
       HandleLidSwitchDocked = "ignore";
     };
     systemd.sleep.settings.Sleep = lib.mkIf laptop {
       AllowSuspendThenHibernate = "yes";
-      HibernateDelaySec = "90min";
+      HibernateDelaySec = "${toString config.gimbal.power.hibernateDelayMinutes}min";
     };
 
     # ---------------------------------------------------------------- L6 --

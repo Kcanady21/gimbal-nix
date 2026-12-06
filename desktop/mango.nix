@@ -29,6 +29,14 @@ let
 
       source_optional=~/.config/mango/keyboard.conf
       source_optional=~/.config/mango/pointer.conf
+    ''
+    # Settings → Power's "Show the power menu" (M9, power.nix): logind
+    # ignores the power button then, and Mango opens Noctalia's power menu.
+    # Only then: logind doesn't grab the key, so with any other choice the
+    # menu would open as well.
+    + lib.optionalString (config.gimbal.power.powerKey == "menu") ''
+
+      bind=NONE,XF86PowerOff,spawn,noctalia msg panel-toggle session
     '';
 in
 {
