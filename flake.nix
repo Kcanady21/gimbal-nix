@@ -196,6 +196,8 @@
           specialArgs.appsFile = (builtins.dirOf machine) + "/apps.json";
           # Also gimbald's: Settings → Drives (drives.nix).
           specialArgs.drivesFile = (builtins.dirOf machine) + "/drives.json";
+          # And Settings → Keyboard's main layout (keyboard.nix).
+          specialArgs.keyboardFile = (builtins.dirOf machine) + "/keyboard.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
@@ -204,6 +206,7 @@
         specialArgs.kernelSkipFile = ./kernel-skip.json;
         specialArgs.appsFile = null;
         specialArgs.drivesFile = null;
+        specialArgs.keyboardFile = null;
         # laptop-apps.nix as on installed systems: Flatpak with Flathub
         # (Gimbal Manager P5b is tested against it here).
         modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
@@ -227,6 +230,7 @@
           # Nothing to import on the USB stick.
           appsFile = null;
           drivesFile = null;
+          keyboardFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix

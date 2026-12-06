@@ -16,9 +16,18 @@
 # so console.earlySetup places that keymap in the initrd for *both* the live
 # ISO and installed systems: the LUKS passphrase prompt at boot uses the same
 # layout as the greeter and the desktop session.
-{ config, lib, ... }:
+#
+# Gimbal Manager's Settings → Keyboard (M6) changes the main layout later:
+# gimbald writes keyboard.json beside configuration.nix, and mkInstalledSystem
+# passes its path as `keyboardFile`. It wins over the installer's plain
+# `gimbal.keyboard.*` lines in configuration.nix (mkOverride 90), which stay.
+{ config, lib, keyboardFile ? null, ... }:
 let
   cfg = config.gimbal.keyboard;
+  chosen =
+    if keyboardFile != null && builtins.pathExists keyboardFile
+    then builtins.fromJSON (builtins.readFile keyboardFile)
+    else null;
 in
 {
   options.gimbal.keyboard = {
@@ -46,6 +55,11 @@ in
   };
 
   config = {
+    gimbal.keyboard = lib.mkIf (chosen != null) {
+      layout = lib.mkOverride 90 chosen.layout;
+      variant = lib.mkOverride 90 (chosen.variant or "");
+    };
+
     services.xserver.xkb = {
       layout = cfg.layout;
       variant = cfg.variant;

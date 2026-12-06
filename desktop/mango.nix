@@ -16,6 +16,13 @@ let
     + lib.optionalString config.gimbal.live ''
 
       source_optional=~/.config/mango/live-keyboard.conf
+    ''
+    # Installed systems: Gimbal Manager's Settings → Keyboard (M6) writes the
+    # desktop's layouts, switch key, repeat and special keys here. Sourced
+    # last, so it wins; Mango reloads when it changes.
+    + lib.optionalString (!config.gimbal.live) ''
+
+      source_optional=~/.config/mango/keyboard.conf
     '';
 in
 {
