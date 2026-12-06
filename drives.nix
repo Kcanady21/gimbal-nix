@@ -12,8 +12,9 @@
 # - NTFS (the kernel's ntfs3), exFAT and FAT owned by the user who added it
 #   (DR6).
 # An encrypted drive (LUKS) also gets a crypttab line: its password is asked
-# on the start screen and the start waits for it; three wrong tries, or the
-# drive not connected within 5 s, and the start goes on without it (DR9).
+# on the start screen and the start waits for it, up to 30 s (Kyle); three
+# wrong tries, no answer in 30 s, or the drive not connected within 5 s, and
+# the start goes on without it (DR9). Enter and Escape can't skip it.
 # Not `nofail` there: with it systemd doesn't wait and the question was left
 # unanswered behind the desktop (build VM). Without it the unlock is a hard
 # step of cryptsetup.target, which the start only wants, so it never stops
@@ -27,6 +28,7 @@ let
     else { version = 1; drives = [ ]; };
   drives = file.drives or [ ];
   timeout = "5s";
+  passwordTimeout = "30s";
   kernelType = t: if t == "ntfs" then "ntfs3" else t;
   ownerOptions = t: builtins.elem t [ "ntfs" "exfat" "vfat" ];
   short = uuid: lib.toLower (builtins.substring 0 12 (builtins.head (lib.splitString "-" uuid)));
@@ -70,7 +72,7 @@ in
 
   environment.etc.crypttab = lib.mkIf (encrypted != [ ]) {
     text = lib.concatMapStrings
-      (d: "${mapperName d} UUID=${d.uuid} none luks,tries=3,x-systemd.device-timeout=${timeout}\n")
+      (d: "${mapperName d} UUID=${d.uuid} none luks,tries=3,timeout=${passwordTimeout},x-systemd.device-timeout=${timeout}\n")
       encrypted;
   };
 }
