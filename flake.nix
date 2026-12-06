@@ -163,6 +163,8 @@
         # The weekly update check for imported .debs and AppImages (P5d, U6).
         (import ./desktop/update-check.nix { gimbalManager = gimbal-manager.packages.${system}.default; })
         ./apps.nix
+        # Drives mounted at start (Gimbal Manager M3, drives.json).
+        ./drives.nix
         # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
         # which Gimbal Files offers in its menus when it is installed.
         ./desktop/apps.nix
@@ -192,6 +194,8 @@
           specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
           # Written by gimbald beside configuration.nix (apps.nix).
           specialArgs.appsFile = (builtins.dirOf machine) + "/apps.json";
+          # Also gimbald's: Settings → Drives (drives.nix).
+          specialArgs.drivesFile = (builtins.dirOf machine) + "/drives.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
@@ -199,6 +203,7 @@
         inherit system;
         specialArgs.kernelSkipFile = ./kernel-skip.json;
         specialArgs.appsFile = null;
+        specialArgs.drivesFile = null;
         # laptop-apps.nix as on installed systems: Flatpak with Flathub
         # (Gimbal Manager P5b is tested against it here).
         modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
@@ -221,6 +226,7 @@
           kernelSkipFile = ./kernel-skip.json;
           # Nothing to import on the USB stick.
           appsFile = null;
+          drivesFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix
