@@ -14,6 +14,12 @@
 # dismissed (critical urgency, no expiry: standard hints only, nothing of
 # Noctalia's own), then waits for the answer; "Open Library" opens Gimbal
 # Manager there. So the service may stay active for days.
+#
+# The boot check (gimbal-manager-prompts/H1-go-back-and-history.md, H4):
+# `gimbal-manager --check-boot` once per session. When the computer was
+# started on an older system from the boot menu, one notification a boot
+# says so; "Open History" opens Settings → History, where Keep this system
+# makes it the default. It does nothing otherwise.
 { gimbalManager }:
 { config, lib, pkgs, ... }:
 let
@@ -45,6 +51,23 @@ in
         ExecStart = "${gimbalManager}/bin/gimbal-manager --notify-updates";
         # It waits until the notification is answered or dismissed.
         TimeoutStartSec = "infinity";
+      };
+    };
+    systemd.user.services.gimbal-check-boot = {
+      description = "Gimbal: say when an older system was started from the boot menu";
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      wantedBy = [ "graphical-session.target" ];
+      # The notification server may come up after the session target.
+      unitConfig = {
+        StartLimitIntervalSec = 600;
+        StartLimitBurst = 10;
+      };
+      serviceConfig = {
+        Type = "exec";
+        ExecStart = "${gimbalManager}/bin/gimbal-manager --check-boot";
+        Restart = "on-failure";
+        RestartSec = 20;
       };
     };
     systemd.user.timers.gimbal-update-notify = {

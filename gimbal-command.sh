@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # `gimbal`: short commands for updating an installed Gimbal OS (Kyle, Dec 3).
 #
-# `update` and `apply` ask gimbald through gimbal-client (gimbal-manager,
-# P5e): gimbald runs the rebuild, one change at a time, and puts the lock
+# `update`, `apply` and `back` (H1) ask gimbald through gimbal-client
+# (gimbal-manager, P5e): gimbald runs the rebuild, one change at a time, and puts the lock
 # back when an update fails; polkit asks for the password. `snapshots` still
 # uses sudo. Built with writeShellApplication (gimbal-command.nix), which adds
 # `set -euo pipefail` and checks this file with ShellCheck.
@@ -19,6 +19,13 @@ Commands:
            The same, keeping your current kernel when the new one isn't
            built yet (instead of compiling it here)
   apply    Switch to your own changes in /etc/nixos/configuration.nix
+  back     Go back to the previous system (also from a text console, when
+           the desktop doesn't start). Settings → History in Gimbal Manager
+           does the same
+  back --list
+           Show the systems still kept, newest first
+  back NUMBER
+           Go back to that system (a number from back --list)
   status   Show which Gimbal OS this computer runs, and whether a newer one exists
   snapshots
            Show your home folder's snapshots: their space, what's left out of
@@ -31,7 +38,8 @@ Commands:
            confirm
   help     Show this help
 
-update, apply, snapshots exclude FOLDER and snapshots free ask for your password.
+update, apply, back, snapshots exclude FOLDER and snapshots free ask for your
+password.
 EOF
 }
 
@@ -124,6 +132,16 @@ cmd_apply() {
   gimbal-client apply
 }
 
+# H1: going back to an earlier system, through gimbald like an update.
+cmd_back() {
+  case ${1:-} in
+    "") gimbal-client back ;;
+    --list) gimbal-client back --list ;;
+    *[!0-9]*) die "unknown option \"$1\". Try: gimbal back, gimbal back --list, gimbal back NUMBER" ;;
+    *) gimbal-client back "$1" ;;
+  esac
+}
+
 # Handoff 12: the snapshot commands live in gimbal-snapshots. Changing
 # subvolumes and deleting snapshots needs root; showing doesn't.
 cmd_snapshots() {
@@ -152,6 +170,10 @@ case ${1:-help} in
     cmd_update "$@"
     ;;
   apply) cmd_apply ;;
+  back)
+    shift
+    cmd_back "$@"
+    ;;
   status) cmd_status ;;
   snapshots)
     shift
