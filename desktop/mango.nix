@@ -21,11 +21,14 @@ let
       source_optional=~/.config/mango/live-keyboard.conf
     ''
     # Installed systems: Gimbal Manager's Settings → Keyboard (M6) writes the
-    # desktop's layouts, switch key, repeat and special keys here. Sourced
-    # last, so it wins; Mango reloads when it changes.
+    # desktop's layouts, switch key, repeat and special keys here, and
+    # Settings → Mouse & touchpad (M8) the pointer settings. Sourced last, so
+    # they win; Mango reloads when they change and re-applies the pointer
+    # settings to connected devices.
     + lib.optionalString (!config.gimbal.live) ''
 
       source_optional=~/.config/mango/keyboard.conf
+      source_optional=~/.config/mango/pointer.conf
     '';
 in
 {
