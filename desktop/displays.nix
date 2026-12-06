@@ -19,7 +19,9 @@ let
       # mmsg finds Mango by MANGO_INSTANCE_SIGNATURE; a user service may not
       # have it, so take the session's socket.
       if [ -z "''${MANGO_INSTANCE_SIGNATURE:-}" ]; then
-        MANGO_INSTANCE_SIGNATURE=$(ls -t "''${XDG_RUNTIME_DIR}"/mango-*.sock 2>/dev/null | head -1 || true)
+        for sock in "''${XDG_RUNTIME_DIR}"/mango-*.sock; do
+          [ -S "$sock" ] && MANGO_INSTANCE_SIGNATURE=$sock
+        done
         export MANGO_INSTANCE_SIGNATURE
       fi
       title="gimbal-mirror-$$"
