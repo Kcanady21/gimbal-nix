@@ -28,7 +28,9 @@ let
       # fit keeps the picture's shape (black bars rather than cropping).
       wl-mirror --scaling fit --fullscreen-output "$dst" --fullscreen --title "$title" "$src" &
       pid=$!
-      trap 'kill "$pid" 2>/dev/null || true' TERM INT
+      # Stopped (mirroring turned off): end wl-mirror and exit cleanly, so
+      # the service doesn't read as failed.
+      trap 'kill "$pid" 2>/dev/null || true; exit 0' TERM INT
       # Mango opens a full-screen window on the focused screen whatever
       # screen it asks for, so move it to the target and give the focus
       # back to the source (as the Mango Displays plugin did).
