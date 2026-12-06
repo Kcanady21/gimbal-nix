@@ -1,0 +1,17 @@
+# Gimbal's own Displays tile (M2): a bar button that opens Gimbal Manager's
+# Settings → Displays. Nothing else: the page does the work.
+
+id = "kyle/gimbal-displays"
+name = "Gimbal Displays"
+version = "1.0.0"
+plugin_api = 43
+author = "kyle"
+license = "GPL-3.0-or-later"
+dependencies = ["gimbal-manager"]
+tags = ["bar", "hardware"]
+icon = "device-desktop"
+description = "Opens Gimbal Manager's Displays page."
+
+[[widget]]
+id = "btn"
+entry = "widget.luau"

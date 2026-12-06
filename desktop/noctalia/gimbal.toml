@@ -24,7 +24,10 @@ sync_color_scheme = true
 builtin_ids = ["mango", "gtk3", "gtk4", "ghostty"]
 
 [plugins]
-enabled = ["kyle/mango_layouts", "kyle/mango-displays"]
+# Gimbal Displays (M2) is the bar's displays tile; Mango Displays stays in
+# the repo until the laptop check (DS13) but isn't loaded: its watcher would
+# save layouts that Gimbal Manager hasn't been told to keep.
+enabled = ["kyle/mango_layouts", "kyle/gimbal-displays"]
 
 [bar.main]
 # See-through, with no shadow (Kyle, Dec 2; his own bar uses 0.35). Mango
@@ -38,7 +41,7 @@ shadow = false
 # still work, and a click on the bar opens the Control Center (below).
 # Otherwise these are Noctalia 5.6's defaults plus the two Mango plugins.
 center = ["media", "clock", "notifications"]
-end = ["tray", "clipboard", "network", "bluetooth", "volume", "battery", "session", "mango-layouts", "mango-displays"]
+end = ["tray", "clipboard", "network", "bluetooth", "volume", "battery", "session", "mango-layouts", "displays"]
 
 # A left click on any empty part of the bar toggles the Control Center at the
 # pointer, as on Kyle's desktop. Right click does the same by default.
@@ -77,8 +80,9 @@ hide_when_no_media = true
 [widget.mango-layouts]
 type = "kyle/mango_layouts:btn"
 
-[widget.mango-displays]
-type = "kyle/mango-displays:bar"
+# Opens Gimbal Manager's Settings → Displays (M2, DS12).
+[widget.displays]
+type = "kyle/gimbal-displays:btn"
 
 # Idle: dim for 30 s, then the action. Noctalia starts the fade at `timeout`
 # and runs the action after it, so screen-off's timeout is 270 s (5 min total)

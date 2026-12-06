@@ -125,6 +125,7 @@
           gimbal.session.compositor = config.programs.mango.package;
         })
         ./desktop/mango.nix
+        ./desktop/displays.nix
         ./desktop/noctalia.nix
         ./desktop/cursor.nix
         ./desktop/window-buttons.nix
