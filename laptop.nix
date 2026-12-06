@@ -15,8 +15,11 @@ in
   config = {
     # ---------------------------------------------------------------- L3 --
     # Bluetooth: BlueZ on, adapter powered at boot (default of powerOnBoot,
-    # restated for clarity). PipeWire/WirePlumber handles the audio side and
-    # Noctalia's bar widget handles the UI; no second GUI is added.
+    # restated for clarity). PipeWire/WirePlumber handles the audio side.
+    # The UI is Noctalia's panel and Gimbal Manager's Settings → Bluetooth
+    # (M5, D17): both act on BlueZ, so they show the same state. Gimbal
+    # Manager's pairing agent is registered only while its own dialogs are
+    # open; Noctalia's stays BlueZ's default agent.
     hardware.bluetooth = {
       enable = true;
       powerOnBoot = true;
