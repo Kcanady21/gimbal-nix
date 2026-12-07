@@ -10,7 +10,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.mango = {
-    url = "github:Kcanady21/mango/local/group-drag";
+    url = "github:Kcanady21/mango/local/shake-to-find";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
