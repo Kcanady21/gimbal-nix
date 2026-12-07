@@ -150,6 +150,7 @@
         ./laptop.nix
         ./power.nix
         ./network.nix
+        ./users.nix
         # Gimage is the image viewer. Its module installs the package and makes
         # it the default for every image type in its desktop file, with
         # lib.mkDefault so desktop/files.nix keeps its own choices. Gimbal OS
@@ -204,6 +205,8 @@
           specialArgs.keyboardFile = (builtins.dirOf machine) + "/keyboard.json";
           # And Settings → Power's lid, power button and delay (power.nix).
           specialArgs.powerFile = (builtins.dirOf machine) + "/power.json";
+          # And Settings → Users' people, your name, automatic login (users.nix).
+          specialArgs.usersFile = (builtins.dirOf machine) + "/users.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
@@ -214,6 +217,7 @@
         specialArgs.drivesFile = null;
         specialArgs.keyboardFile = null;
         specialArgs.powerFile = null;
+        specialArgs.usersFile = null;
         # laptop-apps.nix as on installed systems: Flatpak with Flathub
         # (Gimbal Manager P5b is tested against it here).
         modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
@@ -239,6 +243,7 @@
           drivesFile = null;
           keyboardFile = null;
           powerFile = null;
+          usersFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix

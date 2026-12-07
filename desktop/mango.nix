@@ -63,7 +63,10 @@ in
     wlr-randr
   ];
 
-  home-manager.users.${config.gimbal.user} = { config, lib, ... }: {
+  # Every person's desktop, not only the installer's user: each person in
+  # users.json gets a home-manager user (users.nix, M11), and these modules
+  # apply to every home-manager user.
+  home-manager.sharedModules = [ ({ config, lib, ... }: {
     wayland.windowManager.mango = {
       enable = true;
       package = mangoPackage;
@@ -107,5 +110,5 @@ in
         run ${pkgs.coreutils}/bin/install -D -m 0644 ${./ghostty/config} "$ghosttyConfig"
       fi
     '';
-  };
+  }) ];
 }

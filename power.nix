@@ -58,8 +58,10 @@ in
     # A switch reloads logind only when its unit changes, and logind.conf
     # isn't part of the unit: without this, a change made here waited for
     # the next restart (seen in the build VM, M9). logind reloads its config
-    # on SIGHUP (Type=notify-reload), with sessions kept.
-    systemd.services.systemd-logind.reloadTriggers = [
+    # on SIGHUP (Type=notify-reload), with sessions kept. nixpkgs sets
+    # reloadIfChanged on logind, so a restart trigger reloads it (and a
+    # reload trigger beside reloadIfChanged warns at every rebuild, M11).
+    systemd.services.systemd-logind.restartTriggers = [
       config.environment.etc."systemd/logind.conf".source
     ];
   };

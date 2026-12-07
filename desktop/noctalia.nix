@@ -60,7 +60,10 @@ in
   environment.sessionVariables.XDG_DATA_DIRS = [
     "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}"
   ];
-  home-manager.users.${config.gimbal.user} = { config, ... }: {
+  # Every person's desktop, not only the installer's user: each person in
+  # users.json gets a home-manager user (users.nix, M11), and these modules
+  # apply to every home-manager user.
+  home-manager.sharedModules = [ ({ config, ... }: {
     # No gtk.iconTheme needed: GTK finds Adwaita through XDG_DATA_DIRS once
     # the package is in systemPackages (home-manager's gtk module is disabled
     # here, so gtk.iconTheme would be inert without gtk.enable = true).
@@ -90,5 +93,5 @@ in
     '';
 
     home.file."${config.xdg.stateHome}/noctalia/.setup-complete".text = "";
-  };
+  }) ];
 }
