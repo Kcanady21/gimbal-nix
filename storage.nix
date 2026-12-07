@@ -121,6 +121,9 @@ in
 
       environment.etc."gimbal/snapshots.json".text = builtins.toJSON toolConfig;
       environment.systemPackages = [ tool ];
+      # Gimbal Manager's Settings → Storage frees snapshot space through
+      # gimbald (M16 ST7): `gimbal-snapshots free FOLDER --yes`.
+      systemd.services.gimbald.environment.GIMBALD_SNAPSHOTS_TOOL = "${tool}/bin/gimbal-snapshots";
 
       # snapper setup-quota edits its config file. NixOS generates that file, so
       # configure the group there and provision it before Snapper can create snapshots.

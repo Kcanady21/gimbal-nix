@@ -215,6 +215,16 @@ open(done, "w").close()
 """
 
 
+class FreeArgs(unittest.TestCase):
+    def test_yes_skips_the_typed_answer_only_when_given(self):
+        self.assertEqual(g.free_args(["models"]), ("models", False))
+        self.assertEqual(g.free_args(["models", "--yes"]), ("models", True))
+        self.assertEqual(g.free_args(["--yes", "a b"]), ("a b", True))
+        for bad in ([], ["--yes"], ["a", "b"]):
+            with self.assertRaises(g.Refusal):
+                g.free_args(bad)
+
+
 class SendPipe(unittest.TestCase):
     def run_pair(self, send_extra=""):
         with tempfile.TemporaryDirectory() as d:

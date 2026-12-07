@@ -7,7 +7,8 @@ Root commands (systemd services, or `gimbal snapshots ...` through sudo):
   check            the daily check: growth flags, what caused them, large new
                    files, build-output folders left out of snapshots
   exclude DIR      turn a folder in the user's home into its own subvolume
-  free DIR         delete the snapshots that keep DIR's deleted data
+  free DIR [--yes] delete the snapshots that keep DIR's deleted data; --yes
+                   skips the typed answer (Gimbal Manager asked already)
 User commands:
   show             what `gimbal snapshots` prints
   suggest          folders worth leaving out of snapshots
@@ -934,10 +935,19 @@ def snapshots_holding(rel, home, snaps):
     return holding, sum(unique.values())
 
 
+def free_args(args):
+    """FOLDER and whether --yes was given (Gimbal Manager's Storage page
+    asks its own question first, M16 ST7)."""
+    yes = "--yes" in args
+    rest = [a for a in args if a != "--yes"]
+    if len(rest) != 1:
+        raise Refusal("Usage: gimbal snapshots free FOLDER")
+    return rest[0], yes
+
+
 def cmd_free(args):
     cfg = need_config()
-    if not args:
-        raise Refusal("Usage: gimbal snapshots free FOLDER")
+    arg, yes = free_args(args)
     if os.geteuid() != 0:
         raise Refusal("Freeing snapshot space needs your password: run gimbal snapshots free FOLDER.")
     name, home, uid, gid = user_home(cfg)
@@ -945,7 +955,6 @@ def cmd_free(args):
     # The folder may be gone already (a deleted model folder), so this can't
     # rely on realpath of the folder itself: absolute, relative to where the
     # command was run, or relative to the home folder (as `show` prints it).
-    arg = args[0]
     if os.path.isabs(arg):
         path = os.path.normpath(arg)
     elif os.path.lexists(arg):
@@ -967,10 +976,13 @@ def cmd_free(args):
         print("  %-24s keeps %s" % (s["date"], human(s["held"])))
     print("Deleting them frees about %s. It also deletes everything else those snapshots hold," % human(nbytes))
     print("so you can't get files back from those times anymore.")
-    sys.stdout.write("Type yes to delete %s: " % ("this snapshot" if len(holding) == 1
-                                                 else "these %d snapshots" % len(holding)))
-    sys.stdout.flush()
-    answer = sys.stdin.readline().strip()
+    if yes:
+        answer = "yes"
+    else:
+        sys.stdout.write("Type yes to delete %s: " % ("this snapshot" if len(holding) == 1
+                                                     else "these %d snapshots" % len(holding)))
+        sys.stdout.flush()
+        answer = sys.stdin.readline().strip()
     if answer != "yes":
         print("Nothing was deleted.")
         return 1
