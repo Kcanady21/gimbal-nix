@@ -23,7 +23,8 @@ let
     # Installed systems: Gimbal Manager's Settings → Keyboard (M6) writes the
     # desktop's layouts, switch key, repeat and special keys here, and
     # Settings → Mouse & touchpad (M8) the pointer settings, and Settings →
-    # Accessibility (M17) the pointer size, animations and shake to find.
+    # Accessibility (M17) the pointer size, animations and shake to find,
+    # and Settings → Appearance (M20) the pointer style.
     # Sourced last, so they win; Mango reloads when they change and
     # re-applies the pointer settings to connected devices.
     + lib.optionalString (!config.gimbal.live) ''
@@ -31,6 +32,7 @@ let
       source_optional=~/.config/mango/keyboard.conf
       source_optional=~/.config/mango/pointer.conf
       source_optional=~/.config/mango/accessibility.conf
+      source_optional=~/.config/mango/appearance.conf
     ''
     # Settings → Power's "Show the power menu" (M9, power.nix): logind
     # ignores the power button then, and Mango opens Noctalia's power menu.
