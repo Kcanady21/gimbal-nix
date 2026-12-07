@@ -110,16 +110,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796654304,
-        "narHash": "sha256-uJHXefHLGcv9x2n+sFM8hJSaX64kSK6iAnzOoIMymIM=",
+        "lastModified": 1796658411,
+        "narHash": "sha256-PfGMn+eZGIxJ7pJA/J54ETHLRVyMXB+kLWpFZ1SYKJE=",
         "owner": "Kcanady21",
         "repo": "gimbal-manager",
-        "rev": "1a5232324426c74ad2acf43b82affcdb374be709",
+        "rev": "de0c09a1f5f6333430986f802c5e9812b1c46880",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.25.0",
+        "ref": "v0.26.0",
         "repo": "gimbal-manager",
         "type": "github"
       }
@@ -198,16 +198,16 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1795813798,
-        "narHash": "sha256-G8EAhm4v3v6tdhP9gcuczxBD4gxC2JgXnI+aNmaazsY=",
+        "lastModified": 1796658363,
+        "narHash": "sha256-9+o03XJLpRQo22vC5UHrvxuB/NnGDWgXY2KZYUlLISs=",
         "owner": "Kcanady21",
         "repo": "mango",
-        "rev": "bcb704d69deb218e3c7227c4419c44a046a63c44",
+        "rev": "fa10ad13b2486793e643a00e545d820cf73a91d4",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "local/group-drag",
+        "ref": "local/shake-to-find",
         "repo": "mango",
         "type": "github"
       }
