@@ -167,6 +167,14 @@
         # service that installs apps and rebuilds, runs on installed systems
         # only; the USB stick has nothing to rebuild.
         { environment.systemPackages = [ gimbal-manager.packages.${system}.default ]; }
+        # Its Background portal backend (gimbal-portal, M23): Flatpak apps
+        # may ask to start at login or keep running, and an app left running
+        # with no window is asked about. xdg-desktop-portal reads this when it
+        # starts, so it takes effect at the next login.
+        {
+          xdg.portal.extraPortals = [ gimbal-manager.packages.${system}.default ];
+          xdg.portal.config.mango."org.freedesktop.impl.portal.Background" = [ "gimbal-manager" ];
+        }
         gimbal-manager.nixosModules.default
         ({ config, ... }: { services.gimbald.enable = !config.gimbal.live; })
         # The weekly update check for imported .debs and AppImages (P5d, U6).
