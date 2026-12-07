@@ -95,7 +95,8 @@ in
     };
   };
 
-  # time.timeZone comes from gimbal.timeZone (timezone.nix).
+  # The time zone: timedated's at runtime, seeded from gimbal.timeZone
+  # (timezone.nix).
   i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
   # The Workman XKB + console keymap live in ./keyboard.nix, which is imported
   # by the shared desktopModules (installed systems / VM) and by iso.nix (live

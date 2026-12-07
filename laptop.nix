@@ -171,17 +171,10 @@ in
     };
 
     # ---------------------------------------------------------------- L6 --
-    # automatic-timezoned leaves /etc/localtime writable by timedated.
+    # Laptops follow where they are (automatic-timezoned, through geoclue).
+    # Settings → Time & language turns it on or off for any computer
+    # (computer.json, computer.nix); the zone itself is runtime everywhere
+    # (timezone.nix).
     services.automatic-timezoned.enable = lib.mkIf laptop true;
-    # NixOS removes the previous generation's managed link during etc setup.
-    # Seed it again after that step and retain any time zone set at runtime.
-    system.activationScripts.gimbal-localtime = lib.mkIf laptop {
-      deps = [ "etc" ];
-      text = ''
-        if [ ! -e /etc/localtime ] && [ ! -L /etc/localtime ]; then
-          ln -s /etc/zoneinfo/${config.gimbal.timeZone} /etc/localtime
-        fi
-      '';
-    };
   };
 }
