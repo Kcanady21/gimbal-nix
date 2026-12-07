@@ -152,6 +152,7 @@
         ./network.nix
         ./users.nix
         ./computer.nix
+        ./printing.nix
         # Gimage is the image viewer. Its module installs the package and makes
         # it the default for every image type in its desktop file, with
         # lib.mkDefault so desktop/files.nix keeps its own choices. Gimbal OS

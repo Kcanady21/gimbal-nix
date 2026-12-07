@@ -132,19 +132,7 @@ in
     };
     security.pam.services.greetd.rules.auth.login.modulePath = lib.mkForce "gimbal-greeter";
 
-    # Driverless IPP printing: CUPS, cups-browsed for DNS-SD discovery and
-    # Avahi with mDNS name resolution. The firewall is opened only for mDNS
-    # (avahi.openFirewall = UDP 5353); CUPS keeps its default closed firewall.
-    services.printing = {
-      enable = true;
-      browsed.enable = true;
-      openFirewall = false;
-    };
-    services.avahi = {
-      enable = true;
-      nssmdns4 = true;
-      openFirewall = true;
-    };
+    # Printing: printing.nix (every profile).
 
     # ---------------------------------------------------------------- L5 --
     # Lid close: sleep at once, then hibernate 90 minutes into the sleep.
