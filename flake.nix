@@ -10,7 +10,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.mango = {
-    url = "github:Kcanady21/mango/local/shake-to-find";
+    url = "github:Kcanady21/mango/local/side-gaps";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };
