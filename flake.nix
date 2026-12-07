@@ -153,6 +153,7 @@
         ./network.nix
         ./users.nix
         ./computer.nix
+        ./sharing.nix
         ./printing.nix
         # Gimage is the image viewer. Its module installs the package and makes
         # it the default for every image type in its desktop file, with
@@ -213,6 +214,9 @@
           # And Settings → Time & language's automatic time zone, language,
           # formats and name (computer.nix).
           specialArgs.computerFile = (builtins.dirOf machine) + "/computer.json";
+          # And Settings → Sharing's remote login, shared folders and
+          # remote desktop (sharing.nix).
+          specialArgs.sharingFile = (builtins.dirOf machine) + "/sharing.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
@@ -225,6 +229,7 @@
         specialArgs.powerFile = null;
         specialArgs.usersFile = null;
         specialArgs.computerFile = null;
+        specialArgs.sharingFile = null;
         # laptop-apps.nix as on installed systems: Flatpak with Flathub
         # (Gimbal Manager P5b is tested against it here).
         modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
@@ -252,6 +257,7 @@
           powerFile = null;
           usersFile = null;
           computerFile = null;
+          sharingFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix
