@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 8, 2026 · Gimbal Manager 0.39.0
+
+- **ArtCraft Launcher works as it does on Ubuntu.** Its Install, Update and
+  Uninstall buttons, and its own updates, go through Gimbal: one password,
+  one system rebuild each, and History says "ArtCraft Launcher installed
+  PhotoCraft 0.24.3". Its AI agents setting connects Claude, Cursor and
+  other AI apps to the Craft apps as usual.
+- **The Library** marks the apps ArtCraft Launcher looks after ("Updated by
+  ArtCraft Launcher"). Gimbal still offers their updates there, in case the
+  launcher isn't running, but leaves them out of the weekly notification.
+- **Plasticity** and the Craft apps get Gimbal's own update check for
+  `.deb` apps.
+
 ## Dec 8, 2026 · Gimbal Manager 0.38.0
+
+Gimbal OS 60974c3.
 
 - **A welcome at every login**, until you turn off "Show at every login" at
   its bottom. The first time, it walks you through getting online, bringing

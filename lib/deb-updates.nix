@@ -42,6 +42,18 @@
   bitwarden.github = { repo = "bitwarden/clients"; asset = "bit-Bitwarden-*-amd64.deb"; };
   heroic.github = { repo = "Heroic-Games-Launcher/HeroicGamesLauncher"; asset = "Heroic-*-linux-amd64.deb"; };
   rustdesk.github = { repo = "rustdesk/rustdesk"; asset = "rustdesk-*-x86_64.deb"; };
+  # Plasticity ships only a .deb (M30 step 0: no install scripts, so it
+  # needs no bridge; nixpkgs' plasticity lags the release).
+  plasticity.github = { repo = "nkallen/plasticity"; asset = "plasticity_*_amd64.deb"; };
+  # ArtCraft: the launcher updates itself and its apps through Gimbal's apt
+  # bridge (lib/apt-bridge.nix, M30). These are the fallback Update button
+  # in Gimbal Manager; apps the launcher manages aren't in the weekly
+  # notification. Checked Dec 8, 2026.
+  artcraft-launcher.github = { repo = "storytold/craft-launcher"; asset = "artcraft-launcher-*-linux-x86_64.deb"; };
+  photocraft.github = { repo = "storytold/photocraft"; asset = "photocraft-*-linux-x86_64.deb"; };
+  wordcraft.github = { repo = "storytold/wordcraft"; asset = "wordcraft-*-linux-x86_64.deb"; };
+  gridcraft.github = { repo = "storytold/gridcraft"; asset = "gridcraft-*-linux-x86_64.deb"; };
+  vectorcraft.github = { repo = "storytold/vectorcraft"; asset = "vectorcraft-*-linux-x86_64.deb"; };
 
   # VS Code's update service.
   code.vscode = "linux-deb-x64";

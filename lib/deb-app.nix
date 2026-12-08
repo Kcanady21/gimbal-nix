@@ -246,6 +246,54 @@ let
     fi
   '';
 
+  # Apps on Gimbal's apt bridge list (lib/apt-bridge.nix, M30): their
+  # listed programs start through `gimbal-apt-bridge run <id> --`, so the
+  # launcher's own apt-driven Install and Update buttons reach gimbald.
+  # In libexec/gimbal-apt-bridge/:
+  # - usr-bin/<name>: a link to each of the .deb's /usr/bin programs' real
+  #   file. The bridge copies them into its view's /usr/bin, where Ubuntu
+  #   has them: ArtCraft Launcher updates itself only when it runs as
+  #   /usr/bin/artcraft-launcher, and copies its MCP gateway from beside
+  #   itself.
+  # - <name>: the program's usual settings (GTK, xdg-utils), then
+  #   /usr/bin/<name>; it works only in the view.
+  # - <name>.direct: the program as it was, for when Gimbal Manager's
+  #   bridge isn't on the system.
+  # Only programs patched in place (a .<name>-wrapped file) get a
+  # usr-bin/ link; others start as they were, through the bridge.
+  bridgeWrap = lib.optionalString (app ? aptBridge) ''
+    b="$out/libexec/gimbal-apt-bridge"
+    mkdir -p "$b/usr-bin"
+    for program in "$out"/bin/*; do
+      name=$(basename "$program")
+      if [ -e "$out/bin/.$name-wrapped" ]; then
+        ln -s "$out/bin/.$name-wrapped" "$b/usr-bin/$name"
+      fi
+    done
+    for name in ${lib.escapeShellArgs (app.aptBridge.programs or [ app.id ])}; do
+      [ -e "$out/bin/$name" ] || continue
+      echo "deb-app: bin/$name starts through Gimbal's apt bridge"
+      mv "$out/bin/$name" "$b/$name.direct"
+      if [ -L "$b/usr-bin/$name" ]; then
+        real=$(readlink "$b/usr-bin/$name")
+        makeShellWrapper "$real" "$b/$name" \
+          "''${gappsWrapperArgs[@]}" --prefix PATH : "${xdg-utils}/bin"
+        substituteInPlace "$b/$name" --replace-fail "\"$real\"" "\"/usr/bin/$name\""
+      else
+        ln -s "$name.direct" "$b/$name"
+      fi
+      cat > "$out/bin/$name" <<WRAP
+    #!${stdenv.shell}
+    bridge=/run/current-system/sw/bin/gimbal-apt-bridge
+    if [ -x "\$bridge" ]; then
+      exec "\$bridge" run ${lib.escapeShellArg app.id} -- "$b/$name" "\$@"
+    fi
+    exec "$b/$name.direct" "\$@"
+    WRAP
+      chmod +x "$out/bin/$name"
+    done
+  '';
+
   patched = stdenv.mkDerivation {
     pname = app.id;
     inherit (app) version;
@@ -371,6 +419,7 @@ let
         done
       fi
       ${desktopFix "launcher"}
+      ${bridgeWrap}
     '';
   };
 
@@ -424,6 +473,7 @@ let
       done
       chmod -R u+w "$out/share"
       ${desktopFix "launcher"}
+      ${bridgeWrap}
       runHook postInstall
     '';
   };

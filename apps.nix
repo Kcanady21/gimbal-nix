@@ -36,6 +36,13 @@ let
     then builtins.fromJSON (builtins.readFile appsFile)
     else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
+  # Apps run through Gimbal's apt bridge (M30), and their bridged programs:
+  # the installed ones, and all on the list.
+  aptBridge = import ./lib/apt-bridge.nix;
+  bridgedPrograms = lib.concatMap
+    (d: lib.optionals (aptBridge ? ${d.id}) (aptBridge.${d.id}.programs or [ d.id ]))
+    (apps.debs or [ ]);
+  allBridgePrograms = lib.concatLists (lib.mapAttrsToList (id: b: b.programs or [ id ]) aptBridge);
   appImageApp = pkgs.callPackage ./lib/appimage-app.nix { };
   appimages = apps.appimages or [ ];
   debIds = map (d: d.id) (apps.debs or [ ]);
@@ -130,6 +137,8 @@ let
     # Where imported .debs are checked for updates (P5d), passed through as
     # data: nothing in it is fetched at build time.
     debUpdates = import ./lib/deb-updates.nix;
+    # Apps whose own apt updates go through Gimbal's apt bridge (M30).
+    inherit aptBridge;
   });
 in
 {
@@ -162,10 +171,19 @@ in
     }
   ];
 
+  # Apps on Gimbal's apt bridge (M30) run as /usr/bin/<name> in the
+  # bridge's view, and record that path (ArtCraft Launcher's start-at-login
+  # entry, its restart after updating itself). While one is installed,
+  # /usr/bin/<name> outside the view is a link to the system's program,
+  # which starts it through the bridge; once it's removed, so is the link.
+  systemd.tmpfiles.rules =
+    map (n: "L+ /usr/bin/${n} - - - - /run/current-system/sw/bin/${n}") bridgedPrograms
+    ++ map (n: "r /usr/bin/${n}") (lib.subtractLists bridgedPrograms allBridgePrograms);
+
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
 
   environment.systemPackages =
-    map debApp (apps.debs or [ ])
+    map (d: debApp (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
     ++ lib.filter (p: p != null) (map (n: attrOf n.attr) chosenSearched)
