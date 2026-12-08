@@ -166,7 +166,11 @@
         # root: the user is in the networkmanager group. gimbald, the root
         # service that installs apps and rebuilds, runs on installed systems
         # only; the USB stick has nothing to rebuild.
-        { environment.systemPackages = [ gimbal-manager.packages.${system}.default ]; }
+        # age (1.3, with its batchpass plugin): Export & restore's optional
+        # password (M24); Gimbal Manager hands it the password on a pipe.
+        ({ pkgs, ... }: {
+          environment.systemPackages = [ gimbal-manager.packages.${system}.default pkgs.age ];
+        })
         # Its Background portal backend (gimbal-portal, M23): Flatpak apps
         # may ask to start at login or keep running, and an app left running
         # with no window is asked about. xdg-desktop-portal reads this when it
