@@ -48,6 +48,16 @@ in
     # loses its NVRAM entries (BIOS updates, fwupd) can still boot the disk.
     additionalFiles."EFI/BOOT/BOOTX64.EFI" =
       "${config.boot.loader.limine.package}/share/limine/BOOTX64.EFI";
+    # Boot menu names (gimbal-manager-prompts/M27-boot-menu-names.md): right
+    # after nixpkgs writes limine.conf, earlier systems get a date and what
+    # changed ("Dec 8 08:25 - Set up Docker") instead of "Generation 342",
+    # from gimbald's records. Only titles, comments and the heading change.
+    # A failure keeps nixpkgs' names and never fails the switch. Not with
+    # secure boot: there the file is enrolled before this runs.
+    extraInstallCommands = lib.mkIf
+      (config.services.gimbald.enable && !config.boot.loader.limine.secureBoot.enable) ''
+        ${config.services.gimbald.package}/bin/gimbal-client boot-names || true
+      '';
   };
   boot.loader.timeout = lib.mkIf (!config.gimbal.live) 5;
   boot.loader.efi.canTouchEfiVariables = lib.mkIf (!config.gimbal.live) true;
