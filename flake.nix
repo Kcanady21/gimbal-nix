@@ -155,6 +155,7 @@
         ./computer.nix
         ./sharing.nix
         ./firewall.nix
+        ./gaming.nix
         ./printing.nix
         # Gimage is the image viewer. Its module installs the package and makes
         # it the default for every image type in its desktop file, with
@@ -232,6 +233,8 @@
           specialArgs.sharingFile = (builtins.dirOf machine) + "/sharing.json";
           # And Settings → Firewall's openings (firewall.nix).
           specialArgs.firewallFile = (builtins.dirOf machine) + "/firewall.json";
+          # And Settings → Graphics & gaming's switches (gaming.nix).
+          specialArgs.gamingFile = (builtins.dirOf machine) + "/gaming.json";
           modules = desktopModules ++ [ ./laptop-apps.nix machine ] ++ hardwareModules;
         };
 
@@ -246,6 +249,7 @@
         specialArgs.computerFile = null;
         specialArgs.sharingFile = null;
         specialArgs.firewallFile = null;
+        specialArgs.gamingFile = null;
         # laptop-apps.nix as on installed systems: Flatpak with Flathub
         # (Gimbal Manager P5b is tested against it here).
         modules = desktopModules ++ [ ./laptop-apps.nix ./hardware-configuration.nix ./configuration.nix ];
@@ -275,6 +279,7 @@
           computerFile = null;
           sharingFile = null;
           firewallFile = null;
+          gamingFile = null;
         };
         modules = desktopModules ++ [
           ./installer/iso.nix
