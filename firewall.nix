@@ -53,8 +53,17 @@ let
   everyPorts = proto: map (port: { protocol = proto; inherit port; })
     (fw."allowed${proto'.${proto}}Ports" ++ fw."allowed${proto'.${proto}}PortRanges");
   proto' = { tcp = "TCP"; udp = "UDP"; };
+  home = config.gimbal.firewall.homePorts;
 in
 {
+  # Ports a Gimbal module opens on home networks only (M29: the Syncthing
+  # recipe), as plain port numbers.
+  options.gimbal.firewall.homePorts = {
+    tcp = lib.mkOption { type = lib.types.listOf lib.types.port; default = [ ]; };
+    udp = lib.mkOption { type = lib.types.listOf lib.types.port; default = [ ]; };
+  };
+
+  config = {
   networking.nftables.enable = true;
   services.firewalld.enable = true;
 
@@ -66,8 +75,11 @@ in
     description = "Gimbal's home networks: what's open on every network, plus the home-only openings from Settings → Firewall.";
     inherit (default) target icmpBlockInversion icmpBlocks;
     ports = everyPorts "tcp" ++ everyPorts "udp"
-      ++ zonePorts "tcp" (at "home") ++ zonePorts "udp" (at "home");
+      ++ zonePorts "tcp" (at "home") ++ zonePorts "udp" (at "home")
+      ++ map (p: { protocol = "tcp"; port = p; }) home.tcp
+      ++ map (p: { protocol = "udp"; port = p; }) home.udp;
   };
 
   environment.etc."gimbal/firewall-open.json".text = builtins.toJSON { inherit opened; };
+  };
 }

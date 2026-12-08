@@ -3,10 +3,12 @@
 {
   imports = [
     ./docker.nix
+    ./lact.nix
     ./mullvad-vpn.nix
     ./ollama.nix
     ./proton-vpn.nix
     ./steam.nix
+    ./syncthing.nix
     ./tailscale.nix
     ./teamviewer.nix
   ];

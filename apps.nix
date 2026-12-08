@@ -56,7 +56,7 @@ let
   needsSetup = [
     "steam" "teamviewer" "virtualbox" "vmware-workstation" "sunshine"
     "protonvpn-gui" "proton-vpn" "mullvad-vpn" "mullvad" "docker" "podman" "virt-manager"
-    "wireshark" "tailscale" "syncthing" "flatpak" "gamemode"
+    "wireshark" "tailscale" "syncthing" "flatpak" "gamemode" "lact"
     "ollama" "ollama-vulkan" "ollama-rocm" "ollama-cuda"
   ];
   chosen = apps.nixpkgs or [ ];

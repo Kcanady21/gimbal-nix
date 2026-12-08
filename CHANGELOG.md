@@ -1,0 +1,314 @@
+# What's new in Gimbal OS
+
+Gimbal OS's releases in plain words, newest first. Settings → About's What's
+new and the welcome show this file; each release adds its own section.
+
+## Dec 8, 2026 · Gimbal Manager 0.38.0
+
+- **A welcome at every login**, until you turn off "Show at every login" at
+  its bottom. The first time, it walks you through getting online, bringing
+  files from another computer, a few choices, some apps and a short tour.
+  After that it opens on a page with a button for each part.
+- **Starter apps:** tick the apps you want and they install together, with
+  one password and one system rebuild. That includes Steam, Discord,
+  ONLYOFFICE, Claude, OpenCode, Tailscale, Moonlight, Syncthing and about 50
+  more.
+- **What's new** (this page) is in Settings → About, beside the Gimbal OS
+  version.
+- New setups for **LACT** (graphics card control) and **Syncthing** (its
+  ports open on home networks only).
+
+## Dec 8, 2026 · Gimbal Manager 0.37.2
+
+Gimbal OS 20817bf.
+
+- **Gimbal Layouts** on the bar replaces Mango Layouts. It shows this
+  workspace's layout, switches it with Gimbal Manager's names, and "Change
+  the default layout…" (or a right click) opens Settings → Appearance →
+  Windows.
+- **Fewer extra launchers:** Htop, Disk Usage Analyzer and Manage Printing
+  are gone from the app list (the programs are still there), and the second
+  "Displays" and Print Settings are gone too.
+- The old Mango Displays plugin is removed; Settings → Displays does its
+  job.
+
+## Dec 8, 2026 · Gimbal Manager 0.37.1
+
+Gimbal OS 6965842.
+
+- A change whose switch hiccupped after it was already in place is kept,
+  with a note, instead of being undone.
+- Two rare "already making a change" and "Text file busy" errors are fixed.
+
+## Dec 8, 2026 · Gimbal Manager 0.37.0
+
+Gimbal OS 10091eb.
+
+- **Settings → Graphics & gaming:** each graphics card with live readings
+  (busy, memory, temperature, power, fan), its drivers and what its hardware
+  video can play and record.
+- **Switch cards…** moves the desktop to the card your screens are plugged
+  into, without restarting the computer or logging out (your apps close).
+- Switches for **GameMode**, the **MangoHud** overlay in Steam,
+  **GE-Proton**, **Gamescope** and **Steam at the login screen**.
+
+## Dec 8, 2026 · Gimbal Manager 0.36.0
+
+Gimbal OS 08a5bda.
+
+- The boot menu names earlier systems by when and what changed ("Dec 8
+  08:25 · Set up Mullvad VPN") instead of "Generation 343".
+
+## Dec 8, 2026 · Gimbal Manager 0.35.0
+
+Gimbal OS 4bab494.
+
+- **Settings → Firewall:** what's open on this network, ports you open
+  yourself, presets for KDE Connect, LocalSend, Syncthing and more, and
+  **home networks** where more can be open than elsewhere.
+- Gimbal OS moves to firewalld.
+
+## Dec 8, 2026 · Gimbal Manager 0.34.0
+
+Gimbal OS d665b85.
+
+- Flatpak apps follow your Noctalia colours, light and dark (a switch in
+  Settings → Appearance).
+- An app asking to run in the background isn't asked about while its window
+  is open.
+
+## Dec 7, 2026 · Gimbal Manager 0.33.0
+
+Gimbal OS e174fc2.
+
+- **Settings → Export & restore:** export your files, settings and apps to a
+  drive (with an optional password), and restore them here, or from another
+  computer's home folder.
+
+## Dec 7, 2026 · Gimbal Manager 0.32.0
+
+Gimbal OS 2a0134b.
+
+- Apps that ask to keep running in the background get a notification with
+  **Let it run** or **Stop it**.
+
+## Dec 7, 2026 · Gimbal Manager 0.31.0
+
+Gimbal OS 86bf04f.
+
+- **Windows** in Settings → Appearance: borders, rounded corners, gaps
+  (each side, if you like), see-through windows and the default layout,
+  with a live preview.
+
+## Dec 7, 2026 · Gimbal Manager 0.30.0
+
+Gimbal OS d493580.
+
+- **Settings → Sharing:** remote login, shared folders, and remote desktop
+  with Sunshine and its pairing PINs.
+
+## Dec 7, 2026 · Gimbal Manager 0.29.0
+
+Gimbal OS 9800dbd.
+
+- **Settings → Appearance:** fonts (and adding your own), the pointer and
+  the title-bar buttons. Adwaita Sans and Mono are the default fonts.
+
+## Dec 7, 2026 · Gimbal Manager 0.28.0
+
+Gimbal OS dc4c38c.
+
+- **Settings → Startup apps:** what starts when you log in, with switches
+  and "Start later".
+
+## Dec 7, 2026 · Gimbal Manager 0.27.0
+
+Gimbal OS 0b24c15.
+
+- **Settings → Privacy:** sandboxed apps' permissions, recent-files
+  history, the Trash cleanup and location.
+
+## Dec 7, 2026 · Gimbal Manager 0.26.0
+
+Gimbal OS 3d216e9.
+
+- **Settings → Accessibility:** text size, high contrast, pointer size,
+  less animation, and **shake to find** the pointer.
+
+## Dec 7, 2026 · Gimbal Manager 0.25.0
+
+Gimbal OS 485f81b.
+
+- **Settings → Storage:** what fills the drive, and freeing space from
+  earlier systems, caches, the Trash, downloads and snapshots.
+
+## Dec 7, 2026 · Gimbal Manager 0.24.0
+
+Gimbal OS 5aecc11.
+
+- **Settings → About:** this computer in plain words, Copy details, and
+  firmware updates.
+
+## Dec 7, 2026 · Gimbal Manager 0.23.0
+
+Gimbal OS 0561fd2.
+
+- **Settings → Default apps:** which app opens web pages, email, PDFs,
+  pictures, music, video and more.
+
+## Dec 6, 2026 · Gimbal Manager 0.22.0
+
+Gimbal OS ecc213d.
+
+- **Settings → Printers:** printers, ink, the queue, a test page and adding
+  a printer; USB printers work like network ones.
+
+## Dec 6, 2026 · Gimbal Manager 0.21.0
+
+Gimbal OS df9d657.
+
+- **Settings → Time & language:** time zone (automatic or picked),
+  language and formats, and the computer's name.
+
+## Dec 6, 2026 · Gimbal Manager 0.20.0
+
+Gimbal OS bb22fa6.
+
+- **Settings → Users:** your name, picture, password and fingerprints, and
+  other people on this computer.
+
+## Dec 6, 2026 · Gimbal Manager 0.19.0
+
+Gimbal OS 2f5c7a9.
+
+- **Settings → Network:** wired connections, VPNs (WireGuard, OpenVPN,
+  IPsec, OpenConnect), IP settings and Tailscale's exit nodes.
+
+## Dec 6, 2026 · Gimbal Manager 0.18.0
+
+Gimbal OS 3fa7f4f.
+
+- **Settings → Power:** power modes, the battery's charge limit, and what
+  the lid and power button do.
+
+## Dec 6, 2026 · Gimbal Manager 0.17.0
+
+Gimbal OS 5448fb0.
+
+- **Settings → Mouse & touchpad**, with each mouse's own settings, swipes
+  and Try it.
+
+## Dec 6, 2026 · Gimbal Manager 0.16.0
+
+Gimbal OS 0bbc7e6.
+
+- **Settings → Keyboard:** layouts, key repeat and special keys.
+- **Keyboard shortcuts:** every shortcut in words, easy to change (Super+/
+  opens them).
+- **Hold a key for accents** (é, ñ, ü…).
+
+## Dec 6, 2026 · Gimbal Manager 0.15.0
+
+Gimbal OS d07cda2.
+
+- **Settings → Bluetooth:** pairing, devices and their batteries.
+
+## Dec 6, 2026 · Gimbal Manager 0.14.0
+
+Gimbal OS 5e699d6.
+
+- **Settings → Sound:** outputs, inputs with a level meter, each app's
+  volume, and louder than 100 % if you want it.
+
+## Dec 6, 2026 · Gimbal Manager 0.13.0
+
+Gimbal OS df196ac.
+
+- **Settings → Drives:** other drives mounted at start, encrypted ones
+  included.
+
+## Dec 6, 2026 · Gimbal Manager 0.12.0
+
+Gimbal OS 5784ef6.
+
+- **Settings → History:** go back to any earlier system, and see what
+  changed and when.
+
+## Dec 5, 2026 · Gimbal Manager 0.11.0
+
+Gimbal OS ff35c13.
+
+- **Settings → Displays:** arrange screens, resolution, refresh rate,
+  scale and mirroring, with a Displays button on the bar.
+
+## Dec 5, 2026 · Gimbal Manager 0.10.0
+
+Gimbal OS 1ae60e5.
+
+- Install commands that ask questions or run `sudo bash` work through
+  Gimbal; Ollama gets its own setup.
+
+## Dec 5, 2026 · Gimbal Manager 0.9.0 and 0.9.1
+
+Gimbal OS 444727c.
+
+- Gimbal remembers your answers for install-script lines it had to ask
+  about, and handles more real install scripts.
+
+## Dec 5, 2026 · Gimbal Manager 0.8.0
+
+Gimbal OS 357bc5a.
+
+- Smarter `.deb` imports, and setups for Mullvad VPN, TeamViewer and Proton
+  VPN.
+
+## Dec 5, 2026 · Gimbal Manager 0.7.0
+
+Gimbal OS a93e702.
+
+- **Settings → AI & Agents:** every AI helper in one place, all off unless
+  you turn them on.
+
+## Dec 5, 2026 · Gimbal Manager 0.6.0
+
+Gimbal OS 807e6c4.
+
+- System updates through Gimbal Manager, prepared at night, with a
+  Saturday notification. The **Store** and **Library** tabs.
+
+## Dec 5, 2026 · Gimbal Manager 0.5.0 and 0.5.1
+
+Gimbal OS 922da51.
+
+- One page per app, and update checks for apps installed from `.deb`
+  files.
+
+## Dec 4, 2026 · Gimbal Manager 0.4.0 and 0.4.1
+
+Gimbal OS 8934347.
+
+- Flatpaks in the same search as everything else, and Steam set up the
+  NixOS way.
+
+## Dec 4, 2026 · Gimbal Manager 0.3.1 and 0.3.2
+
+Gimbal OS 0e9444b.
+
+- AppImages install like any other app. Home snapshots that survive a bad
+  day. Minimize, maximize and close on every window.
+
+## Dec 3, 2026 · Gimbal Manager 0.1.0 to 0.3.0
+
+Gimbal OS 25f522b.
+
+- **Gimbal Manager** arrives: Settings with Wi-Fi (and school eduroam),
+  the Apps tab, `.deb` files and install commands, and a short `gimbal`
+  command for updates.
+
+## Dec 2, 2026 · The first Gimbal OS
+
+Gimbal OS 4e96434.
+
+- The desktop: Mango, Noctalia, Gimbal Files, Gimbal Text, Gimage and the
+  everyday GNOME tools, a live USB with the graphical installer, and quiet
+  boots.

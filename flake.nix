@@ -185,6 +185,7 @@
         ({ config, ... }: { services.gimbald.enable = !config.gimbal.live; })
         # The weekly update check for imported .debs and AppImages (P5d, U6).
         (import ./desktop/update-check.nix { gimbalManager = gimbal-manager.packages.${system}.default; })
+        (import ./desktop/welcome.nix { gimbalManager = gimbal-manager.packages.${system}.default; })
         ./apps.nix
         # Drives mounted at start (Gimbal Manager M3, drives.json).
         ./drives.nix

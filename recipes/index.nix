@@ -148,4 +148,28 @@
     ];
     distro = "ubuntu";
   };
+
+  lact = {
+    name = "LACT";
+    summary = "Graphics card control: clocks, power limits and fan curves. Gimbal turns on LACT's background service, which needs to run as root.";
+    changes = [ "Install LACT" "Turn on its background service (lactd)" ];
+    links = [ ];
+    packages = [ "lact" ];
+    covers = [ "systemctl lactd" "lactd.service" ];
+    distro = "ubuntu";
+    flathub = "io.github.ilya_zlobintsev.LACT";
+  };
+
+  syncthing = {
+    name = "Syncthing";
+    summary = "Keeps folders in step between your devices. Gimbal runs Syncthing as you, with its page at http://127.0.0.1:8384, and opens its ports on home networks only.";
+    changes = [
+      "Run Syncthing as you, in the background"
+      "Open its sync ports on home networks only"
+    ];
+    links = [ "apt.syncthing.net" ];
+    packages = [ "syncthing" ];
+    covers = [ "systemctl syncthing" "apt.syncthing.net" "syncthing.list" "syncthing-archive-keyring" ];
+    distro = "ubuntu";
+  };
 }
