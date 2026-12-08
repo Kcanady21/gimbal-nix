@@ -2,11 +2,10 @@
 let
   # Placeholder wallpaper shared with the boot menu (base.nix).
   wallpaper = import ./wallpaper.nix { inherit pkgs; };
-  plugins = pkgs.applyPatches {
-    name = "gimbal-noctalia-plugins";
-    src = ./noctalia/plugins;
-    patches = [ ./noctalia/mango-displays-monitor-identity.patch ];
-  };
+  # Gimbal's own Noctalia plugins (Gimbal Displays, Gimbal Layouts). The
+  # Mango Displays and Mango Layouts forks left in Handoff 14: Gimbal
+  # Manager's Displays and Windows settings replaced them.
+  plugins = builtins.path { path = ./noctalia/plugins; name = "gimbal-noctalia-plugins"; };
   # The installer USB's live desktop (gimbal.live) never locks or suspends
   # on its own: someone may be reading or waiting for an install.
   idleSettings = text:

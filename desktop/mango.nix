@@ -62,7 +62,8 @@ in
     libnotify
     mission-center
     python3
-    wdisplays
+    # No wdisplays (Handoff 14): only the Mango Displays plugin used it;
+    # Settings → Displays arranges screens.
     wl-mirror
     wlr-randr
   ];

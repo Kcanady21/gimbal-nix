@@ -99,7 +99,8 @@ in
       brightnessctl # backlight CLI + udev rule for the sysfs fallback
       libsecret     # secret-tool, the Secret Service client
       xdg-user-dirs # xdg-user-dirs-update on PATH for the user
-      system-config-printer
+      # No system-config-printer (Handoff 14): Settings → Printers (M13)
+      # replaced it; NixOS's printing module brings cups-pk-helper itself.
     ];
 
     # Noctalia's brightness widget uses logind's Session.SetBrightness with a

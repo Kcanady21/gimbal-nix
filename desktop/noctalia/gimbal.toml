@@ -24,10 +24,9 @@ sync_color_scheme = true
 builtin_ids = ["mango", "gtk3", "gtk4", "ghostty"]
 
 [plugins]
-# Gimbal Displays (M2) is the bar's displays tile; Mango Displays stays in
-# the repo until the laptop check (DS13) but isn't loaded: its watcher would
-# save layouts that Gimbal Manager hasn't been told to keep.
-enabled = ["kyle/mango_layouts", "kyle/gimbal-displays"]
+# Gimbal's own tiles: Gimbal Layouts (Handoff 14) and Gimbal Displays (M2).
+# They replaced the patched Mango Layouts and Mango Displays plugins.
+enabled = ["kyle/gimbal-layouts", "kyle/gimbal-displays"]
 
 [bar.main]
 # See-through, with no shadow (Kyle, Dec 2; his own bar uses 0.35). Mango
@@ -39,9 +38,9 @@ shadow = false
 # left and notifications on its right; the brightness and Control Center
 # buttons are left out (Kyle, Dec 3, as on his own bar): the brightness keys
 # still work, and a click on the bar opens the Control Center (below).
-# Otherwise these are Noctalia 5.6's defaults plus the two Mango plugins.
+# Otherwise these are Noctalia 5.6's defaults plus Gimbal's two tiles.
 center = ["media", "clock", "notifications"]
-end = ["tray", "clipboard", "network", "bluetooth", "volume", "battery", "session", "mango-layouts", "displays"]
+end = ["tray", "clipboard", "network", "bluetooth", "volume", "battery", "session", "layouts", "displays"]
 
 # A left click on any empty part of the bar toggles the Control Center at the
 # pointer, as on Kyle's desktop. Right click does the same by default.
@@ -77,8 +76,10 @@ anchor = true
 [widget.media]
 hide_when_no_media = true
 
-[widget.mango-layouts]
-type = "kyle/mango_layouts:btn"
+# The focused workspace's layout: click to switch it, right click for the
+# default in Gimbal Manager (Handoff 14).
+[widget.layouts]
+type = "kyle/gimbal-layouts:btn"
 
 # Opens Gimbal Manager's Settings → Displays (M2, DS12).
 [widget.displays]

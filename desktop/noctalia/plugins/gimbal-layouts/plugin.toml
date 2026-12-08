@@ -1,0 +1,28 @@
+# Gimbal's own Layouts tile (Handoff 14, FC3): shows the focused
+# workspace's layout; its panel switches this workspace's layout, with
+# Gimbal's names (gm-core appearance::LAYOUTS, M22). The default for every
+# workspace is in Gimbal Manager's Settings → Appearance → Windows.
+
+id = "kyle/gimbal-layouts"
+name = "Gimbal Layouts"
+version = "1.0.0"
+plugin_api = 43
+author = "kyle"
+license = "GPL-3.0-or-later"
+dependencies = ["mmsg", "jq", "gimbal-manager"]
+tags = ["bar", "panel"]
+icon = "layout-grid"
+description = "Switches this workspace's window layout; the default is in Gimbal Manager."
+
+[[widget]]
+id = "btn"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 580
+height = 420
+placement = "attached"
+position = "auto"
+open_near_click = true

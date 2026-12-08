@@ -1,0 +1,11 @@
+{
+  "widget": {
+    "tooltip": "Window layout"
+  },
+  "panel": {
+    "heading": "Layout for this workspace",
+    "more": "More layouts",
+    "fewer": "Fewer layouts",
+    "default": "Change the default layout…"
+  }
+}

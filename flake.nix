@@ -191,6 +191,7 @@
         # The everyday GNOME tools Gimbal OS ships, and Disk Usage Analyzer,
         # which Gimbal Files offers in its menus when it is installed.
         ./desktop/apps.nix
+        ./desktop/hidden-launchers.nix
       ];
     in {
       # Changes only when a newer Gimbal OS needs a newer installer, for
