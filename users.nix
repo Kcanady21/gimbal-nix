@@ -45,7 +45,7 @@ in
         value = {
           isNormalUser = true;
           description = p.name;
-          extraGroups = [ "networkmanager" "video" "render" ] ++ lib.optional (p.admin or false) "wheel";
+          extraGroups = [ "networkmanager" "video" "render" "i2c" ] ++ lib.optional (p.admin or false) "wheel";
         };
       }) people);
       # Their own Gimbal desktop: Mango's and Noctalia's settings are

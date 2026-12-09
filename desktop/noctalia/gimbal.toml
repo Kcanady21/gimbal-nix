@@ -10,6 +10,14 @@ telemetry_enabled = false
 launch_apps_as_systemd_services = false
 launch_apps_custom_command = "gimbal-session app -- $CMD"
 
+[brightness]
+# External monitors' brightness over DDC/CI: the brightness keys and the
+# Control Center's slider reach desktop monitors through ddcutil (shipped by
+# desktop/noctalia.nix; /dev/i2c-* access from base.nix). Laptop screens keep
+# using the backlight. On Kyle's Ubuntu desktop this worked; on Gimbal OS it
+# didn't until this (Dec 9).
+enable_ddcutil = true
+
 [theme]
 # "Sync App Color Scheme": Noctalia sets the system dark/light preference
 # (org.gnome.desktop.interface color-scheme, through dconf) to follow its

@@ -56,6 +56,10 @@ in
     # uses to set adw-gtk3 or adw-gtk3-dark. Without it, or `dconf`, the
     # script only writes noctalia.css and logs "No gsettings or dconf found".
     pkgs.glib.bin
+    # External monitors' brightness: Noctalia runs `ddcutil` when
+    # [brightness] enable_ddcutil is on (gimbal.toml); base.nix gives the
+    # user /dev/i2c-* (hardware.i2c). Kyle's desktop, Dec 9.
+    pkgs.ddcutil
   ];
 
   # Noctalia's GTK theming on by default (Kyle, Dec 2). The [theme.templates]

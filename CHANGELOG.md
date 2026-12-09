@@ -16,6 +16,9 @@ new and the welcome show this file; each release adds its own section.
   (they needed extra parts allowed).
 - **RStudio** now comes from Posit's own `.deb`, and **Zotero** from
   Flathub: this Gimbal OS version's NixOS builds of both are broken.
+- **Monitor brightness works again** on desktop monitors: the brightness
+  keys and the Control Center's slider set it over the monitor's own
+  connection (DDC/CI). It starts working after you log out and back in.
 
 ## Dec 8, 2026 · Gimbal Manager 0.39.0
 

@@ -112,9 +112,14 @@ in
   # by the shared desktopModules (installed systems / VM) and by iso.nix (live
   # installer) so both derive the layout from one setting (Handoff 07 L1).
 
+  # External monitors' brightness over DDC/CI (Noctalia's brightness keys
+  # and slider through ddcutil): i2c-dev loaded, /dev/i2c-* for the i2c
+  # group. Kyle's monitors, Dec 9: brightness worked on Ubuntu, not here.
+  hardware.i2c.enable = true;
+
   users.users.${config.gimbal.user} = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "video" "render" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "render" "i2c" ];
     # Syncthing (and gimbal-session's user units) need the user manager to
     # be running before login, as it was on the Ubuntu desktop.
     linger = true;
