@@ -16,6 +16,11 @@ new and the welcome show this file; each release adds its own section.
   (they needed extra parts allowed).
 - **RStudio** now comes from Posit's own `.deb`, and **Zotero** from
   Flathub: this Gimbal OS version's NixOS builds of both are broken.
+- **One Trash.** In Gimbal Files, Delete on any drive puts things in
+  the Trash on your main drive, so deleting on a second drive frees its
+  space. If the main drive hasn't room, Gimbal Files asks before deleting
+  permanently. Moving files to another drive no longer leaves a copy in the
+  Trash. Delete also works in your `.cache` folder again.
 - **Monitor brightness works again** on desktop monitors: the brightness
   keys and the Control Center's slider set it over the monitor's own
   connection (DDC/CI). It starts working after you log out and back in.
