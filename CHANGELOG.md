@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 9, 2026 · Gimbal Manager 0.39.2
+
+- **The Library shows apps while they install**, from the welcome and the
+  Store, and keeps any that didn't install with the reason.
+- **Starter apps in the Store**: "Pick apps to install" opens the welcome's
+  list again any time. Search also finds the apps Gimbal installs its own
+  way, like Hermes Agent and RStudio.
+- **RStudio finds R** on its own now.
+- **Install commands say which app they're for**, and every sandbox run
+  keeps its output in a log file, so a failed install can be looked into.
+- **Installed apps show their own icons** in the Library.
+
 ## Dec 9, 2026 · Gimbal Files 0.2.2
+
+Gimbal OS 0047d11.
 
 - **Copies survive the computer shutting off.** Gimbal Files writes each
   file under a hidden name and makes sure it's on the disk before it
