@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 9, 2026 · Gimbal Manager 0.40.0
+
+- **Search Settings.** A search box above the Settings list finds pages and
+  the settings on them, in your own words too: "dark mode", "wallpaper",
+  "resolution", "hostname". Pick a result and Gimbal Manager opens the page
+  right at that setting and highlights it. Press Ctrl+F to start searching.
+- **Settings your computer doesn't have aren't offered**, like battery
+  settings on a desktop.
+
 ## Dec 9, 2026 · Gimbal Manager 0.39.2
+
+Gimbal OS c934afe.
 
 - **The Library shows apps while they install**, from the welcome and the
   Store, and keeps any that didn't install with the reason.
