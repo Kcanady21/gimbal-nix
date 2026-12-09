@@ -106,9 +106,18 @@ let
   # The names allowUnfreePredicate sees: taken from the hand lists and from
   # what gimbald recorded, not from the packages, so the check never needs
   # pkgs (which depends on it).
-  unfreeAllowed = map (n: knownByAttr.${n.attr}.pname or n.attr) chosenKnown
+  # - A hand-list entry's `unfree` names the other unfree packages it pulls
+  #   in (Lutris brings Steam's runtime).
+  # - Every allowed name also allows `<name>-unwrapped`: nixpkgs often
+  #   splits an unfree app into a wrapper and its `-unwrapped` package
+  #   (Discord 1.0.168 in 8ce6465). On Kyle's desktop (Dec 9) that alone
+  #   stopped every install until unfree was turned on by hand.
+  # tools/check-apps.sh evaluates every listed app with exactly these names.
+  unfreeNames = map (n: knownByAttr.${n.attr}.pname or n.attr) chosenKnown
+    ++ lib.concatMap (n: knownByAttr.${n.attr}.unfree or [ ]) chosenKnown
     ++ map (n: n.pname or n.attr) (lib.filter (n: n.unfree or false) chosenSearched)
     ++ lib.concatMap (r: recipes.${r.id}.unfree or [ ]) knownRecipes;
+  unfreeAllowed = unfreeNames ++ map (n: "${n}-unwrapped") unfreeNames;
 
   # One index entry: the app's version, description and licence from
   # Gimbal's own nixpkgs. A package nixpkgs dropped is left out.

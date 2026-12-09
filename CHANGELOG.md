@@ -3,7 +3,23 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 9, 2026 · Gimbal Manager 0.39.1
+
+- **Installing several apps at once is fixed.** When one app couldn't be
+  installed, the apps tried after it were wrongly kept as installed, and
+  every install after that failed. Now only the apps that really went in
+  are kept, and the message names the one that didn't and why.
+- **When an install stops**, Gimbal says what stopped it (for example an
+  app that's no longer allowed or doesn't build), also when it's an app you
+  already have.
+- **Discord, Lutris, Dropbox, Exodus and RustDesk** install as NixOS apps
+  (they needed extra parts allowed).
+- **RStudio** now comes from Posit's own `.deb`, and **Zotero** from
+  Flathub: this Gimbal OS version's NixOS builds of both are broken.
+
 ## Dec 8, 2026 · Gimbal Manager 0.39.0
+
+Gimbal OS 5a0ed30.
 
 - **ArtCraft Launcher works as it does on Ubuntu.** Its Install, Update and
   Uninstall buttons, and its own updates, go through Gimbal: one password,

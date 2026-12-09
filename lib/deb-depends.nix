@@ -52,6 +52,10 @@ ffmpegNames ffmpeg_4 [
   libbrotli1 = [ brotli ];
   libsqlite3-0 = [ sqlite ];
   libssl3 = [ openssl ];
+  # Posit's RStudio .deb names the -dev packages it needs at run time.
+  libssl-dev = [ openssl ];
+  libclang-dev = [ llvmPackages.libclang.lib ];
+  libacl1 = [ acl ];
   libssl3t64 = [ openssl ];
   # libcurl3 is the old name of the package with libcurl.so.4 (Sublime
   # Text and the Minecraft launcher still ask for `libcurl3 | libcurl4`).

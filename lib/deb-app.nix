@@ -25,7 +25,8 @@
 app:
 let
   depMap = import ./deb-depends.nix pkgs;
-  fromDepends = lib.concatMap (d: depMap.${d} or [ ]) (app.depends or [ ]);
+  fromDepends = lib.concatMap (d: depMap.${d} or [ ]) (app.depends or [ ])
+    ++ ((import ./deb-extra-libs.nix pkgs).${app.id} or [ ]);
 
   inherit (import ./desktop-libs.nix pkgs) libs runtimeLibs;
 

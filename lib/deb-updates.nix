@@ -60,6 +60,9 @@
 
   # Links whose redirect names the version.
   zoom.latest = "https://zoom.us/client/latest/zoom_amd64.deb";
+  # Posit's RStudio (the welcome's source since nixpkgs 8ce6465's doesn't
+  # build); its file name gives the version without the build number.
+  rstudio.latest = "https://rstudio.org/download/latest/stable/desktop/jammy/rstudio-latest-amd64.deb";
   discord.latest = "https://discord.com/api/download?platform=linux&format=deb";
   cursor.latest = "https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest";
 

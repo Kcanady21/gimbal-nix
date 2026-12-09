@@ -7,6 +7,8 @@
 #
 # `pname` is given where the package's name differs from the attribute; it
 # is what allows exactly the chosen unfree packages (allowUnfreePredicate).
+# `unfree` lists other unfree packages the app pulls in; `<name>-unwrapped`
+# is always allowed with it (apps.nix).
 #
 # Kept to apps that run as a plain package. Apps that also need system
 # setup through their NixOS module (Steam, TeamViewer, VirtualBox, VMware,
@@ -67,12 +69,13 @@
   heroic = { attr = "heroic"; name = "Heroic Games Launcher"; };
 
   # Files, passwords and remote access
-  dropbox = { attr = "dropbox"; name = "Dropbox"; };
+  # Dropbox's sign-in window is Firefox's (unfree build).
+  dropbox = { attr = "dropbox"; name = "Dropbox"; unfree = [ "firefox-bin" ]; };
   "1password" = { attr = "_1password-gui"; name = "1Password"; pname = "1password"; };
   bitwarden = { attr = "bitwarden-desktop"; name = "Bitwarden"; };
   enpass = { attr = "enpass"; name = "Enpass"; };
   proton-pass = { attr = "proton-pass"; name = "Proton Pass"; };
   proton-mail = { attr = "protonmail-desktop"; name = "Proton Mail"; };
-  exodus = { attr = "exodus"; name = "Exodus"; };
+  exodus = { attr = "exodus"; name = "Exodus"; unfree = [ "exodus-linux-x64" ]; };
   anydesk = { attr = "anydesk"; name = "AnyDesk"; };
 }

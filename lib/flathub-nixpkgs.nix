@@ -8,7 +8,8 @@
 # One list for every app, including ones lib/deb-nixpkgs.nix and
 # lib/appimage-nixpkgs.nix also name: the Flathub id is the key here.
 # `pname` is given where it differs from the attribute (allowUnfreePredicate
-# sees it). Checked against nixpkgs 8ce6465 and Flathub's catalog on
+# sees it); `unfree` lists other unfree packages the app pulls in. Checked
+# against nixpkgs 8ce6465 and Flathub's catalog on
 # 2026-12-04; apps that need system setup through a NixOS module (Steam,
 # Proton VPN, …) are left out, as in deb-nixpkgs.nix.
 {
@@ -35,7 +36,8 @@
   "md.obsidian.Obsidian" = { attr = "obsidian"; name = "Obsidian"; };
   "net.cozic.joplin_desktop" = { attr = "joplin-desktop"; name = "Joplin"; };
   "com.calibre_ebook.calibre" = { attr = "calibre"; name = "calibre"; };
-  "org.zotero.Zotero" = { attr = "zotero"; name = "Zotero"; };
+  # Not Zotero: nixpkgs 8ce6465's bundles a Firefox ESR marked insecure, so
+  # it can't be installed (Kyle's desktop, Dec 9); Flathub's is the one.
   "net.ankiweb.Anki" = { attr = "anki"; name = "Anki"; };
   "com.github.xournalpp.xournalpp" = { attr = "xournalpp"; name = "Xournal++"; };
   "org.kde.okular" = { attr = "kdePackages.okular"; name = "Okular"; pname = "okular"; };
@@ -65,7 +67,8 @@
   # Games
   "com.moonlight_stream.Moonlight" = { attr = "moonlight-qt"; name = "Moonlight"; };
   "com.heroicgameslauncher.hgl" = { attr = "heroic"; name = "Heroic Games Launcher"; };
-  "net.lutris.Lutris" = { attr = "lutris"; name = "Lutris"; };
+  # Lutris brings Steam's runtime (unfree).
+  "net.lutris.Lutris" = { attr = "lutris"; name = "Lutris"; unfree = [ "steam" ]; };
   "org.prismlauncher.PrismLauncher" = { attr = "prismlauncher"; name = "Prism Launcher"; };
   "com.usebottles.bottles" = { attr = "bottles"; name = "Bottles"; };
 
@@ -77,5 +80,5 @@
   "org.keepassxc.KeePassXC" = { attr = "keepassxc"; name = "KeePassXC"; };
   "org.qbittorrent.qBittorrent" = { attr = "qbittorrent"; name = "qBittorrent"; };
   "org.localsend.localsend_app" = { attr = "localsend"; name = "LocalSend"; };
-  "com.rustdesk.RustDesk" = { attr = "rustdesk"; name = "RustDesk"; };
+  "com.rustdesk.RustDesk" = { attr = "rustdesk"; name = "RustDesk"; unfree = [ "libsciter" ]; };
 }
