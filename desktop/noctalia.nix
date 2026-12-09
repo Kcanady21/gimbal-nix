@@ -25,6 +25,16 @@ in
 {
   programs.noctalia.enable = true;
 
+  # The login screen and an automatic login start only after udev has
+  # finished setting up the devices found at boot (at most 30 s). On a
+  # computer with several graphics cards, some were still loading when
+  # greetd started: Mango found no card it could use and quit, so the live
+  # USB's automatic login ended at the login screen (Kyle's desktop, three
+  # AMD GPUs, Dec 9, 2026; the cards were all ready a second later).
+  systemd.services.greetd.serviceConfig.ExecStartPre = [
+    "-${pkgs.systemd}/bin/udevadm settle --timeout=30"
+  ];
+
   services.displayManager.noctalia-greeter = {
     enable = true;
     settings = {
