@@ -27,6 +27,11 @@ let
   depMap = import ./deb-depends.nix pkgs;
   fromDepends = lib.concatMap (d: depMap.${d} or [ ]) (app.depends or [ ])
     ++ ((import ./deb-extra-libs.nix pkgs).${app.id} or [ ]);
+  # Settings a vendor's program needs to find things that live elsewhere on
+  # NixOS (lib/deb-extra-env.nix), given to every wrapper it gets.
+  extraEnv = lib.concatStringsSep " " (lib.mapAttrsToList
+    (name: value: "--set-default ${lib.escapeShellArg name} ${lib.escapeShellArg value}")
+    ((import ./deb-extra-env.nix pkgs).${app.id} or { }));
 
   inherit (import ./desktop-libs.nix pkgs) libs runtimeLibs;
 
@@ -383,6 +388,7 @@ let
       runHook postInstall
     '';
     postFixup = ''
+      gappsWrapperArgs+=(${extraEnv})
       # Wrap a program found at its .deb path (/usr/bin/x, /opt/...) as
       # $out/bin/<name>: GTK settings and xdg-utils for links.
       launcher() {
