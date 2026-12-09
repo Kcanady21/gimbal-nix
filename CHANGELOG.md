@@ -3,7 +3,24 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 9, 2026 · Gimbal Files 0.2.2
+
+- **Copies survive the computer shutting off.** Gimbal Files writes each
+  file under a hidden name and makes sure it's on the disk before it
+  removes any original, in a move to another drive or a delete from one.
+- **Resume after an interruption.** If Gimbal Files is closed by force or
+  the computer shuts off during a copy, move or delete, it asks next time:
+  Resume continues where it stopped, Clean Up removes the unfinished copies
+  (never your originals).
+- **Closing during a copy asks**, and Keep Running finishes it in the
+  background with a notification. A normal shutdown waits for it briefly.
+- **Full drives are explained**: a copy that won't fit asks first, and a
+  drive that fills up is named. Delete on a trash folder explains what it
+  is instead of failing.
+
 ## Dec 9, 2026 · Gimbal Manager 0.39.1
+
+Gimbal OS 4c22e59.
 
 - **Installing several apps at once is fixed.** When one app couldn't be
   installed, the apps tried after it were wrongly kept as installed, and

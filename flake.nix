@@ -24,7 +24,7 @@
   # Gimbal Files is built from source. Updating it: move the tag in the URL
   # below, run `nix flake update gimbal-files`, then deploy.
   inputs.gimbal-files = {
-    url = "github:Kcanady21/gimbal-files/v0.2.1";
+    url = "github:Kcanady21/gimbal-files/v0.2.2";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Gimbal Text is built from source too. Replace v0.1.0 with the first
