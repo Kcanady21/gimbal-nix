@@ -34,3 +34,13 @@ test_that("plain-word lists", {
   expect_equal(gimbalr:::format_mib(350.4), "350 MB")
   expect_equal(gimbalr:::format_mib(2048), "2.0 GB")
 })
+
+test_that("rules with only an install script get Ubuntu's packages", {
+  p <- data.frame(sysreq = c("rust", "chrome", "mongodb"),
+                  packages = I(list("libipldr", "chromote", "mongolite")),
+                  system_packages = I(list(character(), character(), character())),
+                  stringsAsFactors = FALSE)
+  t <- gimbalr:::sysreqs_table(p)
+  expect_equal(t$deb, c("rustc", "cargo", "chromium"))
+  expect_equal(t$required_by, c("libipldr", "libipldr", "chromote"))
+})

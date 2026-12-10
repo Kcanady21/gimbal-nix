@@ -45,11 +45,16 @@ empty_sysreqs <- function()
   data.frame(deb = character(), sysreq = character(), required_by = character(),
              stringsAsFactors = FALSE)
 
+#' pak rules with no Ubuntu package (an install script instead), and the
+#' Ubuntu packages that provide the same, which Gimbal's tables translate.
+rule_debs <- list(rust = c("rustc", "cargo"), chrome = "chromium")
+
 #' pak's packages table -> one row per Ubuntu package. Pure, for tests.
 sysreqs_table <- function(p) {
   if (is.null(p) || !nrow(p)) return(empty_sysreqs())
   rows <- lapply(seq_len(nrow(p)), function(i) {
     debs <- unlist(p$system_packages[[i]])
+    if (!length(debs)) debs <- rule_debs[[p$sysreq[[i]]]]
     if (!length(debs)) return(NULL)
     data.frame(deb = debs, sysreq = p$sysreq[[i]],
                required_by = paste(unlist(p$packages[[i]]), collapse = " "),

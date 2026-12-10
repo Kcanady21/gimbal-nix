@@ -167,4 +167,9 @@ with pkgs;
   wget = [ wget ];
   xz-utils = [ xz ];
   blender = [ blender ];
+  # pak's "rust" and "chrome" rules have no Ubuntu package (rustup's script,
+  # a PPA); the install bridge asks for these instead, as Ubuntu's apt has.
+  rustc = [ rustc ];
+  cargo = [ cargo ];
+  chromium = [ chromium ];
 }
