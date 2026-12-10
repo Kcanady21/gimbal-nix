@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.40.3
+
+- **Typing keeps up again with hold for accents on.** Letters like a, e
+  and o used to appear only when you let go of the key, so typing felt a
+  little behind. Now every letter appears as soon as you press it. Hold a
+  key for its accents as before: the popup opens with the letter already
+  typed, and picking an accent swaps it in.
+
 ## Dec 10, 2026 · Gimbal Manager 0.40.2
+
+Gimbal OS 0effe2e.
 
 - **Arranging screens is steadier.** In Settings → Displays, dragging a
   screen no longer makes the whole picture grow and shrink, and the screen
