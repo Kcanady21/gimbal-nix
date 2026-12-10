@@ -8,6 +8,10 @@ new and the welcome show this file; each release adds its own section.
 - **Copying from the terminal works.** Terminal programs can now put text on
   the clipboard and read it back. For example, `gh auth login` copies its
   sign-in code for you, and Neovim's copy and paste reach other apps.
+- **An app you update opens as the new version right away.** Apps installed
+  from a .deb file, like Claude Desktop, sometimes reopened as the old
+  version after an update until you logged out, and then said an update was
+  available again. Now they always open the version that's installed.
 
 ## Dec 9, 2026 · Mango 0.19.13
 
