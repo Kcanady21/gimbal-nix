@@ -3,7 +3,26 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Files 0.3.2
+
+- **Administrator jobs ask for your password once.** Delete as Administrator,
+  Make Mine and Copy as Administrator (offered when a big job hits files you
+  aren't allowed to change) now ask once per job, instead of again every
+  five minutes while they run.
+- **…and finish in seconds.** A folder of 100,000 files is deleted, made
+  yours or copied in about a second, where it could sit at "0 of 0" for many
+  minutes before. Copies made as administrator belong to you.
+- **You can see it counting.** While a big folder is being counted the bar
+  says "Counting… 12,345 items", then shows the percentage, instead of
+  "0 of 0".
+- **Big folder jobs use more of the processor.** Looking through, deleting
+  and changing the owner of large folders now uses up to half of the
+  computer's cores. Copies still go one file at a time, which is what the
+  drive is fastest at.
+
 ## Dec 10, 2026 · Gimbal Text 0.1.2
+
+Gimbal OS 412865d.
 
 - **Closing a document no longer crashes Gimbal Text.** With more than one
   document open, closing one with the ✕ on its title bar, Ctrl+W or Close in
@@ -11,6 +30,8 @@ new and the welcome show this file; each release adds its own section.
   closes that document.
 
 ## Dec 10, 2026 · ArtCraft Launcher's agents setting
+
+Gimbal OS 465151d.
 
 - **ArtCraft Launcher shows its agents setting.** With ArtCraft Launcher
   installed, its Settings now include the page that lets apps such as Claude
