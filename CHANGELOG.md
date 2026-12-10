@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.40.1
+
+- **Signing in to Tailscale works as expected.** In Settings → Network,
+  Sign in… now brings your browser forward with Tailscale's sign-in page.
+  Before, the page could open as a tab in a browser window you couldn't
+  see, so the button seemed to do nothing.
+- **The Tailscale switch says why it's off** while you're signed out:
+  "Sign in to turn it on".
+
 ## Dec 10, 2026 · Gimbal OS
+
+Gimbal OS 4d0f0c2.
 
 - **Copying from the terminal works.** Terminal programs can now put text on
   the clipboard and read it back. For example, `gh auth login` copies its
