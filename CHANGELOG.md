@@ -3,7 +3,32 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · R that just works, and Gimbal Manager 0.43.0
+
+- **R installs packages as on any computer.** Tick R in the welcome or the
+  Store. Then `install.packages()`, `pacman::p_load()`, remotes, devtools
+  and renv work as written, and your scripts don't change between Gimbal
+  OS, Ubuntu, macOS and Windows.
+- **Ready-built when it can be, compiled when it must.** A package Gimbal
+  has ready-built installs in seconds. Anything else is compiled, and the
+  system libraries it needs (GDAL for sf, libxml2, Rust…) are added for
+  you first: one question with the download size, no password. Scripts run
+  with Rscript add them without asking.
+- **When CRAN has a newer version** than the ready-built one, R asks which
+  you want, once per package, and can remember "always the ready-built
+  one" or "always the newest".
+- **RStudio sets up R too.** Ticking RStudio ticks R. Gimbal asks where
+  your R projects go (~/R-projects to start), and RStudio opens there.
+- **RStudio uses Gimbal's R** after this update, even if you installed it
+  before, so packages that need compiling install from RStudio too.
+- **renv projects** get the libraries their packages need, and a package
+  you add to a project also goes into your everyday R.
+- **Plain R again:** `gimbalr::bridge_settings(bridge = FALSE)` in R makes
+  `install.packages()` work exactly as R's own.
+
 ## Dec 10, 2026 · Gimbal Manager 0.42.0
+
+Gimbal OS 6045444.
 
 - **You choose remote desktop's sign-in.** Turning on remote desktop
   (Settings → Sharing, or the welcome) asks you to create a user name and
