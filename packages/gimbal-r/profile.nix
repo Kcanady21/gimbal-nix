@@ -8,8 +8,12 @@
 #   libraries, pkg-config files and *-config helpers, and those of the
 #   libraries their headers bring in (propagated), so a package that links
 #   them finds every one in the profile's lib/;
-# - rpackages: nixpkgs rPackages names, ready-built (Phase 2).
-{ pkgs, libraries ? [ ], rpackages ? [ ] }:
+# - debs: Debian/Ubuntu package names, as CRAN's system requirements give
+#   them (`libgdal-dev`), translated through Gimbal's tables (`tables`:
+#   lib/deb-depends.nix and lib/deb-programs.nix);
+# - rpackages: nixpkgs rPackages names, ready-built, with the R packages
+#   they depend on.
+{ pkgs, libraries ? [ ], debs ? [ ], rpackages ? [ ], tables ? null }:
 let
   inherit (pkgs) lib;
   get = set: what: n:
@@ -18,7 +22,12 @@ let
   # Always there: the libraries R itself links (`R CMD config --ldflags`),
   # which Ubuntu's r-base-dev brings. rJava's JRI links them by name.
   base = [ "zlib" "bzip2" "xz" "zstd" "libdeflate" "pcre2" "icu" ];
-  asked = map (get pkgs "library") (lib.unique (base ++ libraries));
+  translations =
+    if tables == null then { }
+    else import tables.programs pkgs // import tables.depends pkgs;
+  translate = n: translations.${n} or (throw "Gimbal can't translate the Debian package ${n}");
+  asked = map (get pkgs "library") (lib.unique (base ++ libraries))
+    ++ lib.concatMap translate (lib.unique debs);
 
   # dev outputs propagate the libraries their headers include.
   propagated = p: (p.propagatedBuildInputs or [ ]) ++ (p.dev.propagatedBuildInputs or [ ]);
@@ -29,12 +38,20 @@ let
         (lib.filter (p: lib.isDerivation p) (propagated pkg));
   };
   libs = map (x: x.pkg) closure;
+  # Ready-built R packages and the R packages they depend on (propagated).
+  isRPackage = p: lib.isDerivation p && lib.hasPrefix "r-" (p.name or "");
+  rClosure = map (x: x.pkg) (lib.genericClosure {
+    startSet = map (p: { key = p.outPath; pkg = p; })
+      (map (get pkgs.rPackages "R package") (lib.unique rpackages));
+    operator = { pkg, ... }:
+      map (p: { key = p.outPath; pkg = p; }) (lib.filter isRPackage (pkg.propagatedBuildInputs or [ ]));
+  });
   outputsOf = p: map (o: p.${o}) (lib.filter (o: lib.elem o [ "out" "lib" "dev" "bin" ]) (p.outputs or [ "out" ]));
 in
 pkgs.buildEnv {
   name = "gimbal-r-profile";
   paths = lib.concatMap outputsOf libs
-    ++ map (get pkgs.rPackages "R package") (lib.unique rpackages)
+    ++ rClosure
     # libstdc++ and libgfortran, for packages loaded outside R's own
     # process image (they're R's, so the versions match).
     ++ [ pkgs.stdenv.cc.cc.lib pkgs.gfortran.cc.lib ];

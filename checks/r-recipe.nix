@@ -74,9 +74,15 @@ rPkgs.runCommand "r-recipe-check" { nativeBuildInputs = [ rPkgs.patchelf ]; } ''
     || { echo "can't link by name"; exit 1; }
   echo "links"
 
-  echo "== R's recommended packages are in R's own library, ready-built"
+  echo "== R's 15 recommended packages and the bridge are in R's own library"
   $Rscript -e 'ip <- installed.packages(lib.loc = .Library, priority = "recommended")
-    stopifnot(nrow(ip) == 15); library(Matrix); library(mgcv)'
+    stopifnot(nrow(ip) == 16, "gimbalr" %in% rownames(ip)); library(Matrix); library(mgcv)'
+
+  echo "== the install bridge is on, and R.home()'s Rscript is Gimbal's too"
+  $Rscript -e 'stopifnot(identical(environmentName(environment(utils::install.packages)), "gimbalr"))'
+  env -u GIMBAL_R ${gimbalR}/lib/R/bin/Rscript -e 'stopifnot(nzchar(Sys.getenv("LIBRARY_PATH")),
+    identical(environmentName(environment(utils::install.packages)), "gimbalr"))'
+  $Rscript -e 'idx <- gimbalr:::nix_index(); stopifnot(nrow(idx) > 20000, "data.table" %in% idx$name)'
 
   echo "== the personal library comes first, and exists"
   first=$($Rscript -e 'cat(.libPaths()[1])')

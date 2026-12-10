@@ -35,3 +35,26 @@ local({
     options(repos = repos)
   }
 })
+
+## The bridge (HANDOFF-16 Phase 2): install.packages() takes Nix's
+## ready-built packages first and adds the system libraries a compile
+## needs. gimbalr::bridge_settings(bridge = FALSE) turns it off; so does
+## GIMBAL_R_BRIDGE=off for one run.
+options(
+  gimbalr.cli = "@cli@",
+  gimbalr.index = "@index@",
+  gimbalr.debs = "@debs@",
+  gimbalr.pak_lib = "@paklib@",
+  gimbalr.ldso = "@ldso@",
+  gimbalr.platform = "ubuntu-24.04"
+)
+if (requireNamespace("gimbalr", lib.loc = .Library, quietly = TRUE))
+  tryCatch(gimbalr::activate(), error = function(e)
+    message("Gimbal's install bridge didn't start: ", conditionMessage(e)))
+## In interactive sessions, a package that can't load because a library it
+## was compiled against moved to a newer version gets an offer to reinstall
+## it. (A top-level statement: R refuses global handlers from inside any
+## other handler.)
+if (interactive())
+  globalCallingHandlers(error = function(e)
+    if (isNamespaceLoaded("gimbalr")) gimbalr:::on_load_error(e))

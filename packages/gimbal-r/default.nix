@@ -6,13 +6,23 @@
 # The R profile is a per-user Nix profile at a fixed path,
 # ~/.local/state/gimbal-r/profile (never moved: compiled packages record
 # it). It holds the system libraries packages need (their headers,
-# libraries and pkg-config files) and, later, Nix-built R packages. The
-# `gimbal-r` command adds to it, without a password or a system rebuild.
+# libraries and pkg-config files) and ready-built R packages. The `gimbal-r`
+# command adds to it, without a password or a system rebuild.
+#
+# Phase 2: the bridge, the R package gimbalr (r/gimbalr), in R's own
+# library. Rprofile.site turns it on: install.packages() takes Nix's
+# ready-built copies first and adds system libraries before compiling.
+# It gets everything it needs as files: the index of R's snapshot's R
+# packages, the Debian names Gimbal translates (lib/deb-depends.nix and
+# lib/deb-programs.nix, also used to build the profile), a private pak and
+# the gimbal-r command.
 #
 # Everything here is built from one package set: call this with R's
 # snapshot (rPkgs.callPackage), never Gimbal's base nixpkgs.
-{ lib, runCommand, R, rPackages, gcc, gfortran, gnumake, cmake, pkg-config, gnused
-, coreutils, jq, bash, nixpkgsSource, nixpkgsRev }:
+{ lib, pkgs, runCommand, writeText, R, rPackages, gcc, gfortran, gnumake, cmake
+, pkg-config, gnused, gnugrep, gawk, coreutils, jq, bash, nixpkgsSource, nixpkgsRev
+, debTables ? { depends = ../../lib/deb-depends.nix; programs = ../../lib/deb-programs.nix; }
+, gimbalrSource ? ../../r/gimbalr }:
 let
   rVersion = lib.versions.majorMinor R.version;
   # R's recommended packages, which every R from CRAN or Ubuntu's r-base has
@@ -35,9 +45,26 @@ let
       done
     done
   '';
+  # The bridge, built and installed like any R package.
+  gimbalr = rPackages.buildRPackage {
+    name = "gimbalr-0.1.0";
+    src = gimbalrSource;
+  };
+  # The snapshot's R packages: CRAN name, rPackages name, version, repo.
+  rIndex = runCommand "gimbal-r-index.tsv" { nativeBuildInputs = [ jq ]; } ''
+    m=${nixpkgsSource}/pkgs/development/r-modules
+    for repo in cran bioc; do
+      jq -r --arg repo $repo '.packages | to_entries[] | [.value.name, .key, .value.version, $repo] | @tsv' \
+        $m/$repo-packages.json
+    done | sort -t "$(printf '\t')" -k1,1 -u > $out
+    [ "$(wc -l < $out)" -gt 20000 ] || { echo "the R package index is too short" >&2; exit 1; }
+  '';
+  # The Debian names the profile can translate.
+  debNames = writeText "gimbal-r-debian-names.txt" (lib.concatStringsSep "\n"
+    (lib.unique (lib.attrNames (import debTables.depends pkgs) ++ lib.attrNames (import debTables.programs pkgs))) + "\n");
 in
 runCommand "gimbal-r-${R.version}" {
-  passthru = { inherit R tools nixpkgsRev; };
+  passthru = { inherit R tools nixpkgsRev gimbalr rIndex debNames; };
   meta = {
     description = "R set up so installing packages works as on any computer";
     mainProgram = "R";
@@ -59,8 +86,21 @@ runCommand "gimbal-r-${R.version}" {
   for p in ${lib.concatMapStringsSep " " (p: "${p}/library/*") recommended}; do
     ln -s "$p" $home/library/
   done
+  # The bridge is copied, not linked, and marked as part of this R
+  # (Priority: recommended, which R won't take from a package's own
+  # DESCRIPTION): renv keeps R's base and recommended packages inside its
+  # projects, so the bridge works there, and doesn't warn about it.
+  cp -r ${gimbalr}/library/gimbalr $home/library/
+  chmod -R u+w $home/library/gimbalr
+  echo "Priority: recommended" >> $home/library/gimbalr/DESCRIPTION
+  HOME=$TMPDIR ${R}/bin/Rscript -e 'f <- commandArgs(TRUE)[1]; m <- readRDS(f);
+    m$DESCRIPTION["Priority"] <- "recommended"; saveRDS(m, f)' $home/library/gimbalr/Meta/package.rds
+  chmod -R a-w $home/library/gimbalr
+  # pak, for the bridge only: a library of its own, not on .libPaths().
+  mkdir -p $out/lib/gimbal-r/pak-library
+  ln -s ${rPackages.pak}/library/pak $out/lib/gimbal-r/pak-library/
   for f in $src/bin/*; do
-    [ "''${f##*/}" = R ] || ln -s "$f" $home/bin/
+    case "''${f##*/}" in R|Rscript) ;; *) ln -s "$f" $home/bin/ ;; esac
   done
   for f in $src/etc/*; do ln -s "$f" $home/etc/; done
 
@@ -80,28 +120,42 @@ runCommand "gimbal-r-${R.version}" {
   cp ${./Makevars.site} $home/etc/Makevars.site
   substitute ${./Rprofile.site} $home/etc/Rprofile.site \
     --subst-var-by tools ${tools}/bin \
-    --subst-var-by rversion ${rVersion}
+    --subst-var-by rversion ${rVersion} \
+    --subst-var-by cli $out/bin/gimbal-r \
+    --subst-var-by index ${rIndex} \
+    --subst-var-by debs ${debNames} \
+    --subst-var-by paklib $out/lib/gimbal-r/pak-library \
+    --subst-var-by ldso ${R.stdenv.cc.libc}/lib/ld-linux-x86-64.so.2
 
   ln -s ../lib/R/bin/R $out/bin/R
-  # Rscript finds R's home through RHOME.
-  cat > $out/bin/Rscript <<EOF
+  # Rscript finds R's home through RHOME; R.home("bin")/Rscript, which
+  # tools like callr start, is the same wrapper.
+  cat > $home/bin/Rscript <<EOF
   #!${bash}/bin/bash
   export RHOME=$home
   exec ${R}/bin/Rscript "\$@"
   EOF
-  chmod +x $out/bin/Rscript
+  chmod +x $home/bin/Rscript
+  ln -s ../lib/R/bin/Rscript $out/bin/Rscript
 
   # The R profile: what builds it, and the command that changes it.
   cp ${./profile.nix} $out/share/gimbal-r/profile.nix
+  cp ${debTables.depends} $out/share/gimbal-r/deb-depends.nix
+  cp ${debTables.programs} $out/share/gimbal-r/deb-programs.nix
   cat > $out/share/gimbal-r/env.nix <<EOF
-  # R's snapshot, as gimbal-r builds the profile from it.
-  args: import ./profile.nix ({
+  # R's snapshot, as gimbal-r builds the profile from it. Called with the
+  # profile's lists; its pkgs is the snapshot itself.
+  let
     pkgs = import ${nixpkgsSource} { system = "x86_64-linux"; config = { }; overlays = [ ]; };
-  } // args)
+    tables = { depends = ./deb-depends.nix; programs = ./deb-programs.nix; };
+  in {
+    inherit pkgs;
+    __functor = self: args: import ./profile.nix ({ inherit pkgs tables; } // args);
+  }
   EOF
   substitute ${./gimbal-r.sh} $out/bin/gimbal-r \
     --subst-var-by bash ${bash}/bin/bash \
-    --subst-var-by path ${lib.makeBinPath [ coreutils jq gnused ]} \
+    --subst-var-by path ${lib.makeBinPath [ coreutils jq gnused gnugrep gawk ]} \
     --subst-var-by env $out/share/gimbal-r/env.nix \
     --subst-var-by rev ${nixpkgsRev} \
     --subst-var-by rversion ${R.version}

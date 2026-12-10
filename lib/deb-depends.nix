@@ -223,4 +223,103 @@ ffmpegNames ffmpeg_4 [
 
   # Tools some apps call at run time; deb-app.nix puts these on PATH.
   xdg-utils = [ xdg-utils ];
+
+  # The development packages CRAN's R packages ask for (HANDOFF-16): the
+  # names in Posit's system-requirements database (the one pak uses) for
+  # Ubuntu, Dec 10, 2026. Gimbal's R adds these to a person's R profile
+  # when a package needs them (headers, libraries, pkg-config files).
+  # Not here: nvidia-cuda-dev (unfree), libgtk2.0-dev and libgtkmm-2.4-dev
+  # (GTK 2 is broken in nixpkgs), libqgis-dev.
+  coinor-libclp-dev = [ clp ];
+  coinor-libsymphony-dev = [ symphony ];
+  libabsl-dev = [ abseil-cpp ];
+  libapparmor-dev = [ libapparmor ];
+  libarchive-dev = [ libarchive ];
+  "libatk1.0-dev" = [ atk ];
+  libavfilter-dev = [ ffmpeg ];
+  libavif-dev = [ libavif ];
+  libblosc-dev = [ c-blosc ];
+  libboost-all-dev = [ boost ];
+  libbsd-dev = [ libbsd ];
+  libbz2-dev = [ bzip2 ];
+  libcairo2-dev = [ cairo ];
+  libcln-dev = [ cln ];
+  libcurl4-openssl-dev = [ curl ];
+  libdb-dev = [ db ];
+  libeigen3-dev = [ eigen ];
+  libfftw3-dev = [ fftw ];
+  libflint-dev = [ flint ];
+  libfluidsynth-dev = [ fluidsynth ];
+  libfontconfig1-dev = [ fontconfig ];
+  libfreetype6-dev = [ freetype ];
+  libfribidi-dev = [ fribidi ];
+  libgdal-dev = [ gdal ];
+  libgeos-dev = [ geos ];
+  libginac-dev = [ ginac ];
+  libgit2-dev = [ libgit2 ];
+  libgl1-mesa-dev = [ libGL ];
+  "libglib2.0-dev" = [ glib ];
+  libglpk-dev = [ glpk ];
+  libglu1-mesa-dev = [ libGLU ];
+  libgmp3-dev = [ gmp ];
+  libgpgme11-dev = [ gpgme ];
+  "libgrpc++-dev" = [ grpc ];
+  libgsl0-dev = [ gsl ];
+  libharfbuzz-dev = [ harfbuzz ];
+  libhdf5-dev = [ hdf5 ];
+  libhiredis-dev = [ hiredis ];
+  libicu-dev = [ icu ];
+  libjpeg-dev = [ libjpeg ];
+  libjq-dev = [ jq ];
+  libleptonica-dev = [ leptonica ];
+  liblzma-dev = [ xz ];
+  libmagic-dev = [ file ];
+  "libmagick++-dev" = [ imagemagick ];
+  libmecab-dev = [ mecab ];
+  libmpfr-dev = [ mpfr ];
+  libmysqlclient-dev = [ libmysqlclient ];
+  libncurses-dev = [ ncurses ];
+  libnetcdf-dev = [ netcdf ];
+  libnode-dev = [ nodejs ];
+  libopenbabel-dev = [ openbabel ];
+  libopencv-dev = [ opencv ];
+  libopenmpi-dev = [ mpi ];
+  libopenmpt-dev = [ libopenmpt ];
+  "libpango1.0-dev" = [ pango ];
+  libpng-dev = [ libpng ];
+  libpoppler-cpp-dev = [ poppler ];
+  libpoppler-glib-dev = [ poppler ];
+  libpq-dev = [ libpq ];
+  libproj-dev = [ proj ];
+  libprotobuf-dev = [ protobuf ];
+  libprotoc-dev = [ protobuf ];
+  libquantlib0-dev = [ quantlib ];
+  librdf0-dev = [ redland ];
+  librsvg2-dev = [ librsvg ];
+  libsasl2-dev = [ cyrus_sasl ];
+  libsdl2-dev = [ SDL2 ];
+  libsecret-1-dev = [ libsecret ];
+  libsndfile1-dev = [ libsndfile ];
+  libsodium-dev = [ libsodium ];
+  libsqlite3-dev = [ sqlite ];
+  libssh-dev = [ libssh ];
+  libssh2-1-dev = [ libssh2 ];
+  libsuitesparse-dev = [ suitesparse ];
+  libtesseract-dev = [ tesseract ];
+  libtiff-dev = [ libtiff ];
+  libudunits2-dev = [ udunits ];
+  libuv1-dev = [ libuv ];
+  libwebp-dev = [ libwebp ];
+  libx11-dev = [ libx11 ];
+  libxft-dev = [ libxft ];
+  libxml2-dev = [ libxml2 ];
+  libxslt-dev = [ libxslt ];
+  libz3-dev = [ z3 ];
+  libzmq3-dev = [ zeromq ];
+  libzstd-dev = [ zstd ];
+  ocl-icd-opencl-dev = [ ocl-icd opencl-headers ];
+  portaudio19-dev = [ portaudio ];
+  tk-dev = [ tk ];
+  unixodbc-dev = [ unixODBC ];
+  zlib1g-dev = [ zlib ];
 }

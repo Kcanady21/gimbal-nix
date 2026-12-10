@@ -137,4 +137,34 @@ with pkgs;
   cifs-utils = [ cifs-utils ];
   nfs-common = [ nfs-utils ];
   fuse3 = [ fuse3 ];
+
+  # Programs CRAN's R packages ask for (HANDOFF-16; see the development
+  # packages in lib/deb-depends.nix). Not here: ggobi (gone from nixpkgs),
+  # saint and tk-table (not in nixpkgs).
+  bowtie2 = [ bowtie2 ];
+  bwidget = [ tclPackages.bwidget ];
+  coinor-symphony = [ symphony ];
+  dcraw = [ dcraw ];
+  "dotnet-runtime-8.0" = [ dotnet-runtime_8 ];
+  "dotnet-runtime-10.0" = [ dotnet-runtime_10 ];
+  gdal-bin = [ gdal ];
+  gsfonts = [ gyre-fonts ];
+  haveged = [ haveged ];
+  imagej = [ imagej ];
+  jags = [ jags ];
+  libimage-exiftool-perl = [ exiftool ];
+  mysql-server = [ mariadb ];
+  osmium-tool = [ osmium-tool ];
+  pandoc = [ pandoc ];
+  pari-gp = [ pari ];
+  patch = [ gnupatch ];
+  poppler-data = [ poppler_data ];
+  protobuf-compiler-grpc = [ grpc ];
+  saga = [ saga ];
+  tcl = [ tcl ];
+  tesseract-ocr-eng = [ tesseract ];
+  texlive = [ texliveSmall ];
+  wget = [ wget ];
+  xz-utils = [ xz ];
+  blender = [ blender ];
 }

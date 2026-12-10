@@ -1,0 +1,16 @@
+Package: gimbalr
+Title: Install R Packages the Nix-First Way on Gimbal OS
+Version: 0.1.0
+Authors@R: person("Kyle", "Canady", role = c("aut", "cre"),
+    email = "210591770+Kcanady21@users.noreply.github.com")
+Description: Gimbal OS's bridge between install.packages() and Nix. A
+    package Nix has ready-built is added to the person's R profile in
+    seconds; anything else is compiled from CRAN as on any Linux, after the
+    system libraries it needs are added to the profile. R code never
+    mentions Nix: the same scripts run on Ubuntu, macOS and Windows.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.4)
+Imports: utils, tools, stats
+Suggests: testthat (>= 3.0.0), withr
+Config/testthat/edition: 3

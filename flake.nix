@@ -337,6 +337,10 @@
           installed = self.lib.mkInstalledSystem ./checks/r-recipe/machine.nix;
         };
 
+        # HANDOFF-16 Phase 2: the install bridge's unit tests.
+        #   nix build .#checks.x86_64-linux.gimbalr
+        gimbalr = import ./checks/gimbalr.nix { inherit rPkgs gimbalR; };
+
         # The snapshot tool's unit tests (they run in its build).
         gimbal-snapshots = nixpkgs.legacyPackages.${system}.callPackage ./snapshots { };
       };
