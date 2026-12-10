@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 9, 2026 · Mango 0.19.13
+
+- **Mango, the window manager, is updated** to its newest version, with all of
+  Gimbal's own changes kept: title bars, window groups, the window menu, snap
+  zones and the rest work as before.
+- **Dragging a tiled window shows a live picture of it** under the pointer,
+  so you can see what you're moving.
+- **A window pulled out of a group no longer keeps an empty band** where the
+  group's tabs were.
+- **A window maximized by dragging it to the top of the screen** comes back
+  fully on screen when you un-maximize it.
+
 ## Dec 9, 2026 · Gimbal Manager 0.40.0
+
+Gimbal OS 6b4ae1c.
 
 - **Search Settings.** A search box above the Settings list finds pages and
   the settings on them, in your own words too: "dark mode", "wallpaper",
