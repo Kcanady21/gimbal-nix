@@ -27,7 +27,9 @@ stdenv.mkDerivation {
     mkdir -p "$out/bin" "$out/lib"
     cp -a usr/lib/claude-desktop "$out/lib/"
     cp -a usr/share "$out/"
-    sed -i "s|/usr/bin/claude-desktop|$out/bin/claude-desktop|g" "$out"/share/applications/*.desktop
+    # By name, found on PATH when opened: a launcher holding the entry from
+    # before an update still opens the updated app (as lib/deb-app.nix).
+    sed -i "s|/usr/bin/claude-desktop|claude-desktop|g" "$out"/share/applications/*.desktop
     runHook postInstall
   '';
   postFixup = ''

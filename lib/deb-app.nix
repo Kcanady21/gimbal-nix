@@ -225,7 +225,11 @@ let
   };
 
   # Rewrites each desktop entry's Exec and TryExec to a program in $out/bin
-  # (made by `makeLauncher`) and absolute Icon paths into $out.
+  # (made by `makeLauncher`), by its bare name, and absolute Icon paths into
+  # $out. The bare name is found on PATH (/run/current-system/sw/bin) when
+  # the entry is opened, so a launcher that still holds the entry from
+  # before an update opens the updated app, not the old store copy (Claude
+  # Desktop reopened as the old version after an update, Dec 10, 2026).
   desktopFix = makeLauncher: ''
     if [ -d "$out/share/applications" ]; then
       for desktop in "$out"/share/applications/*.desktop; do
@@ -245,7 +249,7 @@ let
         if [ -n "$program" ]; then
           name=$(basename "$program")
           ${makeLauncher} "$program" "$name"
-          sed -i -E "s#^(Try)?Exec=\"?$program\"?#\1Exec=$out/bin/$name#" "$desktop"
+          sed -i -E "s#^(Try)?Exec=\"?$program\"?#\1Exec=$name#" "$desktop"
         fi
         sed -i -e "s#^Icon=/opt/#Icon=$out/opt/#" -e "s#^Icon=/usr/#Icon=$out/#" "$desktop"
       done
