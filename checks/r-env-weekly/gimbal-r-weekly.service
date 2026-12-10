@@ -1,0 +1,14 @@
+# The weekly R check (HANDOFF-16 Phase 3), on Kyle's desktop only.
+# install.sh fills in @RUN@ and puts this in ~/.config/systemd/user/.
+[Unit]
+Description=Gimbal OS weekly R check (proposes a new R snapshot; never pushes)
+
+[Service]
+Type=oneshot
+ExecStart="@RUN@"
+# Low priority: it compiles R packages for half an hour or more.
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+Environment=PATH=/run/wrappers/bin:/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin
+TimeoutStartSec=8h
