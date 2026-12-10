@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.42.0
+
+- **You choose remote desktop's sign-in.** Turning on remote desktop
+  (Settings → Sharing, or the welcome) asks you to create a user name and
+  password just for remote desktop. It isn't your login password. Gimbal
+  no longer picks one for you, and never keeps a password in a file.
+- **Changing it needs the admin password.** Settings → Sharing → Remote
+  desktop sign-in → Change… asks for the admin password, then for the new
+  user name and password. If Gimbal doesn't know the old one, remote
+  desktop restarts and a device streaming at that moment is disconnected.
+  Paired devices stay paired.
+- **Pairing asks for the remote desktop password** when Gimbal doesn't
+  know it. Tick "Remember in my keyring" to keep it there (it starts off).
+- **If Gimbal picked your sign-in before,** Settings → Sharing says so.
+  Click Choose… to make your own.
+
 ## Dec 10, 2026 · The exit-node icon
+
+Gimbal OS e008d91.
 
 - **Choose the exit-node icon.** The exit node's icon on the top bar can
   be changed in Noctalia's settings for that icon: one for while an exit
