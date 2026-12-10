@@ -3,7 +3,15 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal OS
+
+- **Copying from the terminal works.** Terminal programs can now put text on
+  the clipboard and read it back. For example, `gh auth login` copies its
+  sign-in code for you, and Neovim's copy and paste reach other apps.
+
 ## Dec 9, 2026 · Mango 0.19.13
+
+Gimbal OS e4cc823.
 
 - **Mango, the window manager, is updated** to its newest version, with all of
   Gimbal's own changes kept: title bars, window groups, the window menu, snap
