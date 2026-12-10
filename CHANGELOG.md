@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.40.5
+
+- **Gimbal Manager's ✕ always closes it.** After closing Gimbal Manager
+  and opening it again, the ✕ in its corner sometimes did nothing, and the
+  window wouldn't close at all. Now it closes every time.
+- **Opening Gimbal Manager opens Gimbal Manager.** While the welcome was
+  running from login, opening Gimbal Manager could bring the welcome back
+  instead. Now you get Gimbal Manager's own window.
+
 ## Dec 10, 2026 · Faster updates again
+
+Gimbal OS 77d4fe7.
 
 - **Gimbal's own apps download ready-made again.** Since early December,
   every update built Gimbal Files, Gimbal Text, Gimage, the session and the
