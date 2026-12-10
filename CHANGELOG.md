@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.40.4
+
+- **One set of window buttons.** Opening a drive in Settings → Drives, or
+  an earlier system in Settings → History, showed a second row of
+  minimize, maximize and close buttons under the window's own. Now there's
+  just the one row at the top.
+
 ## Dec 10, 2026 · Gimbal Manager 0.40.3
+
+Gimbal OS f18147d.
 
 - **Typing keeps up again with hold for accents on.** Letters like a, e
   and o used to appear only when you let go of the key, so typing felt a
