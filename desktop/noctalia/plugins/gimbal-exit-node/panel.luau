@@ -4,13 +4,16 @@
 -- devices; Mullvad's countries under their regions (folded, but the one in
 -- use). A country runs `gimbal-manager --exit-node fastest <code>`, which
 -- times a few of its servers and uses the fastest; the panel says what it
--- picked and stays open. "More choices…" opens Gimbal Manager's list.
+-- picked and stays open. The USA opens its states instead (each "US-FL" and
+-- so on), with "Fastest anywhere in the USA" first; it never connects by
+-- itself. "More choices…" opens Gimbal Manager's list.
 
 local data = nil
 local finding = nil
 local message = nil
 local failed = false
 local open = {}
+local openStates = {}
 local COLUMNS = 3
 
 local function tr(key, country)
@@ -29,9 +32,10 @@ local function decode(text)
   return nil
 end
 
--- What reaches the shell is checked first: a two-letter code, an address.
+-- What reaches the shell is checked first: a two-letter code ("US"), a
+-- state's ("US-FL"), an address.
 local function safeCode(code)
-  if type(code) == "string" and code:match("^%a%a$") then
+  if type(code) == "string" and (code:match("^%a%a$") or code:match("^%a%a%-%a%a$")) then
     return code
   end
   return nil
@@ -56,6 +60,9 @@ local function refresh()
         for _, c in ipairs(region.countries or {}) do
           if c.current then
             open[region.name] = true
+            if type(c.states) == "table" and #c.states > 0 then
+              openStates[c.code] = true
+            end
           end
         end
       end
@@ -119,7 +126,26 @@ local function grid(children)
   return ui.column({ gap = 6 }, rows)
 end
 
+local function hasStates(c)
+  return type(c.states) == "table" and #c.states > 0
+end
+
+-- A country: its fastest server. A country with states (the USA): shows
+-- or hides them.
 local function countryButton(c)
+  if hasStates(c) then
+    return ui.button({
+      key = "c-" .. tostring(c.code),
+      glyph = if openStates[c.code] then "chevron-down" else "chevron-right",
+      text = c.name,
+      variant = if c.current then "primary" else "ghost",
+      flexGrow = 1,
+      onClick = function()
+        openStates[c.code] = not openStates[c.code]
+        render()
+      end,
+    })
+  end
   return ui.button({
     key = "c-" .. tostring(c.code),
     text = c.name,
@@ -128,6 +154,26 @@ local function countryButton(c)
     flexGrow = 1,
     onClick = function() pickCountry(c) end,
   })
+end
+
+-- An open country's states, "Fastest anywhere in the …" first.
+local function statesBlock(c)
+  local items = {
+    ui.label({ text = tr("panel.by_state", c.name), fontWeight = "bold" }),
+    ui.button({
+      key = "any-" .. tostring(c.code),
+      text = tr("panel.anywhere", c.name),
+      variant = "ghost",
+      enabled = finding == nil,
+      onClick = function() pickCountry(c) end,
+    }),
+  }
+  local states = {}
+  for _, st in ipairs(c.states) do
+    table.insert(states, countryButton(st))
+  end
+  table.insert(items, grid(states))
+  return ui.column({ gap = 6 }, items)
 end
 
 render = function()
@@ -196,6 +242,11 @@ render = function()
             table.insert(countries, countryButton(c))
           end
           table.insert(body, grid(countries))
+          for _, c in ipairs(region.countries or {}) do
+            if hasStates(c) and openStates[c.code] then
+              table.insert(body, statesBlock(c))
+            end
+          end
         end
       end
     end

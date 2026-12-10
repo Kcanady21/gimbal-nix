@@ -14,7 +14,8 @@ Gimbal's bar tile for Tailscale's exit node (M35,
   --exit-node status` every 5 s.
 - **Left click** opens the panel: what's in use with **Turn off**, your own
   devices, then Mullvad's countries under their regions. **A country uses its
-  fastest server** (`gimbal-manager --exit-node fastest <code>` times a few
+  fastest server**; the USA opens its states instead (each uses its own
+  fastest server), with "Fastest anywhere in the USA" first (`gimbal-manager --exit-node fastest <code>` times a few
   servers there with `ping`; if none answers, the city nearest where
   Tailscale's suggestion puts you). The panel says what it picked.
 - **Right click**, or **More choices…**, opens Gimbal Manager's Exit node

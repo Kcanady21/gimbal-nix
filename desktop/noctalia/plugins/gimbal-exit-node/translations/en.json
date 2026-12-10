@@ -9,10 +9,12 @@
     "off": "Turn off",
     "devices": "Your devices",
     "mullvad": "Mullvad",
-    "hint": "Click a country to use its fastest server.",
+    "hint": "Click a country, or a state in the USA, to use its fastest server.",
     "finding": "Finding the fastest server in {country}…",
     "switching": "Changing the exit node…",
     "failed": "Tailscale didn't change the exit node.",
-    "more": "More choices…"
+    "more": "More choices…",
+    "by_state": "{country} by state",
+    "anywhere": "Fastest anywhere in the {country}"
   }
 }
