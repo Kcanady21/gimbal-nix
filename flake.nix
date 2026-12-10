@@ -31,7 +31,7 @@
   # release tag that carries flake.nix, then run
   # `nix flake update gimbal-text` and deploy.
   inputs.gimbal-text = {
-    url = "github:Kcanady21/gimbal-text/v0.1.1";
+    url = "github:Kcanady21/gimbal-text/v0.1.2";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Handoff 07 L7: Framework 13 hardware profiles.

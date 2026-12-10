@@ -3,6 +3,13 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Text 0.1.2
+
+- **Closing a document no longer crashes Gimbal Text.** With more than one
+  document open, closing one with the ✕ on its title bar, Ctrl+W or Close in
+  its menu made the whole app quit and left the document open. Now it just
+  closes that document.
+
 ## Dec 10, 2026 · ArtCraft Launcher's agents setting
 
 - **ArtCraft Launcher shows its agents setting.** With ArtCraft Launcher
