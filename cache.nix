@@ -11,6 +11,9 @@
 {
   nix.settings = {
     substituters = [ "https://kcanady21.github.io/gimbal-cache" ];
-    trusted-public-keys = [ "gimbal-cache-1:Cv6bhaw0wigQQqO3dXMwYGQBtMh85MQkjiawevjOkmU=" ];
+    # gimbal-cache-2 since Dec 10, 2026: gimbal-cache-1's secret half was
+    # lost with the old Ubuntu install, so nothing could be signed with it.
+    # The secret half lives in ~/.local/share/gimbal-cache/ on Kyle's desktop.
+    trusted-public-keys = [ "gimbal-cache-2:tq6X24WIMabShSYOVR7Bj9f+w2kDiVwRuMbEssrH0lk=" ];
   };
 }

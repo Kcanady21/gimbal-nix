@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Faster updates again
+
+- **Gimbal's own apps download ready-made again.** Since early December,
+  every update built Gimbal Files, Gimbal Text, Gimage, the session and the
+  Mango desktop on your computer, which is slow, especially on a laptop.
+  After this update they download like everything else. This update itself
+  still builds them once.
+
 ## Dec 10, 2026 · Gimbal Files 0.3.0
+
+Gimbal OS f810947.
 
 - **Split view tiles have their own title bar.** Each tile is one outlined
   frame with its folder's name and a small ✕ along its top, like Gimbal
