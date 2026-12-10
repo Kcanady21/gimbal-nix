@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Files 0.3.3
+
+- **The administrator password prompt says what it's for.** When Gimbal
+  Files needs your password to delete, take over or copy files that belong
+  to another user, the prompt now says so in plain words instead of showing
+  a long program path.
+
 ## Dec 10, 2026 · Gimbal Files 0.3.2
+
+Gimbal OS b5205cd.
 
 - **Administrator jobs ask for your password once.** Delete as Administrator,
   Make Mine and Copy as Administrator (offered when a big job hits files you
