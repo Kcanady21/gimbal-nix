@@ -47,6 +47,19 @@ let
   appimages = apps.appimages or [ ];
   debIds = map (d: d.id) (apps.debs or [ ]);
   clashingAppimages = lib.filter (a: builtins.elem a.id debIds) appimages;
+  # ArtCraft Launcher's Settings › AI agents (and its apps' connection to
+  # AI apps over MCP) is hidden behind ArtCraft's `AI-MCP` feature flag,
+  # which its .debs leave off; the flag is read only from
+  # ~/.config/ArtCraft/flags.toml or CRAFT_FLAGS. Kyle, Dec 10: the setting
+  # shows by default, and its switch ("Let AI agents use Craft apps") stays
+  # off until the person turns it on.
+  artcraftInstalled = builtins.elem "artcraft-launcher" debIds;
+  artcraftFlags = pkgs.writeText "artcraft-flags.toml" ''
+    # Gimbal OS: shows ArtCraft Launcher's Settings > AI agents. Its switch
+    # stays off until you turn it on. Set this to false to hide the setting.
+    [flags]
+    "AI-MCP" = true
+  '';
 
   known = import ./lib/deb-nixpkgs.nix;
   commands = import ./lib/install-commands.nix;
@@ -188,6 +201,19 @@ in
   systemd.tmpfiles.rules =
     map (n: "L+ /usr/bin/${n} - - - - /run/current-system/sw/bin/${n}") bridgedPrograms
     ++ map (n: "r /usr/bin/${n}") (lib.subtractLists bridgedPrograms allBridgePrograms);
+
+  # While ArtCraft Launcher is installed, each person gets the flags file
+  # above if they have none. An existing file (their own, or this one with
+  # the flag set to false) is never changed. A deleted one comes back at the
+  # next switch.
+  home-manager.sharedModules = lib.optional artcraftInstalled ({ config, lib, ... }: {
+    home.activation.seedArtcraftFlags = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      flags="${config.xdg.configHome}/ArtCraft/flags.toml"
+      if [[ ! -e "$flags" && ! -L "$flags" ]]; then
+        run ${pkgs.coreutils}/bin/install -D -m 0644 ${artcraftFlags} "$flags"
+      fi
+    '';
+  });
 
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
 

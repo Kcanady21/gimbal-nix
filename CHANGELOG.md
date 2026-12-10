@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · ArtCraft Launcher's agents setting
+
+- **ArtCraft Launcher shows its agents setting.** With ArtCraft Launcher
+  installed, its Settings now include the page that lets apps such as Claude
+  reach Wordcraft and the other Craft apps. ArtCraft ships that page hidden;
+  Gimbal shows it. Its switch stays off until you turn it on.
+
 ## Dec 10, 2026 · Gimbal Files 0.3.1
+
+Gimbal OS 89e54f4.
 
 - **Word documents open in their app.** Double-clicking a .docx (or an
   .xlsx, .odt, .epub and similar) opened it like a folder full of odd files.
