@@ -1,0 +1,18 @@
+{
+  "widget": {
+    "tooltip": "Exit node"
+  },
+  "panel": {
+    "heading": "Exit node",
+    "loading": "Reading Tailscale…",
+    "not_connected": "Tailscale isn't connected. Turn it on in Settings → Network.",
+    "off": "Turn off",
+    "devices": "Your devices",
+    "mullvad": "Mullvad",
+    "hint": "Click a country to use its fastest server.",
+    "finding": "Finding the fastest server in {country}…",
+    "switching": "Changing the exit node…",
+    "failed": "Tailscale didn't change the exit node.",
+    "more": "More choices…"
+  }
+}

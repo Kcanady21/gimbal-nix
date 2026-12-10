@@ -2,7 +2,8 @@
 let
   # Placeholder wallpaper shared with the boot menu (base.nix).
   wallpaper = import ./wallpaper.nix { inherit pkgs; };
-  # Gimbal's own Noctalia plugins (Gimbal Displays, Gimbal Layouts). The
+  # Gimbal's own Noctalia plugins (Gimbal Displays, Gimbal Layouts, Gimbal
+  # Exit Node, M35: turned on from Gimbal Manager, not by default). The
   # Mango Displays and Mango Layouts forks left in Handoff 14: Gimbal
   # Manager's Displays and Windows settings replaced them.
   plugins = builtins.path { path = ./noctalia/plugins; name = "gimbal-noctalia-plugins"; };

@@ -93,6 +93,14 @@ type = "kyle/gimbal-layouts:btn"
 [widget.displays]
 type = "kyle/gimbal-displays:btn"
 
+# Tailscale's exit node by region and country (M35). Not in a lane or in
+# [plugins] enabled by default: Gimbal Manager's Settings → Network →
+# Tailscale → "Show on the top bar" adds it with `noctalia msg` (a person's
+# own Noctalia settings replace these lists, so a default here wouldn't
+# reach everyone). The lane needs this name: "exit-node" alone is unknown.
+[widget.exit-node]
+type = "kyle/gimbal-exit-node:btn"
+
 # Idle: dim for 30 s, then the action. Noctalia starts the fade at `timeout`
 # and runs the action after it, so screen-off's timeout is 270 s (5 min total)
 # and sleep's is 870 s (15 min total). Moving the pointer during the fade

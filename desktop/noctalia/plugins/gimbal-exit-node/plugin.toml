@@ -1,0 +1,30 @@
+# Gimbal's exit-node tile (M35, gimbal-manager-prompts/M35-exit-node-picker.md):
+# shows whether Tailscale sends this computer's traffic through an exit node;
+# its panel picks one by region and country, a country choosing its fastest
+# Mullvad server. Gimbal Manager's Settings → Network → Tailscale → "Show on
+# the top bar" puts it on the bar and takes it off (through `noctalia msg`).
+# Everything it knows comes from `gimbal-manager --exit-node …`.
+
+id = "kyle/gimbal-exit-node"
+name = "Gimbal Exit Node"
+version = "1.0.0"
+plugin_api = 43
+author = "kyle"
+license = "GPL-3.0-or-later"
+dependencies = ["gimbal-manager"]
+tags = ["bar", "panel"]
+icon = "globe"
+description = "Picks Tailscale's exit node by region and country; a country uses its fastest Mullvad server."
+
+[[widget]]
+id = "btn"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 440
+height = 560
+placement = "attached"
+position = "auto"
+open_near_click = true
