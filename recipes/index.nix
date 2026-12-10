@@ -160,6 +160,28 @@
     flathub = "io.github.ilya_zlobintsev.LACT";
   };
 
+  r = {
+    name = "R";
+    summary = "R, set up so installing packages works as on any computer: install.packages() finds the compilers and the libraries packages need, and RStudio uses the same R.";
+    changes = [
+      "Install R and the compilers packages need"
+      "Add the libraries a package needs when you install it, just for you"
+      "Point RStudio at this R"
+    ];
+    links = [ "cloud.r-project.org/bin/linux" ];
+    packages = [ "r-base" "r-base-core" "r-base-dev" "r-recommended" ];
+    covers = [
+      "cloud.r-project.org/bin/linux"
+      "marutter_pubkey"
+      "cran_ubuntu_key"
+      "cran-ubuntu"
+      "cran40"
+      "r-project.list"
+      "R CMD javareconf"
+    ];
+    distro = "ubuntu";
+  };
+
   syncthing = {
     name = "Syncthing";
     summary = "Keeps folders in step between your devices. Gimbal runs Syncthing as you, with its page at http://127.0.0.1:8384, and opens its ports on home networks only.";

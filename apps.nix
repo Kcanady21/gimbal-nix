@@ -29,13 +29,18 @@
 # its search uses (share/gimbal/nixpkgs-packages.json, lib/nixpkgs-packages.nix),
 # and makes Gimbal Manager the app that opens .deb files, AppImages and
 # .flatpakref files.
-{ config, lib, pkgs, appsFile ? null, ... }:
+{ config, lib, pkgs, rPkgs, gimbalR, appsFile ? null, ... }:
 let
   apps =
     if appsFile != null && builtins.pathExists appsFile
     then builtins.fromJSON (builtins.readFile appsFile)
     else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
+  # RStudio runs R in its own process, so it's built from R's own package
+  # set, with Gimbal's R (HANDOFF-16: one snapshot for R's whole world).
+  rWorld = [ "rstudio" ];
+  rDebApp = rPkgs.callPackage ./lib/deb-app.nix { inherit gimbalR; };
+  debAppFor = d: if builtins.elem d.id rWorld then rDebApp else debApp;
   # Apps run through Gimbal's apt bridge (M30), and their bridged programs:
   # the installed ones, and all on the list.
   aptBridge = import ./lib/apt-bridge.nix;
@@ -79,9 +84,12 @@ let
     "wireshark" "tailscale" "syncthing" "flatpak" "gamemode" "lact"
     "ollama" "ollama-vulkan" "ollama-rocm" "ollama-cuda"
   ];
-  chosen = apps.nixpkgs or [ ];
   recipes = import ./recipes/index.nix;
   chosenRecipes = apps.recipes or [ ];
+  # The R recipe's R takes the place of NixOS's plain R (the welcome's
+  # before HANDOFF-16), which can't compile packages with libraries.
+  rRecipeOn = lib.any (r: r.id == "r" && (r.users or [ ]) != [ ]) chosenRecipes;
+  chosen = lib.filter (n: !(rRecipeOn && n.attr == "R")) (apps.nixpkgs or [ ]);
   unknownRecipes = lib.filter (r: !(recipes ? ${r.id})) chosenRecipes;
   knownRecipes = lib.filter (r: recipes ? ${r.id} && (r.users or [ ]) != [ ]) chosenRecipes;
 
@@ -218,7 +226,7 @@ in
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
 
   environment.systemPackages =
-    map (d: debApp (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
+    map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
     ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
     ++ lib.filter (p: p != null) (map (n: attrOf n.attr) chosenSearched)

@@ -1,0 +1,4 @@
+## Gimbal OS (HANDOFF-16): R packages from the person's R profile are the
+## site library. The rest of the setup is in bin/R and Rprofile.site.
+R_LIBS_SITE=${HOME}/.local/state/gimbal-r/profile/library
+GIMBAL_R_PROFILE=${HOME}/.local/state/gimbal-r/profile

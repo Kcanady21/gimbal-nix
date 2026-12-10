@@ -1,0 +1,12 @@
+## Gimbal OS (HANDOFF-16): headers and libraries come from the person's R
+## profile, a fixed path. Compiled packages record that path (rpath), never
+## the /nix/store folder of a library, so they keep finding their libraries
+## by name (libxml2.so.16) when the profile moves to newer ones, as on
+## Ubuntu.
+GIMBAL_R_PROFILE = $(HOME)/.local/state/gimbal-r/profile
+CPPFLAGS += -I$(GIMBAL_R_PROFILE)/include
+LDFLAGS += -L$(GIMBAL_R_PROFILE)/lib -Wl,-rpath,$(GIMBAL_R_PROFILE)/lib
+## Nix's linker would add the /nix/store folder of every library it links
+## (the profile's are links into the store); those folders go away once
+## the profile moves on and old versions are collected.
+export NIX_DONT_SET_RPATH_x86_64_unknown_linux_gnu = 1

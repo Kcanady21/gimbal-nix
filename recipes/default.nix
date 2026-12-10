@@ -7,6 +7,7 @@
     ./mullvad-vpn.nix
     ./ollama.nix
     ./proton-vpn.nix
+    ./r.nix
     ./steam.nix
     ./syncthing.nix
     ./tailscale.nix

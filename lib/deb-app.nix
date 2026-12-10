@@ -21,17 +21,20 @@
 # Desktop does here); desktop files and /usr/bin and /opt programs get
 # wrappers in $out/bin; desktop entries point at those wrappers.
 { lib, pkgs, stdenv, dpkg, autoPatchelfHook, makeWrapper
-, wrapGAppsHook3, buildFHSEnv, appimageTools, writeShellScript, xdg-utils }:
+, wrapGAppsHook3, buildFHSEnv, appimageTools, writeShellScript, xdg-utils
+# Gimbal's R (packages/gimbal-r), for RStudio: apps.nix builds RStudio with
+# R's own package set and passes it (HANDOFF-16).
+, gimbalR ? null }:
 app:
 let
   depMap = import ./deb-depends.nix pkgs;
   fromDepends = lib.concatMap (d: depMap.${d} or [ ]) (app.depends or [ ])
-    ++ ((import ./deb-extra-libs.nix pkgs).${app.id} or [ ]);
+    ++ ((import ./deb-extra-libs.nix { inherit pkgs gimbalR; }).${app.id} or [ ]);
   # Settings a vendor's program needs to find things that live elsewhere on
   # NixOS (lib/deb-extra-env.nix), given to every wrapper it gets.
   extraEnv = lib.concatStringsSep " " (lib.mapAttrsToList
     (name: value: "--set-default ${lib.escapeShellArg name} ${lib.escapeShellArg value}")
-    ((import ./deb-extra-env.nix pkgs).${app.id} or { }));
+    ((import ./deb-extra-env.nix { inherit pkgs gimbalR; }).${app.id} or { }));
 
   inherit (import ./desktop-libs.nix pkgs) libs runtimeLibs;
 

@@ -4,6 +4,12 @@
   # To refresh Mesa and Linux firmware, run `nix flake update nixpkgs-unstable`,
   # then deploy the new system generation.
   inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # R's own snapshot (HANDOFF-16): R, its Nix-built packages, the
+  # compilers and the libraries in each person's R profile all come from it,
+  # never from the base above (two versions of a library in one R process
+  # break it). It tracks the newest nixpkgs, apart from the rest of Gimbal
+  # OS: the weekly check moves it alone with `nix flake update nixpkgs-r`.
+  inputs.nixpkgs-r.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   inputs.home-manager = {
     # TODO: When release-26.11 exists, switch to it, run nix flake update home-manager, and redeploy.
     url = "github:nix-community/home-manager";
@@ -58,10 +64,16 @@
     url = "github:Kcanady21/gimbal-manager/v0.42.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
+      # R's world (HANDOFF-16): one snapshot for R and everything it loads.
+      rPkgs = nixpkgs-r.legacyPackages.${system};
+      gimbalR = rPkgs.callPackage ./packages/gimbal-r {
+        nixpkgsSource = nixpkgs-r.outPath;
+        nixpkgsRev = nixpkgs-r.rev;
+      };
       # The installer records one of these keys in the generated flake.nix.
       frameworkModules = import ./hardware-profiles.nix { nixosHardware = nixos-hardware; };
       # The installer ISO records the commit it was built from. A dirty tree
@@ -103,6 +115,8 @@
         nixpkgs-packages = nixpkgs.legacyPackages.${system}.callPackage ./lib/nixpkgs-packages.nix { } nixpkgs.rev;
       };
       desktopModules = [
+        # R's snapshot and Gimbal's R, for recipes/r.nix and RStudio (apps.nix).
+        { _module.args = { inherit rPkgs gimbalR; }; }
         ./encryption.nix
         ./base.nix
         ({ lib, ... }: {
@@ -292,6 +306,8 @@
 
       packages.${system} = {
         installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
+        # R as the R recipe installs it (HANDOFF-16): nix build .#gimbal-r
+        gimbal-r = gimbalR;
         # cache/build-cache.sh builds these.
         gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
           (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) gimbalApps);
@@ -311,6 +327,14 @@
         #   nix build .#checks.x86_64-linux.home-snapshots
         home-snapshots = import ./checks/home-snapshots.nix {
           pkgs = nixpkgs.legacyPackages.${system};
+        };
+
+        # HANDOFF-16: the R recipe on an installed system, and Gimbal's R
+        # compiling and loading a package against an R profile. Run with
+        #   nix build .#checks.x86_64-linux.r-recipe
+        r-recipe = import ./checks/r-recipe.nix {
+          inherit rPkgs gimbalR;
+          installed = self.lib.mkInstalledSystem ./checks/r-recipe/machine.nix;
         };
 
         # The snapshot tool's unit tests (they run in its build).

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "debs": [
+    {
+      "id": "rstudio",
+      "version": "2026.09.1-401",
+      "maintainer": "Posit Software, PBC <support@posit.co>",
+      "summary": "RStudio",
+      "file": "rstudio-2026.09.1-401-amd64.deb",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 1,
+      "url": "https://rstudio.org/download/latest/stable/desktop/jammy/rstudio-latest-amd64.deb",
+      "depends": [ "libssl-dev", "libclang-dev" ],
+      "mode": "patch"
+    }
+  ],
+  "nixpkgs": [ { "attr": "R", "name": "R", "version": "", "insteadOf": "", "pname": "R" } ],
+  "recipes": [ { "id": "r", "name": "R", "users": [ "gimbal" ], "insteadOf": "" } ],
+  "translated": []
+}
