@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Files 0.3.0
+
+- **Split view tiles have their own title bar.** Each tile is one outlined
+  frame with its folder's name and a small ✕ along its top, like Gimbal
+  Text, so tiles get a little more room. Middle-click a title bar to close
+  that tab.
+- **As many columns as you like.** Use the + beside a split, or Add Column
+  on a tile's or a group's right-click menu. When the columns would get
+  narrower than three files across, the split scrolls sideways instead.
+- **Move tiles between columns** from a tile's right-click menu or with
+  Ctrl+Alt+Shift and the arrow keys. Dropping a tile in the gap between two
+  columns, or past the last one, makes a new column. Ctrl+Alt+Page Up and
+  Page Down move between tiles.
+- **Resize columns by dragging the line between them**; the columns after
+  it move along. Double-click the line to make them equal again.
+- **Choose the gap between tiles** in ☰ → View → Pane gap, from none to
+  48 px. At 0 the tiles share one line. The new default is a little
+  tighter than before.
+
 ## Dec 10, 2026 · Gimbal Manager 0.40.4
+
+Gimbal OS 9b9318f.
 
 - **One set of window buttons.** Opening a drive in Settings → Drives, or
   an earlier system in Settings → History, showed a second row of
