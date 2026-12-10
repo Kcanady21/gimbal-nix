@@ -64,6 +64,9 @@ in
     python3
     # No wdisplays (Handoff 14): only the Mango Displays plugin used it;
     # Settings → Displays arranges screens.
+    # wl-copy / wl-paste: terminal programs (gh, Neovim, git helpers) use
+    # them to reach the clipboard on Wayland.
+    wl-clipboard
     wl-mirror
     wlr-randr
   ];
