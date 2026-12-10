@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.40.2
+
+- **Arranging screens is steadier.** In Settings → Displays, dragging a
+  screen no longer makes the whole picture grow and shrink, and the screen
+  snaps to the edges of your other screens as you move it, so it lands
+  exactly where you see it.
+
 ## Dec 10, 2026 · Gimbal Manager 0.40.1
+
+Gimbal OS df5c6b5.
 
 - **Signing in to Tailscale works as expected.** In Settings → Network,
   Sign in… now brings your browser forward with Tailscale's sign-in page.
