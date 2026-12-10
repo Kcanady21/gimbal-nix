@@ -1,34 +1,49 @@
 --!nonstrict
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Gimbal's exit-node tile (M35 EN7): a globe while an exit node is in use, a
--- crossed-out globe while it isn't, the place in the tooltip. Hidden while
--- Tailscale isn't installed or connected. Left click opens the panel; right
--- click opens Gimbal Manager's full list (cities, the local network).
+-- Gimbal's exit-node tile (M35 EN7): one icon in the theme's accent colour
+-- while an exit node is in use, another in grey while none is (both picked
+-- in Noctalia's settings for this tile; a globe and a crossed-out globe by
+-- default), the place in the tooltip. Hidden while Tailscale isn't
+-- installed or connected. Left click opens the panel; right click opens
+-- Gimbal Manager's full list (cities, the local network).
 
-barWidget.setGlyph("globe-off")
+local ON_COLOR = "primary"
+local OFF_COLOR = "on_surface_variant"
+
+local function glyph(key, fallback)
+  local g = noctalia.getConfig(key)
+  if type(g) == "string" and g ~= "" then
+    return g
+  end
+  return fallback
+end
+
+local function show(on)
+  if on then
+    barWidget.setGlyph(glyph("glyph_on", "globe"))
+    barWidget.setGlyphColor(ON_COLOR)
+  else
+    barWidget.setGlyph(glyph("glyph_off", "globe-off"))
+    barWidget.setGlyphColor(OFF_COLOR)
+  end
+end
+
+show(false)
 barWidget.setTooltip(noctalia.tr("widget.tooltip"))
 barWidget.setVisible(false)
-
-local function hide()
-  barWidget.setVisible(false)
-end
 
 function update()
   noctalia.setUpdateInterval(5000)
   noctalia.runAsync("gimbal-manager --exit-node status", function(result)
     if result == nil or result.exitCode ~= 0 then
-      return hide()
+      return barWidget.setVisible(false)
     end
     local ok, s = pcall(noctalia.json.decode, result.stdout)
     if not ok or type(s) ~= "table" or s.running ~= true then
-      return hide()
+      return barWidget.setVisible(false)
     end
     barWidget.setVisible(true)
-    if type(s.current) == "table" then
-      barWidget.setGlyph("globe")
-    else
-      barWidget.setGlyph("globe-off")
-    end
+    show(type(s.current) == "table")
     if type(s.words) == "string" then
       barWidget.setTooltip(s.words)
     end

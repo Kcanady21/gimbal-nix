@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · The exit-node icon
+
+- **Choose the exit-node icon.** The exit node's icon on the top bar can
+  be changed in Noctalia's settings for that icon: one for while an exit
+  node is on and one for while it's off (a ghost, for example).
+- **On is coloured, off is grey.** The icon takes your theme's accent
+  colour while an exit node is on, and turns grey while none is.
+
 ## Dec 10, 2026 · Gimbal Manager 0.41.0
+
+Gimbal OS 3f81ae2.
 
 - **Pick an exit node by country.** Settings → Network → Tailscale → Exit
   node now lists Mullvad's servers by region and country. Click a country

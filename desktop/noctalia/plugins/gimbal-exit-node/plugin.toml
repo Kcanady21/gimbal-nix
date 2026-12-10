@@ -20,6 +20,20 @@ description = "Picks Tailscale's exit node by region and country; a country uses
 id = "btn"
 entry = "widget.luau"
 
+  # The icons, picked in Noctalia's settings for this tile (the colour
+  # isn't: the theme's accent while on, grey while off).
+  [[widget.setting]]
+  key = "glyph_on"
+  type = "glyph"
+  label_key = "settings.glyph_on.label"
+  default = "globe"
+
+  [[widget.setting]]
+  key = "glyph_off"
+  type = "glyph"
+  label_key = "settings.glyph_off.label"
+  default = "globe-off"
+
 [[panel]]
 id = "panel"
 entry = "panel.luau"

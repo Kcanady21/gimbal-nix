@@ -16,5 +16,13 @@
     "more": "More choices…",
     "by_state": "{country} by state",
     "anywhere": "Fastest anywhere in the {country}"
+  },
+  "settings": {
+    "glyph_on": {
+      "label": "Icon while an exit node is on"
+    },
+    "glyph_off": {
+      "label": "Icon while no exit node is on"
+    }
   }
 }
