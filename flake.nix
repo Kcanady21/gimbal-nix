@@ -114,6 +114,15 @@
         # package list, so machines download 3 MB instead of building it.
         nixpkgs-packages = nixpkgs.legacyPackages.${system}.callPackage ./lib/nixpkgs-packages.nix { } nixpkgs.rev;
       };
+      # Also built from source for installed systems and kept in the Gimbal
+      # package cache, but not put on the installer ISO: Gimbal's R
+      # (HANDOFF-16) is only there for people who turn R on. The cache holds
+      # only what cache.nixos.org lacks from it: its pak (about 70 s to build
+      # otherwise), the bridge, the R package index and the wrappers, never
+      # R itself. Refresh the cache after a release that moves `nixpkgs-r`.
+      gimbalCacheOnly = {
+        gimbal-r = gimbalR;
+      };
       desktopModules = [
         # R's snapshot and Gimbal's R, for recipes/r.nix and RStudio (apps.nix).
         { _module.args = { inherit rPkgs gimbalR; }; }
@@ -310,7 +319,7 @@
         gimbal-r = gimbalR;
         # cache/build-cache.sh builds these.
         gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
-          (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) gimbalApps);
+          (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) (gimbalApps // gimbalCacheOnly));
       };
 
       checks.${system} = {
