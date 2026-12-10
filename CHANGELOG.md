@@ -3,7 +3,30 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Files 0.3.1
+
+- **Word documents open in their app.** Double-clicking a .docx (or an
+  .xlsx, .odt, .epub and similar) opened it like a folder full of odd files.
+  Now it opens in its app, such as Wordcraft. To look inside one on purpose,
+  right-click it and choose Browse Contents.
+- **A percentage beside the progress bar.** Copies, moves, deletes and the
+  rest show how far along they are, next to the bar.
+- **Drive bars keep up.** The space bars in the sidebar update while a copy
+  or move runs, when it finishes, and every 30 seconds, instead of only after
+  reopening Gimbal Files.
+- **Files you aren't allowed to touch are found first.** A big delete, move
+  or copy now checks for files that belong to another user (such as root)
+  before it starts, instead of failing partway through. Gimbal Files says
+  which files and offers a way on: make them yours, copy or delete them as
+  administrator (your password is asked for), or skip them. Nothing changes
+  until you choose.
+- **Errors name the file.** When something can't be read, the message says
+  which file and who it belongs to, and it stays on the status line until you
+  click it.
+
 ## Dec 10, 2026 · Gimbal Manager 0.40.5
+
+Gimbal OS abb4b36.
 
 - **Gimbal Manager's ✕ always closes it.** After closing Gimbal Manager
   and opening it again, the ✕ in its corner sometimes did nothing, and the
