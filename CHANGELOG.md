@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.41.0
+
+- **Pick an exit node by country.** Settings → Network → Tailscale → Exit
+  node now lists Mullvad's servers by region and country. Click a country
+  and Gimbal times a few of its servers and uses the fastest one for you.
+  You can still choose a single city.
+- **The USA by state.** The USA opens its states instead of connecting
+  straight away: pick a state for its fastest server, or "Fastest anywhere
+  in the USA".
+- **When the servers can't be timed,** Gimbal uses the city nearest you,
+  judged from how quickly Tailscale's own relays answer. It never uses
+  location services.
+- **Your exit node on the top bar.** Turn on "Show on the top bar" under
+  Tailscale for a globe on the bar: crossed out while no exit node is on.
+  Click it to pick a country or state, or to turn the exit node off.
+
 ## Dec 10, 2026 · Gimbal Files 0.3.3
+
+Gimbal OS 16464e2.
 
 - **The administrator password prompt says what it's for.** When Gimbal
   Files needs your password to delete, take over or copy files that belong
