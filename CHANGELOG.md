@@ -3,7 +3,20 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.45.0
+
+- **Updates check they'll fit first.** Before getting the next Gimbal OS
+  ready overnight, or when you press Update now, Gimbal works out how much
+  room this update needs and checks your drive has it. Before, it asked
+  for a fixed 10 GB, which some updates outgrow.
+- **Not enough room? Library says so** in plain words: how much the update
+  needs and how much you have, with **Free up space…**, which opens
+  Settings → Storage. The message goes away as soon as there's room. The
+  Saturday reminder says so too.
+
 ## Dec 10, 2026 · Fingerprint first
+
+Gimbal OS 6ba37e6.
 
 - **Your fingerprint comes first** for `sudo` and when an app asks for
   your password: touch the reader and it's done. With no finger, the
