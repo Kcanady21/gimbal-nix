@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 11, 2026 · Gimbal Manager 0.46.1
+
+- **A game controller no longer stops overnight updates.** Gimbal gets the
+  next update ready at night only when the computer is plugged in. A
+  connected controller, mouse or headset with its own battery made a
+  desktop look like a laptop on battery, so it skipped. Now only the
+  computer's own battery counts.
+
 ## Dec 10, 2026 · Gimbal Manager 0.46.0
+
+Gimbal OS 2dfba4f.
 
 - **Hermes Agent installs without getting stuck.** Its installer used to
   wait at the end for an answer you couldn't see. Now it finishes on its
