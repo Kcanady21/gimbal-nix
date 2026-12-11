@@ -3,7 +3,27 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal Manager 0.46.0
+
+- **Hermes Agent installs without getting stuck.** Its installer used to
+  wait at the end for an answer you couldn't see. Now it finishes on its
+  own, and Hermes asks its setup questions the first time you open it.
+- **Hermes's desktop app, or just the terminal.** In the welcome's apps,
+  Hermes has a choice: **Desktop app** (the default, opened from your apps
+  like any other) or **Terminal only** (the `hermes` command). Building the
+  desktop app takes a few minutes.
+- **Stopping an installer is clear.** Stop asks first, and an install that
+  didn't finish says "Nothing on your computer has changed." with just two
+  buttons: **Don't install** or **Try again**. The welcome says the same.
+- **Installer logs say where it stopped.** The saved log now keeps the
+  questions the installer asked and your answers, and for a stopped
+  install, what was still running.
+- **Shorter install summaries.** The summary lists only the commands you'd
+  type, with one line for the rest of the program's own helpers.
+
 ## Dec 10, 2026 · Gimbal Manager 0.45.0
+
+Gimbal OS 1f87a90.
 
 - **Updates check they'll fit first.** Before getting the next Gimbal OS
   ready overnight, or when you press Update now, Gimbal works out how much
