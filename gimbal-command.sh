@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # `gimbal`: short commands for updating an installed Gimbal OS (Kyle, Dec 3).
 #
+# `install`, `remove`, `search`, `list` and `try` (M39) are Gimbal Manager's:
+# `gimbal-manager --apps` uses the Store's own search, its choice of kind and
+# gimbald, so what they install shows in the Library and updates with the
+# rest. They're handed over untouched.
+#
 # `update`, `apply` and `back` (H1) ask gimbald through gimbal-client
 # (gimbal-manager, P5e): gimbald runs the rebuild, one change at a time, and puts the lock
 # back when an update fails; polkit asks for the password. `snapshots` still
@@ -27,6 +32,22 @@ Commands:
   back NUMBER
            Go back to that system (a number from back --list)
   status   Show which Gimbal OS this computer runs, and whether a newer one exists
+  install NAME
+           Install an app or a command-line tool: anything in NixOS's
+           packages (uv, ripgrep, gimp…), Gimbal's set-ups or Flathub. It
+           goes into Gimbal OS and the Library, like the Store's Install
+  install FILE | LINK
+           Install a .deb or an AppImage you downloaded, or its link
+  install NAME --flatpak | --nixos
+           Pick which kind, when an app comes as both
+  remove NAME
+           Remove something installed with gimbal install or the Store
+  search WORDS
+           Look for apps and tools, as the Store would (--json for scripts)
+  list     Show what's installed through Gimbal (--json for scripts)
+  try NAME Use a NixOS package in this terminal without installing it;
+           try NAME -- ARGS runs it once with ARGS
+           (install and remove ask first; -y says yes)
   snapshots
            Show your home folder's snapshots: their space, what's left out of
            them, and anything unusual the daily check found
@@ -38,8 +59,8 @@ Commands:
            confirm
   help     Show this help
 
-update, apply, back, snapshots exclude FOLDER and snapshots free ask for your
-password.
+update, apply, back, install, remove, snapshots exclude FOLDER and
+snapshots free ask for your password.
 EOF
 }
 
@@ -175,6 +196,7 @@ case ${1:-help} in
     cmd_back "$@"
     ;;
   status) cmd_status ;;
+  install | remove | search | list | try) exec gimbal-manager --apps "$@" ;;
   snapshots)
     shift
     cmd_snapshots "$@"
