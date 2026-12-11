@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Project Maya, Zen 1.26b and Gimbal Manager 0.44.0
+
+- **Project Maya** is in the welcome and the Store. It runs very large
+  language models on your own AMD graphics cards, with its own dashboard.
+- **You choose where Maya's models go.** Before anything installs, Gimbal
+  asks which drive should hold them. It lists each drive's speed and free
+  space, and greys out drives that are too slow or too full. Maya's own
+  setup then opens in a terminal with that folder filled in.
+- **Move models…** on Maya's page in the Store moves the models to
+  another drive later and updates Maya to match.
+- **Zen 1.26b.** Zen was held at 1.24.3b. New spaces now stay when the
+  tabs are on the right; before, a new space vanished the first time you
+  switched away from it. Zen now comes from Zen's own Linux download and
+  plays H.264 and AAC video with FFmpeg 9. Your profile, tabs and spaces
+  carry over.
+
 ## Dec 10, 2026 · Gimbal OS
+
+Gimbal OS 2816091.
 
 - **Claude Desktop restarts into its new version.** After Claude updated,
   restarting it from inside the app (its Restart button, or the restart an
@@ -11,11 +29,6 @@ new and the welcome show this file; each release adds its own section.
   said an update was available again. A restart now opens the version
   that's installed. This works from the first restart after Claude has
   been opened fresh once on this update.
-- **Zen 1.26b.** Zen was held at 1.24.3b. New spaces now stay when the
-  tabs are on the right; before, a new space vanished the first time you
-  switched away from it. Zen now comes from Zen's own Linux download and
-  plays H.264 and AAC video with FFmpeg 9. Your profile, tabs and spaces
-  carry over.
 
 ## Dec 10, 2026 · R that just works, and Gimbal Manager 0.43.0
 
