@@ -113,11 +113,9 @@ in
     services.udev.packages = [ pkgs.brightnessctl ];
 
     # ---------------------------------------------------------------- L4 --
-    # Try the password immediately. Submitting an empty password falls
-    # through to fingerprint authentication.
+    # sudo and polkit prompts: fingerprint first (NixOS's own order; Kyle,
+    # Dec 10, 2026). Without a finger, the password prompt follows.
     services.fprintd.enable = true;
-    security.pam.services.sudo = passwordFirst "sudo";
-    security.pam.services.polkit-1 = passwordFirst "polkit-1";
     # Noctalia authenticates the lock screen through "login".
     security.pam.services.login = passwordFirst "login" // { fprintAuth = true; };
     security.pam.services.greetd.fprintAuth = false;

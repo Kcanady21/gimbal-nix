@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Fingerprint first
+
+- **Your fingerprint comes first** for `sudo` and when an app asks for
+  your password: touch the reader and it's done. With no finger, the
+  password prompt follows. Before, the password came first and you had to
+  press Enter on an empty password to use your finger. The lock screen
+  already took either one, and the login screen still needs your password
+  (it unlocks your keyring).
+
 ## Dec 10, 2026 · Weekly updates
+
+Gimbal OS 550b4e3.
 
 - **NixOS 26.11.1731** (was 26.11 beta 392): the latest bug and security
   fixes for the whole system.
