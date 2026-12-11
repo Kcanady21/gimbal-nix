@@ -3,7 +3,23 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 11, 2026 · Gimbal Manager 0.47.0
+
+- **Install from the terminal: `gimbal install NAME`.** Any app or tool
+  from NixOS's packages (uv, ripgrep, GIMP…), Gimbal's set-ups or Flathub,
+  installed the same way the Store does it: it shows in the Library,
+  updates with Gimbal OS and can be undone in History. It asks first;
+  `-y` says yes. It also takes a .deb or an AppImage you downloaded, or
+  its link.
+- **`gimbal remove`, `gimbal search` and `gimbal list`** do what the
+  Store and the Library do, from the terminal.
+- **Try something without installing it: `gimbal try NAME`.** You get a
+  terminal where it works until you type `exit`, and nothing is
+  installed. `gimbal try NAME -- ARGS` runs it once.
+
 ## Dec 11, 2026 · Gimbal Manager 0.46.1
+
+Gimbal OS e28e923.
 
 - **A game controller no longer stops overnight updates.** Gimbal gets the
   next update ready at night only when the computer is plugged in. A
