@@ -100,7 +100,7 @@ finish() {
     elif [ -n "$commit" ]; then
       echo "**Committed, not pushed (--no-push):** \`$commit\` on \`$branch\`."
     else
-      echo "**Nothing new this week.** Everything is already current (\`${stable:0:7}\`)."
+      echo "**Nothing to publish this week.** No new releases upstream since stable \`${stable:0:7}\`. (This is about what Gimbal OS publishes, not about whether this computer is up to date.)"
     fi
     echo
     if [ ${#moved[@]} -gt 0 ]; then
@@ -118,21 +118,26 @@ finish() {
     echo "Log: \`$log\`"
   } > "$report"
   echo "report: $report"
-  local title body
+  # Titles say "publishing" so they can't be read as this computer's own
+  # update status (Kyle, Dec 11, 2026: "nothing new" looked like "your
+  # computer is up to date" while it was a release behind). A stop needs
+  # Kyle, so it stays until it's dismissed.
+  local title body urgency=normal
   if [ ${#blocking[@]} -gt 0 ]; then
-    title="Gimbal OS weekly update: stopped"
+    urgency=critical
+    title="Gimbal OS publishing: stopped"
     body="Nothing was published. ${blocking[0]}. Report: os-weekly/$run_id.md"
   elif [ "$pushed" = yes ]; then
-    title="Gimbal OS weekly update: published"
+    title="Gimbal OS publishing: published"
     body="stable is $commit. ${#moved[@]} things moved. Report: os-weekly/$run_id.md"
   elif [ -n "$commit" ]; then
-    title="Gimbal OS weekly update: committed (not pushed)"
+    title="Gimbal OS publishing: committed (not pushed)"
     body="$commit on $branch. Report: os-weekly/$run_id.md"
   else
-    title="Gimbal OS weekly update: nothing new"
-    body="Everything is already current. Report: os-weekly/$run_id.md"
+    title="Gimbal OS publishing: nothing to publish"
+    body="No new releases upstream since stable ${stable:0:7}. Report: os-weekly/$run_id.md"
   fi
-  notify-send --app-name="Gimbal OS" "$title" "$body" 2>/dev/null || true
+  notify-send --app-name="Gimbal OS publishing" --urgency="$urgency" "$title" "$body" 2>/dev/null || true
   echo "$title: $body"
 }
 stop() { blocking+=("$1"); finish; exit 1; }
