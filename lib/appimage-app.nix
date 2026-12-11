@@ -1,6 +1,6 @@
 # Turns one apps.json `appimages` entry (an AppImage imported by Gimbal
 # Manager through gimbald) into a package (gimbal-manager-prompts/
-# P5a-appimages.md, B3, B4). The generic form of packages/zen.nix.
+# P5a-appimages.md, B3, B4).
 #
 # The AppImage is already in the Nix store: gimbald added it with
 # `nix-store --add-fixed sha256` under `app.file` and keeps it with a GC

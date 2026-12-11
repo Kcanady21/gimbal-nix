@@ -11,6 +11,11 @@ new and the welcome show this file; each release adds its own section.
   said an update was available again. A restart now opens the version
   that's installed. This works from the first restart after Claude has
   been opened fresh once on this update.
+- **Zen 1.26b.** Zen was held at 1.24.3b. New spaces now stay when the
+  tabs are on the right; before, a new space vanished the first time you
+  switched away from it. Zen now comes from Zen's own Linux download and
+  plays H.264 and AAC video with FFmpeg 9. Your profile, tabs and spaces
+  carry over.
 
 ## Dec 10, 2026 · R that just works, and Gimbal Manager 0.43.0
 
