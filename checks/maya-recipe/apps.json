@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "debs": [],
+  "nixpkgs": [],
+  "recipes": [ { "id": "maya", "name": "Project Maya", "users": [ "gimbal" ], "insteadOf": "" } ],
+  "translated": []
+}

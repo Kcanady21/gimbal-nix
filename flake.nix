@@ -346,6 +346,15 @@
           installed = self.lib.mkInstalledSystem ./checks/r-recipe/machine.nix;
         };
 
+        # HANDOFF-17: the Project Maya recipe on and off, the ROCm root Maya
+        # builds against, and gimbal-maya's folder rules and move. Run with
+        #   nix build .#checks.x86_64-linux.maya-recipe
+        maya-recipe = import ./checks/maya-recipe.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          installed = self.lib.mkInstalledSystem ./checks/maya-recipe/machine.nix;
+          plain = self.lib.mkInstalledSystem ./cache/reference.nix;
+        };
+
         # HANDOFF-16 Phase 2: the install bridge's unit tests.
         #   nix build .#checks.x86_64-linux.gimbalr
         gimbalr = import ./checks/gimbalr.nix { inherit rPkgs gimbalR; };

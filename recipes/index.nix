@@ -132,6 +132,28 @@
     distro = "ubuntu";
   };
 
+  # HANDOFF-17. Maya's own setup (./maya.sh) runs after the rebuild, through
+  # gimbal-maya, with the models folder the person chose; its clone and
+  # build stay in the person's home folder. AMD graphics cards only for now.
+  maya = {
+    name = "Project Maya";
+    summary = "Runs big AI models on your own AMD graphics cards, with a dashboard in your browser and an API on this computer. You choose the drive its models go on.";
+    changes = [
+      "Install the tools Maya builds itself with"
+      "Let Maya keep its models in memory while it runs"
+      "Ask where its models go, then run Maya's own setup in a terminal"
+    ];
+    links = [ "github.com/mw00/project-maya" ];
+    packages = [ ];
+    covers = [
+      "github.com/mw00/project-maya"
+      "maya.sh --setup"
+      "setup.sh --setup"
+      "99-maya-memlock"
+    ];
+    distro = "ubuntu";
+  };
+
   tailscale = {
     name = "Tailscale";
     summary = "A private network between your devices. Gimbal turns on the Tailscale service and makes you its operator, so tailscale up works without sudo.";

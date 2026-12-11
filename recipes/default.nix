@@ -4,6 +4,7 @@
   imports = [
     ./docker.nix
     ./lact.nix
+    ./maya.nix
     ./mullvad-vpn.nix
     ./ollama.nix
     ./proton-vpn.nix

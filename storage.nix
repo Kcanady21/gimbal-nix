@@ -24,6 +24,10 @@ let
       "Documents/Strata/models"
       ".local/share/strata"
       ".hermes"
+      # Project Maya (HANDOFF-17): gimbal-maya makes these subvolumes when
+      # it creates them; folders made by hand are suggested here.
+      "Maya-models"
+      ".local/share/gimbal-maya"
     ];
   };
 in
