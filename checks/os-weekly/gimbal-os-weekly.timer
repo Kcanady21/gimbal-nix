@@ -1,0 +1,12 @@
+# Fridays at 03:00, a day before users' Saturday 06:00 update notification;
+# if the computer was off (or Kyle wasn't logged in), at the next start of
+# his session instead.
+[Unit]
+Description=Gimbal OS weekly update, Fridays 03:00
+
+[Timer]
+OnCalendar=Fri *-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

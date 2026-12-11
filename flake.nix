@@ -1,8 +1,11 @@
 {
   description = "Gimbal OS on NixOS";
+  # NixOS's package set. The weekly update (checks/os-weekly/run.sh,
+  # Fridays) moves it to the newest nixos-26.11 channel release, together
+  # with nixpkgs-unstable, home-manager, nixos-hardware and Zen, and
+  # publishes when every check passes.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  # To refresh Mesa and Linux firmware, run `nix flake update nixpkgs-unstable`,
-  # then deploy the new system generation.
+  # Mesa and Linux firmware (moved by the weekly update too).
   inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
   # R's own snapshot (HANDOFF-16): R, its Nix-built packages, the
   # compilers and the libraries in each person's R profile all come from it,
@@ -11,8 +14,8 @@
   # OS: the weekly check moves it alone with `nix flake update nixpkgs-r`.
   inputs.nixpkgs-r.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   inputs.home-manager = {
-    # TODO: When release-26.11 exists, switch to it, run nix flake update home-manager, and redeploy.
-    url = "github:nix-community/home-manager";
+    # Home Manager's branch for NixOS 26.11 (master follows unstable).
+    url = "github:nix-community/home-manager/release-26.11";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.mango = {
