@@ -21,9 +21,9 @@
 nixpkgsRev:
 let
   release = {
-    name = "nixos-26.11beta392.8ce6465c7afa";
-    rev = "8ce6465c7afa9179ae4f6d785e1f06dc1a5a6862";
-    sha256 = "de60ef42c199fd47fa2491277befa864bb0798a7078f88f568b76668ca482b08";
+    name = "nixos-26.11.1731.4d32be5ef474";
+    rev = "4d32be5ef474bfdd57d7074c70e61e1f029b62af";
+    sha256 = "db8ee1e38ad5e36b06fbc4bcf98f4618994efe7007791123187006137a014d5f";
   };
   reduce = builtins.toFile "reduce-packages.jq" ''
     .packages

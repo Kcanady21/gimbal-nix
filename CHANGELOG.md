@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Weekly updates
+
+- **NixOS 26.11.1731** (was 26.11 beta 392): the latest bug and security
+  fixes for the whole system.
+- New versions: **Linux 7.3.8** (was 7.3.6), **PipeWire 1.6.12** (was
+  1.6.11).
+
 ## Dec 10, 2026 · Project Maya, Zen 1.26b and Gimbal Manager 0.44.0
+
+Gimbal OS c146597.
 
 - **Project Maya** is in the welcome and the Store. It runs very large
   language models on your own AMD graphics cards, with its own dashboard.
