@@ -3,7 +3,7 @@
 #
 # 1. A system with the recipe on (checks/maya-recipe/) installs gimbal-maya,
 #    has the user service for the recipe's user only, and gives that user
-#    (and no one else) an unlimited locked-memory limit through PAM, in the
+#    (and no one else) a 100 GiB locked-memory limit through PAM, in the
 #    user manager's PAM stack too. The reference machine without the recipe
 #    has none of it.
 # 2. The ROCm root Maya builds against has what maya.py looks for: clang++
@@ -21,7 +21,7 @@ let
   gimbalMaya = pkgs.callPackage ../packages/gimbal-maya { };
   outs = cfg: map (p: p.outPath or "") cfg.environment.systemPackages;
   isMaya = p: lib.hasPrefix "gimbal-maya" (p.name or "");
-  memlockFor = cfg: lib.filter (l: l.item == "memlock" && l.value == "unlimited") cfg.security.pam.loginLimits;
+  memlockFor = cfg: lib.filter (l: l.item == "memlock" && l.domain == "gimbal") cfg.security.pam.loginLimits;
   systemdUserPam = cfg.security.pam.services.systemd-user.text or "";
   facts = {
     "the recipe installs gimbal-maya" = lib.any isMaya cfg.environment.systemPackages;
@@ -31,8 +31,11 @@ let
       (cfg.systemd.user.services.gimbal-maya.unitConfig.ConditionUser or [ ]) == [ "|gimbal" ];
     "the user service doesn't start at login" =
       (cfg.systemd.user.services.gimbal-maya.wantedBy or [ ]) == [ ];
-    "memlock is unlimited for the recipe's user only" =
-      map (l: l.domain) (memlockFor cfg) == [ "gimbal" ];
+    "memlock is 100 GiB for the recipe's user" =
+      map (l: "${l.type} ${toString l.value}") (memlockFor cfg) == [ "- 104857600" ];
+    "no one else gets Maya's memlock" =
+      !(lib.any (l: l.item == "memlock" && toString l.value == "104857600" && l.domain != "gimbal")
+        cfg.security.pam.loginLimits);
     "the user manager's PAM stack applies the limits" =
       lib.hasInfix "pam_limits.so" systemdUserPam;
     "without the recipe nothing of Maya is installed" =

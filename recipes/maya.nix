@@ -6,12 +6,15 @@
 #
 # What the system needs, checked on Kyle's desktop Dec 10, 2026:
 # - the environment and the command (everything Maya builds with);
-# - a locked-memory limit with no ceiling for the recipe's users: Maya's
-#   engines lock (mlock) the experts they copy into RAM (Maya's docs:
-#   SETTINGS.md "Locked-memory limit", DOCKER.md `--ulimit memlock=-1`), and
-#   Gimbal's default is 8 MiB. Through PAM, so it reaches the user manager
-#   (systemd-user's PAM stack has pam_limits) and every terminal; only these
-#   users get it. It's a ceiling: nothing is locked unless a program asks.
+# - a locked-memory limit of 100 GiB for the recipe's users: Maya's engines
+#   lock (mlock) the experts they copy into RAM (Maya's docs: SETTINGS.md
+#   "Locked-memory limit", DOCKER.md `--ulimit memlock=-1`), and Gimbal's
+#   default is 8 MiB. Maya suggests no limit; 100 GiB is what Kyle's Maya ran
+#   with on his old system (Nov 21) and keeps a runaway program from locking
+#   all of a 128 GB computer's memory (Kyle, Dec 10). Through PAM, so it
+#   reaches the user manager (systemd-user's PAM stack has pam_limits) and
+#   every terminal; only these users get it. It's a ceiling: nothing is
+#   locked unless a program asks.
 # - nothing for systemd-oomd: gimbal-session monitors the user manager at
 #   50% memory pressure (S2). Maya runs in its own service, so a kill there
 #   ends Maya, not the session; left as it is until a real load shows a
@@ -21,6 +24,8 @@
 { config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.maya.users;
+  # pam_limits counts memlock in KiB: 100 GiB.
+  memlockKiB = 100 * 1024 * 1024;
   gimbalMaya = pkgs.callPackage ../packages/gimbal-maya { };
 in
 {
@@ -37,7 +42,7 @@ in
       domain = u;
       type = "-";
       item = "memlock";
-      value = "unlimited";
+      value = toString memlockKiB;
     }) users;
 
     # Started by `gimbal-maya start` / `open` (the app launcher's Maya),

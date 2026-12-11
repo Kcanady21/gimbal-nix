@@ -356,8 +356,10 @@ cmd_status() {
   local lim
   lim=$(systemctl --user show -p LimitMEMLOCK --value "$unit" 2>/dev/null || :)
   case "$lim" in
+    # The recipe's 100 GiB (or more).
     infinity|"") ;;
-    *) echo "Warning: Maya can keep only $((lim / 1048576)) MB of a model locked in memory so far. Restart the computer once after Maya's recipe is installed." ;;
+    *[!0-9]*) ;;
+    *) [ "$lim" -ge 107374182400 ] || echo "Warning: Maya can keep only $((lim / 1048576)) MB of a model locked in memory so far. Restart the computer once after Maya's recipe is installed." ;;
   esac
 }
 
