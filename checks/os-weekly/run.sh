@@ -260,10 +260,11 @@ done
 # ---------------------------------------------------------------- versions
 step "What changed, in plain words"
 versions() {
-  nix eval --json --expr "
+  nix eval --impure --json --expr "
     let f = builtins.getFlake \"path:$1\";
         c = f.nixosConfigurations.gimbal-vm.config;
-        zen = (import $1/checks/os-weekly/update-attrs.nix { }).zen;
+        pkgs = import f.inputs.nixpkgs { system = \"x86_64-linux\"; config.allowUnfree = true; };
+        zen = pkgs.callPackage (f + \"/packages/zen.nix\") { };
     in {
       Linux = c.boot.kernelPackages.kernel.version;
       Mesa = c.hardware.graphics.package.version;
@@ -295,14 +296,14 @@ body_start = after.lstrip("\n")
 if not body_start.startswith("Gimbal OS "):
     rest = f"{first}\n\nGimbal OS {base}.\n\n{body_start}"
 bullets = []
+import textwrap
+wrap = lambda line: "\n  ".join(textwrap.wrap(line, 74))
 if rel_new != rel_old:
-    bullets.append(f"- **NixOS {rel_new}** (was {rel_old}): this week's bug and security fixes\n  for the whole system.")
+    bullets.append(wrap(f"- **NixOS {rel_new}** (was {rel_old}): the latest bug and security fixes for the whole system."))
 else:
     bullets.append("- **Bug and security fixes** for the whole system from NixOS.")
 if changes:
-    line = f"- New versions: {changes}."
-    import textwrap
-    bullets.append("\n  ".join(textwrap.wrap(line, 74)))
+    bullets.append(wrap(f"- New versions: {changes}."))
 section = title + "\n\n" + "\n".join(bullets) + "\n\n"
 open(path, "w").write(head + "\n" + section + rest)
 EOF
