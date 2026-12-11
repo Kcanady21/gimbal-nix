@@ -14,6 +14,8 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 10, 2026 · R that just works, and Gimbal Manager 0.43.0
 
+Gimbal OS 7404ea0.
+
 - **R installs packages as on any computer.** Tick R in the welcome or the
   Store. Then `install.packages()`, `pacman::p_load()`, remotes, devtools
   and renv work as written, and your scripts don't change between Gimbal
