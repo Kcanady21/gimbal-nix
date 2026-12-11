@@ -35,6 +35,7 @@ stdenv.mkDerivation {
   postFixup = ''
     makeWrapper "$out/lib/claude-desktop/claude-desktop" "$out/bin/claude-desktop" \
       "''${gappsWrapperArgs[@]}" --prefix PATH : "${xdg-utils}/bin"
+    ${(import ../lib/deb-extra-fixup.nix { inherit stdenv; }).claude-desktop}
   '';
   dontStrip = true;
 }

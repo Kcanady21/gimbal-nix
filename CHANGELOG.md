@@ -3,6 +3,15 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 10, 2026 · Gimbal OS
+
+- **Claude Desktop restarts into its new version.** After Claude updated,
+  restarting it from inside the app (its Restart button, or the restart an
+  update or setting asks for) brought back the old version, which then
+  said an update was available again. A restart now opens the version
+  that's installed. This works from the first restart after Claude has
+  been opened fresh once on this update.
+
 ## Dec 10, 2026 · R that just works, and Gimbal Manager 0.43.0
 
 - **R installs packages as on any computer.** Tick R in the welcome or the

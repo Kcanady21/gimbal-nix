@@ -35,6 +35,8 @@ let
   extraEnv = lib.concatStringsSep " " (lib.mapAttrsToList
     (name: value: "--set-default ${lib.escapeShellArg name} ${lib.escapeShellArg value}")
     ((import ./deb-extra-env.nix { inherit pkgs gimbalR; }).${app.id} or { }));
+  # Changes after wrapping, by package name (lib/deb-extra-fixup.nix).
+  extraFixup = (import ./deb-extra-fixup.nix { inherit stdenv; }).${app.id} or "";
 
   inherit (import ./desktop-libs.nix pkgs) libs runtimeLibs;
 
@@ -434,6 +436,7 @@ let
       fi
       ${desktopFix "launcher"}
       ${bridgeWrap}
+      ${extraFixup}
     '';
   };
 
