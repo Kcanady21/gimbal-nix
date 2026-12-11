@@ -13,10 +13,16 @@ pkgs.testers.nixosTest {
   nodes.machine = { lib, pkgs, ... }: {
     imports = [ ../storage.nix ../gimbal-command.nix ];
 
-    # The two options storage.nix and gimbal-command.nix read from other
-    # Gimbal modules.
+    # The options storage.nix and gimbal-command.nix read from other Gimbal
+    # modules. gimbal-command.nix names Gimbal Manager's package (for
+    # gimbal-client, since P5e); this test only drives snapshots, so an
+    # empty stand-in will do.
     options.gimbal.user = lib.mkOption { type = lib.types.str; };
     options.gimbal.live = lib.mkOption { type = lib.types.bool; default = false; };
+    options.services.gimbald.package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.emptyDirectory;
+    };
 
     config = {
       gimbal.user = "kyle";
