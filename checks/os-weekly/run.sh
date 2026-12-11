@@ -39,8 +39,10 @@ prompts=${GIMBAL_PROMPTS:-$(cd -- "$repo/../gimbal-nix-prompts" && pwd)}
 state=${XDG_STATE_HOME:-$HOME/.local/state}/gimbal-os-weekly
 wt=$state/worktree
 day=$(date +%F)
-work=/tmp/gimbal-os-weekly/$day
-report=$prompts/os-weekly/$day.md
+# One folder and one report per run (a second run the same day keeps the first).
+run_id=$(date +%F-%H%M)
+work=/tmp/gimbal-os-weekly/$run_id
+report=$prompts/os-weekly/$run_id.md
 branch=os-weekly
 channel=https://channels.nixos.org/nixos-26.11
 key=${GIMBAL_CACHE_KEY:-$HOME/.local/share/gimbal-cache/gimbal-cache-2.sec}
@@ -119,16 +121,16 @@ finish() {
   local title body
   if [ ${#blocking[@]} -gt 0 ]; then
     title="Gimbal OS weekly update: stopped"
-    body="Nothing was published. ${blocking[0]}. Report: os-weekly/$day.md"
+    body="Nothing was published. ${blocking[0]}. Report: os-weekly/$run_id.md"
   elif [ "$pushed" = yes ]; then
     title="Gimbal OS weekly update: published"
-    body="stable is $commit. ${#moved[@]} things moved. Report: os-weekly/$day.md"
+    body="stable is $commit. ${#moved[@]} things moved. Report: os-weekly/$run_id.md"
   elif [ -n "$commit" ]; then
     title="Gimbal OS weekly update: committed (not pushed)"
-    body="$commit on $branch. Report: os-weekly/$day.md"
+    body="$commit on $branch. Report: os-weekly/$run_id.md"
   else
     title="Gimbal OS weekly update: nothing new"
-    body="Everything is already current. Report: os-weekly/$day.md"
+    body="Everything is already current. Report: os-weekly/$run_id.md"
   fi
   notify-send --app-name="Gimbal OS" "$title" "$body" 2>/dev/null || true
   echo "$title: $body"
