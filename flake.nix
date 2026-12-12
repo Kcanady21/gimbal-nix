@@ -19,7 +19,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.mango = {
-    url = "github:Kcanady21/mango/local/side-gaps";
+    url = "github:Kcanady21/mango/local/no-child-caps";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };

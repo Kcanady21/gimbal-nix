@@ -25,6 +25,24 @@ in
       powerOnBoot = true;
     };
 
+    # Handoff 19: Bluetooth speakers and headphones stay connected for 10
+    # minutes of silence. WirePlumber suspends a silent output after 5 s by
+    # default; for Bluetooth that suspend is a handshake some speakers never
+    # answer, and the audio then stays dead until a reconnect. A paused video
+    # was enough. Every bluez_output.* node (A2DP and headset modes) waits
+    # 600 s instead; other outputs keep the default. WirePlumber 0.5 names
+    # the node in scripts/monitors/bluez/name-node.lua before it applies
+    # monitor.bluez.rules, and scripts/node/suspend-node.lua reads this
+    # property per node.
+    services.pipewire.wireplumber.extraConfig."51-gimbal-bluetooth-suspend" = {
+      "monitor.bluez.rules" = [
+        {
+          matches = [ { "node.name" = "~bluez_output.*"; } ];
+          actions.update-props."session.suspend-timeout-seconds" = 600;
+        }
+      ];
+    };
+
     # Battery / power. power-profiles-daemon, not TLP. On a laptop with a
     # working hibernation swap, a critically low battery hibernates instead
     # of the upower default of HybridSleep.

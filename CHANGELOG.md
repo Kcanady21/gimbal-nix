@@ -3,6 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · A smoother desktop, and Bluetooth audio that stays on
+
+- **The desktop now draws ahead of heavy GPU work such as local AI
+  models.** While a model read a long prompt on the graphics card your
+  screens use, the desktop and videos could stutter. The desktop now gets
+  the card first. Log out and back in after updating.
+- **Bluetooth speakers and headphones now stay connected for 10 minutes of
+  silence.** A paused video was enough for some speakers to go quiet until
+  you reconnected them. Now a silent Bluetooth speaker or headset is left
+  alone for 10 minutes before it rests.
+
 ## Dec 11, 2026 · Gimbal Manager 0.47.0
 
 - **Install from the terminal: `gimbal install NAME`.** Any app or tool

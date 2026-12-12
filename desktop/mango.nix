@@ -5,12 +5,29 @@ let
   # the package on the live ISO too.
   gimbalManager = config.services.gimbald.package;
   keyboard = config.gimbal.keyboard;
+  # Handoff 19: Mango starts through a capability wrapper (below). The
+  # wrapper clears glibc's "unsafe" variables before it starts Mango, so
+  # Mango and everything it starts directly (Noctalia, Xwayland, key-binding
+  # apps) would lose the system's LD_LIBRARY_PATH (/etc/sane-libs, scanner
+  # drivers) and TZDIR (time-zone names). Hand back the ones the system sets;
+  # Mango's env= lines apply to its children, not to Mango itself. Apps the
+  # launcher starts come through the systemd user manager and never lost them.
+  # A value with $ is left out: Mango's env= doesn't expand variables.
+  wrapperStripped = [ "LD_LIBRARY_PATH" "TZDIR" "TMPDIR" "LOCPATH" "NLSPATH" "GCONV_PATH" ];
+  sessionVars = config.environment.sessionVariables;
+  envValue = v: if builtins.isList v then lib.concatStringsSep ":" (map toString v) else toString v;
+  restoredEnv = lib.concatMapStrings
+    (name: lib.optionalString
+      (sessionVars ? ${name} && !(lib.hasInfix "$" (envValue sessionVars.${name})))
+      "env=${name},${envValue sessionVars.${name}}\n")
+    wrapperStripped;
   # Keep the layout in one place: keyboard.nix owns it, Mango reads it here.
   xkbRules =
     "xkb_rules_layout=${keyboard.layout}\n"
     + lib.optionalString (keyboard.variant != "") "xkb_rules_variant=${keyboard.variant}\n";
   mangoConfig = lib.replaceStrings [ "#KEYBOARD_LAYOUT#" ] [ xkbRules ]
     (builtins.readFile ./mango/config.conf)
+    + lib.optionalString (restoredEnv != "") ("\n" + restoredEnv)
     # The live USB: Gimbal Installer writes the layout chosen on its Keyboard
     # page here. Mango reloads its config whenever one of its files changes
     # (the display plugin's monitors.conf, Noctalia's colours), and a reload
@@ -50,6 +67,23 @@ in
   # in-session fallback (design section 7.2) is the safety net instead. The
   # package, portals and mango portal config below all stay.
   programs.mango.addLoginEntry = false;
+
+  # Handoff 19: the desktop draws ahead of heavy GPU work. Mango's renderer
+  # asks for a high-priority GPU context; amdgpu grants one only to a process
+  # with CAP_SYS_NICE, and a user service can't be given capabilities. So Mango
+  # starts through a wrapper, the way NixOS's Plasma 6 module starts
+  # kwin_wayland. The wrapper puts the capability in the ambient set; Mango
+  # (Kyle's fork, local/no-child-caps) clears that set at startup, so nothing
+  # it starts inherits it.
+  security.wrappers.mango = {
+    owner = "root";
+    group = "root";
+    capabilities = "cap_sys_nice+ep";
+    source = "${mangoPackage}/bin/mango";
+  };
+  # A normal login starts the wrapper; the fallback stays the plain binary,
+  # so a missing or broken wrapper still logs in (gimbal-session R3).
+  gimbal.session.compositorPath = "${config.security.wrapperDir}/mango";
   # The fork module supplies the GTK and wlr portals, with wlr selected for ScreenCast.
   services.pipewire = {
     enable = true;

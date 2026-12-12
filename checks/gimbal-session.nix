@@ -3,7 +3,8 @@
 # Boots a Gimbal configuration, autologs in through greetd's initial_session
 # into `gimbal-session start`, and checks readiness, app scopes, teardown, the
 # stale-display fix (R1), the readiness fallback (R2), the bad-compositor-path
-# rule (R3) and the single session entry (R5). Mango runs on wlroots' headless
+# rule (R3), the single session entry (R5) and Handoff 19's capability
+# wrapper (Mango has CAP_SYS_NICE, what it starts doesn't). Mango runs on wlroots' headless
 # backend with Mesa's llvmpipe, because the test VM has no GLES display.
 { pkgs, gimbalSessionPkg, gimbalSessionModule, mangoPkg, ... }:
 
@@ -47,6 +48,12 @@ let
     fallback.path = ${mangoPkg}/bin/mango
   '';
 
+  # Handoff 19: Mango's config in the test VM starts one child, which records
+  # its own capability sets.
+  childProbeConfig = pkgs.writeText "mango-child-probe.conf" ''
+    exec_once=${pkgs.gnugrep}/bin/grep ^Cap /proc/self/status > /tmp/mango-child-caps
+  '';
+
   # R3: both are bad, so there is nothing safe to fall back to.
   bothBrokenConfig = pkgs.writeText "gimbal-session-both-broken-config" ''
     compositor.path = /nonexistent/gimbal-test-mango
@@ -68,6 +75,19 @@ pkgs.testers.nixosTest {
     gimbal.session.enable = true;
     gimbal.session.compositor = mangoPkg;
     gimbal.session.package = gimbalSessionPkg;
+    # Handoff 19: the same wrapper as desktop/mango.nix.
+    security.wrappers.mango = {
+      owner = "root";
+      group = "root";
+      capabilities = "cap_sys_nice+ep";
+      source = "${mangoPkg}/bin/mango";
+    };
+    gimbal.session.compositorPath = "${config.security.wrapperDir}/mango";
+    systemd.tmpfiles.rules = [
+      "d /home/kyle/.config 0755 kyle users -"
+      "d /home/kyle/.config/mango 0755 kyle users -"
+      "L+ /home/kyle/.config/mango/config.conf - - - - ${childProbeConfig}"
+    ];
 
     users.users.kyle = {
       isNormalUser = true;
@@ -131,6 +151,17 @@ pkgs.testers.nixosTest {
             "XDG_STATE_HOME=/home/kyle/.local/state "
             "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd
         )
+
+    def caps(text):
+        """The Cap* lines of a /proc/<pid>/status, as integers."""
+        out = {}
+        for line in text.splitlines():
+            name, _, value = line.partition(":")
+            if name.startswith("Cap"):
+                out[name] = int(value.strip(), 16)
+        return out
+
+    CAP_SYS_NICE = 1 << 23
 
     def terminate_session():
         sid = machine.succeed(
@@ -202,6 +233,31 @@ pkgs.testers.nixosTest {
             as_kyle("systemctl --user show gimbal-mango.service -p ManagedOOMPreference")
             + " | grep -q avoid"
         )
+
+    with subtest("H19: Mango runs through the wrapper with CAP_SYS_NICE; its children don't"):
+        machine.succeed(
+            "grep -qxF 'compositor.path = /run/wrappers/bin/mango' /etc/gimbal-session/config"
+        )
+        machine.succeed(
+            "grep -qxF 'fallback.path = ${mangoPkg}/bin/mango' /etc/gimbal-session/config"
+        )
+        machine.succeed(f"grep -qF 'compositor argv: /run/wrappers/bin/mango ' {start_log}")
+        pid = machine.succeed(
+            as_kyle("systemctl --user show gimbal-mango.service -p MainPID --value")
+        ).strip()
+        assert pid and pid != "0", pid
+        exe = machine.succeed(f"readlink /proc/{pid}/exe").strip()
+        assert exe == "${mangoPkg}/bin/mango", exe
+        mango_caps = caps(machine.succeed(f"cat /proc/{pid}/status"))
+        print(f"H19 mango {exe}: " + ", ".join(f"{k}={v:016x}" for k, v in mango_caps.items()))
+        assert mango_caps["CapEff"] & CAP_SYS_NICE, mango_caps
+        assert mango_caps["CapPrm"] & CAP_SYS_NICE, mango_caps
+        assert mango_caps["CapAmb"] == 0, mango_caps
+        machine.wait_until_succeeds("test -s /tmp/mango-child-caps", timeout=30)
+        child_caps = caps(machine.succeed("cat /tmp/mango-child-caps"))
+        print("H19 mango's child: " + ", ".join(f"{k}={v:016x}" for k, v in child_caps.items()))
+        for name in ("CapEff", "CapPrm", "CapAmb"):
+            assert child_caps[name] == 0, child_caps
 
     with subtest("app -- lands in its own scope under app.slice"):
         machine.succeed(
@@ -316,6 +372,13 @@ pkgs.testers.nixosTest {
         machine.succeed(f"grep -q 'falling back to' {start_log}")
         machine.succeed(f"test -f {state_dir}/fallback")
         machine.wait_until_succeeds("pgrep -u kyle -x mango >/dev/null", timeout=60)
+        # Handoff 19: the fallback is the plain store binary, not the wrapper.
+        fallback_pid = machine.succeed("pgrep -u kyle -x mango").split()[0]
+        exe = machine.succeed(f"readlink /proc/{fallback_pid}/exe").strip()
+        assert exe == "${mangoPkg}/bin/mango", exe
+        fallback_caps = caps(machine.succeed(f"cat /proc/{fallback_pid}/status"))
+        print(f"H19 fallback {exe}: CapEff={fallback_caps['CapEff']:016x}")
+        assert fallback_caps["CapEff"] == 0, fallback_caps
         active = machine.succeed(
             as_kyle(
                 "systemctl --user list-units --no-legend --state=active "
