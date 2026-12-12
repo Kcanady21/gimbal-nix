@@ -3,7 +3,20 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · A new window keeps focus
+
+- **An app you just opened no longer loses focus to the window behind it.**
+  If the mouse was resting on another window, such as a maximized browser,
+  the slightest nudge used to hand focus back to that window and could
+  bring it to the front. Now a window you open, switch to with the
+  keyboard, or that asks for attention keeps focus until the pointer
+  actually moves onto another window. Closing a window and nudging the
+  mouse still focuses the window under the pointer, as before. Log out
+  and back in after updating.
+
 ## Dec 12, 2026 · A smoother desktop, and Bluetooth audio that stays on
+
+Gimbal OS 7ad82f1.
 
 - **The desktop now draws ahead of heavy GPU work such as local AI
   models.** While a model read a long prompt on the graphics card your
