@@ -199,11 +199,11 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1797097599,
-        "narHash": "sha256-nhJEGkmjOVngcADU992+UVyGr/9LhWbjOdRux9CpVCo=",
+        "lastModified": 1797100564,
+        "narHash": "sha256-0prITp84ifZMKFeQiA6xWqnShhJiXla4WCNRB7D0RqA=",
         "owner": "Kcanady21",
         "repo": "mango",
-        "rev": "4cfd3815d153b0a39c6e33d1e4eddcf108ec94e9",
+        "rev": "ae8b34e4c95086591205d576f1d9af8c6eae9b79",
         "type": "github"
       },
       "original": {

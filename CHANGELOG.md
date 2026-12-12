@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Windows stay where you put them
+
+- **Moving the mouse no longer pulls windows to the front.** On the way to
+  a window you picked from the dock, the mouse can cross other windows.
+  When the dock's label or any menu closed, the window you happened to be
+  over jumped in front. Now windows only come forward when you click them,
+  open them or switch to them.
+- **A maximized window stays maximized when you open or pick another
+  app.** The new or picked window simply comes to the front. In the tiling
+  layouts a maximized window still steps aside if it would otherwise hide
+  the window you picked.
+- Log out and back in after updating.
+
 ## Dec 12, 2026 · A new window keeps focus
+
+Gimbal OS 3ba01cd.
 
 - **An app you just opened no longer loses focus to the window behind it.**
   If the mouse was resting on another window, such as a maximized browser,
