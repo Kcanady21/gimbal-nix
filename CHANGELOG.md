@@ -3,6 +3,20 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Project Maya follows its latest release
+
+- **Maya is no longer held at v1.2.11.** It follows its developer's
+  published releases: a new setup gets the latest one, and `gimbal-maya
+  update` brings it to the latest (only forward, never back to an older one).
+- **A running Maya updates itself.** `gimbal-maya update` asks Maya to finish
+  the answer it's writing, update, and start again on the new release. Gimbal
+  never stops Maya to update it. A stopped Maya is updated in place and
+  rebuilds its engine the next time it starts (a few minutes).
+- Maya's own Update button in its dashboard keeps working; it and Gimbal now
+  agree on the same latest release.
+- `gimbal-maya status` says which release is installed and which is the
+  latest; `gimbal-maya latest` prints the latest.
+
 ## Dec 12, 2026 · Squeezed windows grow back
 
 - **A window that got squeezed takes its space back.** If a half-screen

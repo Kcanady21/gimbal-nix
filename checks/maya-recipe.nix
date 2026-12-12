@@ -13,6 +13,13 @@
 #    (GIMBAL_MAYA_ENV records the command) and no network: the models folder
 #    rules, setup's settings and Maya's command line, and a move that
 #    rewrites the configs' paths (and only whole paths).
+# 4. Following Maya's latest release (HANDOFF-20), against a fake upstream:
+#    a git repo with tagged releases (file://) and a releases/latest answer
+#    (file://). Setup clones the latest, shallow; status says installed vs
+#    latest; update fast-forwards a stopped Maya and never goes backwards or
+#    over changes made by hand; a running Maya is asked to update itself,
+#    checked against a fake Maya server that records the requests (Maya's
+#    own POST /api/update; --if-idle only when /status says it's idle).
 { pkgs, installed, plain }:
 let
   inherit (pkgs) lib;
@@ -47,7 +54,7 @@ let
   rocm = gimbalMaya.rocm;
 in
 assert lib.assertMsg (failed == [ ]) "Maya recipe: ${lib.concatStringsSep "; " failed}";
-pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
+pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkgs.python3 ]; } ''
   set -euo pipefail
 
   echo "== the ROCm root (maya.py hip_clang and its HIP checks)"
@@ -65,6 +72,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state
   mkdir -p $HOME
   GM=${gimbalMaya}/bin/gimbal-maya
+  # (`! cmd` and `a && b` don't stop the script under set -e: this does.)
+  fails() { if "$@"; then echo "expected to fail: $*"; exit 1; fi; }
   # The environment's stand-in: records what Maya would run.
   cat > $TMPDIR/fake-env <<'SH'
   #!/bin/sh
@@ -74,8 +83,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   export GIMBAL_MAYA_ENV=$TMPDIR/fake-env
   export GIMBAL_MAYA_MIN_FREE_GB=0
 
-  ! $GM where
-  $GM --help | grep -q "gimbal-maya setup --models DIR"
+  fails $GM where
+  grep -q "gimbal-maya setup --models DIR" <<< "$($GM --help)"
   test -f ${gimbalMaya}/share/applications/maya.desktop
   grep -qx "Exec=gimbal-maya open" ${gimbalMaya}/share/applications/maya.desktop
   $GM check --models "$HOME/Maya-models"
@@ -92,12 +101,59 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   msg=$(GIMBAL_MAYA_MIN_FREE_GB=999999999 $GM setup --here --models '~/Maya-models' 2>&1) && exit 1
   echo "$msg" | grep -q "Maya's models need at least 999999999 GB"
 
-  echo "-- setup: the folder, the settings and Maya's own setup"
-  mkdir -p $XDG_DATA_HOME/gimbal-maya/project-maya/.git
+  echo "== a fake upstream: Maya's releases as git tags, and GitHub's releases/latest as a file"
+  export GIT_AUTHOR_NAME=maya GIT_AUTHOR_EMAIL=maya@example.invalid
+  export GIT_COMMITTER_NAME=maya GIT_COMMITTER_EMAIL=maya@example.invalid
+  up=$TMPDIR/upstream
+  git init -q -b main $up
+  release() {
+    echo "$1" > $up/VERSION
+    printf 'print("maya %s")\n' "$1" > $up/maya.py
+    git -C $up add -A
+    git -C $up commit -qm "Release v$1"
+    if [ "''${2:-}" = annotated ]; then git -C $up tag -a -m "v$1" "v$1"; else git -C $up tag "v$1"; fi
+  }
+  release 1.2.11
+  release 1.2.12 annotated
+  release 1.2.13 annotated
+  rel=$TMPDIR/releases-latest.json
+  latest() {
+    jq -n --arg t "$1" '{tag_name: $t, prerelease: false,
+      body: "# Project Maya \($t)\n\n**Faster starts** for `everyone`.\n\nMore notes."}' > $rel
+  }
+  latest v1.2.12
+  export GIMBAL_MAYA_REPO=file://$up GIMBAL_MAYA_RELEASES_URL=file://$rel
+  # Nothing answers here: Maya counts as stopped unless a check says so.
+  export GIMBAL_MAYA_URL=http://127.0.0.1:9
+  clone=$XDG_DATA_HOME/gimbal-maya/project-maya
+  conf=$XDG_CONFIG_HOME/gimbal-maya/settings.json
+  maya_log=$XDG_STATE_HOME/gimbal-maya/log
+  [ "$($GM latest)" = v1.2.12 ]
+
+  echo "-- latest failing: setup stops with the reason, never a fixed tag"
+  msg=$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/missing.json $GM setup --here --models '~/Maya-models' 2>&1 < /dev/null) && exit 1
+  echo "$msg"
+  echo "$msg" | grep -qF "Maya's latest release couldn't be found: GitHub couldn't be reached"
+  [ ! -e $clone ]
+  [ ! -e $clone.partial ]
+  echo '{"tag_name": "nightly"}' > $TMPDIR/nightly.json
+  msg=$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/nightly.json $GM setup --here --models '~/Maya-models' 2>&1 < /dev/null) && exit 1
+  echo "$msg" | grep -qF "the latest release's tag isn't a version (nightly)"
+  [ ! -e $clone ]
+  msg=$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/nightly.json $GM latest 2>&1) && exit 1
+  echo "$msg" | grep -qF "isn't a version (nightly)"
+  fails $GM update 2>/dev/null
+  [ "$($GM update 2>&1 || :)" = "gimbal-maya: Maya isn't set up yet: run gimbal-maya setup." ]
+
+  echo "-- setup: the latest release (shallow), the folder, the settings and Maya's own setup"
   $GM setup --here --models '~/Maya-models' < /dev/null
+  [ "$(git -C $clone describe --tags --exact-match)" = v1.2.12 ]
+  [ -f $clone/.git/shallow ]
+  [ "$(git -C $clone rev-list --count HEAD)" = 1 ]
   [ -d $HOME/Maya-models ]
   [ "$($GM where)" = "$HOME/Maya-models" ]
-  [ "$(jq -r .version $XDG_CONFIG_HOME/gimbal-maya/settings.json)" = "${gimbalMaya.version}" ]
+  [ "$(jq -r .version $conf)" = v1.2.12 ]
+  grep -qP "\tcloned v1.2.12$" $maya_log
   grep -qxF "cd $XDG_DATA_HOME/gimbal-maya/project-maya && exec ./maya.sh --backend hip --setup --no-start --models-dir $HOME/Maya-models" $HOME/env-calls
   echo "-- a folder with a space"
   $GM setup --here --models "$HOME/AI models" < /dev/null
@@ -134,8 +190,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
 
   echo "-- move refusals"
   mkdir -p $HOME/full && touch $HOME/full/x
-  ! $GM move --models $HOME/full 2>/dev/null
-  ! $GM move --models $new/inside 2>/dev/null
+  fails $GM move --models $HOME/full 2>/dev/null
+  fails $GM move --models $new/inside 2>/dev/null
   [ "$($GM where)" = "$new" ]
 
   echo "-- status"
@@ -143,8 +199,229 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   echo "$st"
   grep -qF "Models: $new" <<< "$st"
   grep -qF "Set up: maya-hy4-flash-maya-xs" <<< "$st"
-  grep -qF "(Gimbal ships ${gimbalMaya.version})" <<< "$st"
+  grep -qx "Maya: v1.2.12 (the latest)" <<< "$st"
   grep -qx "Running: no" <<< "$st"
+  fails grep -q "Gimbal ships" <<< "$st"
+
+  echo "== following the latest release (HANDOFF-20)"
+  echo "-- status --json: up to date, then a newer release"
+  j=$($GM status --json)
+  echo "$j"
+  jq -e '.installed == "v1.2.12" and .latest == "v1.2.12" and .newer == false and .running == false
+         and .error == null and .summary == null' <<< "$j"
+  latest v1.2.13
+  j=$($GM status --json)
+  echo "$j"
+  jq -e '.installed == "v1.2.12" and .latest == "v1.2.13" and .newer == true and .error == null
+         and .summary == "Faster starts for everyone."' <<< "$j"
+  grep -qx "Maya: v1.2.12 (latest v1.2.13)" <<< "$($GM status)"
+
+  echo "-- update, Maya stopped: a fast-forward of the shallow clone"
+  head12=$(git -C $clone rev-parse HEAD)
+  msg=$($GM update 2>&1)
+  echo "$msg"
+  grep -qF "Maya is v1.2.13. Its engine is rebuilt the next time it starts" <<< "$msg"
+  [ "$(git -C $clone describe --tags --exact-match)" = v1.2.13 ]
+  [ "$(git -C $clone rev-parse HEAD^)" = "$head12" ]
+  [ -z "$(git -C $clone status --porcelain --untracked-files=no)" ]
+  [ "$(cat $clone/VERSION)" = 1.2.13 ]
+  [ "$(jq -r .version $conf)" = v1.2.13 ]
+  grep -qP "\tupdated v1.2.12 -> v1.2.13 \(by hand\)$" $maya_log
+  [ "$($GM update 2>&1)" = "Maya is up to date (v1.2.13)." ]
+  grep -qx "Maya: v1.2.13 (the latest)" <<< "$($GM status)"
+
+  echo "-- never backwards: the latest release older than the clone"
+  latest v1.2.12
+  head13=$(git -C $clone rev-parse HEAD)
+  $GM update
+  [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
+  jq -e '.newer == false and .installed == "v1.2.13"' <<< "$($GM status --json)"
+  grep -qx "Maya: v1.2.13 (newer than the latest release, v1.2.12)" <<< "$($GM status)"
+
+  echo "-- a file changed by hand: no update, nothing touched"
+  release 1.2.14 annotated
+  latest v1.2.14
+  echo "# mine" >> $clone/maya.py
+  msg=$($GM update 2>&1) && exit 1
+  echo "$msg"
+  grep -qF "changed by hand" <<< "$msg"
+  [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
+  [ "$(tail -n 1 $clone/maya.py)" = "# mine" ]
+  grep -qP "\tupdate v1.2.13 -> v1.2.14 not done \(by hand\): files changed by hand$" $maya_log
+  git -C $clone checkout -q -- maya.py
+
+  echo "-- history that doesn't line up: no update, nothing touched"
+  git -C $up checkout -q -b other v1.2.12
+  echo other > $up/VERSION && git -C $up commit -qam other && git -C $up tag v1.2.20
+  git -C $up checkout -q main
+  latest v1.2.20
+  msg=$($GM update 2>&1) && exit 1
+  echo "$msg"
+  grep -qF "Maya couldn't move straight to v1.2.20" <<< "$msg"
+  grep -qF "Nothing was changed." <<< "$msg"
+  [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
+  [ -z "$(git -C $clone status --porcelain --untracked-files=no)" ]
+
+  echo "-- latest failing with a clone: status says it couldn't check"
+  st=$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/missing.json $GM status)
+  grep -qF "Maya: v1.2.13 (couldn't check for a newer one: GitHub couldn't be reached" <<< "$st"
+  j=$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/nightly.json $GM status --json)
+  jq -e '.installed == "v1.2.13" and .latest == null and .newer == false
+         and (.error | contains("nightly"))' <<< "$j"
+  fails env GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/missing.json $GM update 2>/dev/null
+  [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
+
+  echo "-- Maya running: it's asked to update itself (a fake Maya records the requests)"
+  latest v1.2.14
+  fm=$TMPDIR/fake-maya
+  mkdir -p $fm
+  cat > $TMPDIR/fake-maya.py <<'PY'
+  import json, os, sys
+  from http.server import BaseHTTPRequestHandler, HTTPServer
+  d = sys.argv[1]
+  def read(name):
+      p = os.path.join(d, name)
+      return open(p).read() if os.path.exists(p) else None
+  class H(BaseHTTPRequestHandler):
+      def log_message(self, *a): pass
+      def answer(self, code, body):
+          b = (body or "{}").encode()
+          self.send_response(code)
+          self.send_header("Content-Type", "application/json")
+          self.send_header("Content-Length", str(len(b)))
+          self.end_headers()
+          self.wfile.write(b)
+      def record(self, body):
+          with open(os.path.join(d, "requests"), "a") as f:
+              f.write(json.dumps({"method": self.command, "path": self.path,
+                                  "headers": {k.lower(): v for k, v in self.headers.items()},
+                                  "body": body}) + "\n")
+      def do_GET(self):
+          self.record(None)
+          path = self.path.split("?")[0]
+          if path == "/status":
+              s = read("status.json")
+              self.answer(200, s) if s is not None else self.answer(404, None)
+          elif path == "/api/update":
+              s = read("update-after.json") if os.path.exists(os.path.join(d, "posted")) else None
+              self.answer(200, s or read("update.json"))
+          else:
+              self.answer(404, None)
+      def do_POST(self):
+          n = int(self.headers.get("Content-Length") or 0)
+          self.record(self.rfile.read(n).decode())
+          code = int(read("post-code") or 202)
+          if code == 202:
+              open(os.path.join(d, "posted"), "w").close()
+          self.answer(code, read("post.json"))
+  s = HTTPServer(("127.0.0.1", 0), H)
+  open(os.path.join(d, "port"), "w").write(str(s.server_address[1]))
+  s.serve_forever()
+  PY
+  python3 $TMPDIR/fake-maya.py $fm &
+  fake_pid=$!
+  for i in $(seq 1 100); do [ -s $fm/port ] && break; sleep 0.1; done
+  export GIMBAL_MAYA_URL=http://127.0.0.1:$(cat $fm/port)
+  reset_fake() {
+    rm -f $fm/requests $fm/posted $fm/post-code $fm/post.json $fm/update-after.json
+    echo '{"busy": false, "queued": 0}' > $fm/status.json
+    echo '{"current": "1.2.13", "newer": true, "latest": {"tag": "v1.2.14", "version": "1.2.14"}, "state": null, "error": null}' > $fm/update.json
+    echo '{"current": "1.2.14", "newer": false, "latest": {"tag": "v1.2.14", "version": "1.2.14"}, "state": null, "error": null}' > $fm/update-after.json
+    echo '{"update": {"state": "updating", "to": "1.2.14"}}' > $fm/post.json
+  }
+  reqs() { jq -c "select(.method == \"$1\" and (.path | startswith(\"$2\")))" $fm/requests; }
+
+  reset_fake
+  jq -e '.running == true and .newer == true' <<< "$($GM status --json)"
+  msg=$($GM update 2>&1) || { echo "$msg"; cat $fm/requests; exit 1; }
+  echo "$msg"
+  grep -qF "Maya updates after the answer it's writing, then starts again with v1.2.14 (it rebuilds its engine, which can take a few minutes)." <<< "$msg"
+  grep -qF "Maya is v1.2.14 and answering again." <<< "$msg"
+  [ "$(reqs GET "/api/update?force=1" | wc -l)" = 1 ]
+  post=$(reqs POST /api/update)
+  echo "$post"
+  [ "$(wc -l <<< "$post")" = 1 ]
+  jq -e '.path == "/api/update" and .body == "{}"
+         and (.headers["content-type"] | startswith("application/json"))
+         and (.headers | has("origin") | not) and (.headers | has("authorization") | not)' <<< "$post"
+  [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
+  [ "$(jq -r .version $conf)" = v1.2.14 ]
+  grep -qP "\tupdated v1.2.13 -> v1.2.14 \(by hand\)$" $maya_log
+
+  echo "-- the config's API key goes with every request"
+  c=$clone/maya-hy4-flash-maya-xs.json
+  jq '.api_key = "sekret, other"' $c > $c.tmp && mv $c.tmp $c
+  reset_fake
+  $GM update
+  jq -e 'select(.path != "/status") | .headers.authorization == "Bearer sekret"' $fm/requests > /dev/null
+  [ "$(jq -c 'select(.headers.authorization != "Bearer sekret")' $fm/requests | wc -l)" = 0 ]
+  jq '.api_key = ["k,1", "k2"]' $c > $c.tmp && mv $c.tmp $c
+  reset_fake
+  $GM update
+  # (a list holds whole keys: a comma there is part of the key, as in Maya)
+  [ "$(jq -c 'select(.headers.authorization != "Bearer k,1")' $fm/requests | wc -l)" = 0 ]
+  jq 'del(.api_key)' $c > $c.tmp && mv $c.tmp $c
+
+  echo "-- Maya refuses (400): its reason, the way by hand, and no stop"
+  reset_fake
+  echo 400 > $fm/post-code
+  echo '{"error": {"type": "invalid_request_error", "message": "Maya can'"'"'t update itself here: files in this folder were changed by hand (git status lists them)"}}' > $fm/post.json
+  msg=$($GM update 2>&1) && exit 1
+  echo "$msg"
+  grep -qF "Maya didn't update: Maya can't update itself here: files in this folder were changed by hand" <<< "$msg"
+  grep -qF "stop it (gimbal-maya stop), then run gimbal-maya update" <<< "$msg"
+  [ "$(reqs POST /api/update | wc -l)" = 1 ]
+  reset_fake
+  echo 400 > $fm/post-code
+  echo '{"error": {"message": "this is the latest version"}}' > $fm/post.json
+  [ "$($GM update 2>&1)" = "Maya says it's up to date (v1.2.13)." ]
+
+  echo "-- Maya's update fails, or Maya doesn't come back in time"
+  reset_fake
+  echo '{"current": "1.2.13", "newer": true, "state": {"state": "failed", "error": "git fetch failed: no network"}}' > $fm/update-after.json
+  msg=$($GM update 2>&1) && exit 1
+  grep -qF "Maya's update didn't happen: git fetch failed: no network. Maya keeps running v1.2.13." <<< "$msg"
+  reset_fake
+  rm $fm/update-after.json
+  msg=$(GIMBAL_MAYA_UPDATE_WAIT=0 $GM update 2>&1) && exit 1
+  grep -qF "Maya hasn't answered on v1.2.14 after 0 minutes" <<< "$msg"
+
+  echo "-- update --if-idle: busy, queued or silent Maya is left alone (exit 4)"
+  for s in '{"busy": true, "queued": 0}' '{"busy": false, "queued": 2}'; do
+    reset_fake
+    echo "$s" > $fm/status.json
+    rc=0; msg=$($GM update --if-idle 2>&1) || rc=$?
+    [ "$rc" = 4 ]
+    [ "$msg" = "Maya is answering; not updated now." ]
+    [ -z "$(reqs POST /)" ]
+    [ -z "$(reqs GET /api/update)" ]
+  done
+  reset_fake
+  rm $fm/status.json
+  rc=0; GIMBAL_MAYA_RUNNING=yes $GM update --if-idle 2>/dev/null || rc=$?
+  [ "$rc" = 4 ]
+  [ -z "$(reqs POST /)" ]
+  grep -qP "\tupdate v1.2.13 -> v1.2.14 skipped \(automatic\): Maya is answering$" $maya_log
+  echo "-- update --if-idle: an idle Maya is asked"
+  reset_fake
+  $GM update --if-idle
+  [ "$(reqs POST /api/update | wc -l)" = 1 ]
+  grep -qP "\tupdated v1.2.13 -> v1.2.14 \(automatic\)$" $maya_log
+
+  kill $fake_pid
+  wait $fake_pid || :
+  export GIMBAL_MAYA_URL=http://127.0.0.1:9
+
+  echo "-- update --if-idle, Maya stopped: updates as update does"
+  $GM update --if-idle
+  [ "$(git -C $clone describe --tags --exact-match)" = v1.2.14 ]
+  [ "$(grep -cP "\tupdated v1.2.13 -> v1.2.14 \(automatic\)$" $maya_log)" = 2 ]
+  [ "$($GM update --if-idle 2>&1)" = "Maya is up to date (v1.2.14)." ]
+
+  echo "-- help"
+  grep -qF "gimbal-maya update [--if-idle]    bring Maya to its latest release" <<< "$($GM --help)"
+  grep -qF "gimbal-maya latest" <<< "$($GM --help)"
+  grep -qF "gimbal-maya status [--json]" <<< "$($GM --help)"
 
   touch $out
 ''

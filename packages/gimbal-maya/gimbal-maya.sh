@@ -1,9 +1,10 @@
 #!@bash@
 # gimbal-maya: Project Maya on Gimbal OS (HANDOFF-17). Run as the person,
 # never as root. Maya (github.com/mw00/project-maya) is cloned into
-# ~/.local/share/gimbal-maya/project-maya at the release Gimbal ships, and
-# every Maya command runs inside Gimbal's Maya environment (ROCm, Python,
-# CMake and a compiler where Maya expects them).
+# ~/.local/share/gimbal-maya/project-maya at its latest release, and every
+# Maya command runs inside Gimbal's Maya environment (ROCm, Python, CMake and
+# a compiler where Maya expects them). Gimbal never holds Maya at a version
+# of its own: Maya follows its developer's published releases (HANDOFF-20).
 #
 #   gimbal-maya setup --models DIR    choose where the models go, then
 #                                     Maya's own setup in a terminal (it
@@ -15,9 +16,14 @@
 #                                     drive (Maya is stopped first)
 #   gimbal-maya open                  start Maya and open its dashboard
 #   gimbal-maya start | stop          start or stop Maya in the background
-#   gimbal-maya status                what's set up, where, and whether it runs
+#   gimbal-maya status [--json]       what's set up, where, whether it runs,
+#                                     and the installed and latest release
 #   gimbal-maya where                 the models folder, one line
-#   gimbal-maya update                bring Maya to the release Gimbal ships
+#   gimbal-maya latest                Maya's latest published release, one line
+#   gimbal-maya update [--if-idle]    bring Maya to its latest release (a
+#                                     running Maya updates itself after the
+#                                     answer it's writing; --if-idle: only
+#                                     while it isn't answering, else exit 4)
 #   gimbal-maya maya ARGS...          run ./maya.sh ARGS (Maya's own options,
 #                                     e.g. --calibrate, --check, --report)
 #
@@ -26,9 +32,18 @@ set -euo pipefail
 PATH="@path@:${PATH}"
 umask 022
 
-VERSION="@version@"
-REPO="@repo@"
-# GIMBAL_MAYA_ENV and GIMBAL_MAYA_MIN_FREE_GB are for checks/maya-recipe.nix.
+# GIMBAL_MAYA_ENV, GIMBAL_MAYA_MIN_FREE_GB, GIMBAL_MAYA_REPO,
+# GIMBAL_MAYA_RELEASES_URL, GIMBAL_MAYA_URL, GIMBAL_MAYA_RUNNING and
+# GIMBAL_MAYA_UPDATE_WAIT are for checks/maya-recipe.nix (no network or
+# systemd there).
+REPO="${GIMBAL_MAYA_REPO:-@repo@}"
+# Where the latest release is asked: GitHub's releases/latest for the
+# clone's origin (as Maya's own updater asks), unless this is set.
+RELEASES_URL="${GIMBAL_MAYA_RELEASES_URL:-}"
+# Maya's own server, when it runs (default: 127.0.0.1 and the config's port).
+MAYA_URL="${GIMBAL_MAYA_URL:-}"
+# How long `update` waits for a running Maya to come back on the new release.
+UPDATE_WAIT="${GIMBAL_MAYA_UPDATE_WAIT:-1200}"
 ENV="${GIMBAL_MAYA_ENV:-@env@}"
 SELF="@out@/bin/gimbal-maya"
 BACKEND="hip"
@@ -152,21 +167,111 @@ check_models_folder() {
   fi
 }
 
+# A release tag Maya can update to: vX.Y.Z (or X.Y.Z), as Maya's updater
+# accepts. Prints "X Y Z" for comparing, or fails.
+vparts() {
+  local t=${1#v}
+  [[ "$t" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || return 1
+  printf '%d %d %d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+}
+
+# Whether release A is newer than release B (both version tags).
+vnewer() {
+  local a b
+  a=$(vparts "$1") || return 1
+  b=$(vparts "$2") || return 1
+  [ "$(printf '%s\n%s\n' "$a" "$b" | sort -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$a" ] && [ "$a" != "$b" ]
+}
+
+# owner/name of the GitHub repository Maya comes from: the clone's origin
+# once there's a clone (a fork checks its own releases), else REPO; Maya's
+# own repository when neither is on GitHub (Maya's origin_repo()).
+github_repo() {
+  local url=$REPO m
+  if [ -d "$clone/.git" ]; then
+    url=$(git -C "$clone" remote get-url origin 2>/dev/null || echo "$REPO")
+  fi
+  if [[ "$url" =~ github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$ ]]; then
+    m=${BASH_REMATCH[1]}
+    echo "${m%.git}"
+  else
+    echo "mw00/project-maya"
+  fi
+}
+
+# Asks for Maya's latest published release (never main, never a
+# pre-release: GitHub's releases/latest skips those). Sets latest_tag and
+# latest_summary, or latest_error in plain words and fails.
+latest_tag="" latest_summary="" latest_error=""
+find_latest() {
+  latest_tag="" latest_summary="" latest_error=""
+  local url=${RELEASES_URL:-https://api.github.com/repos/$(github_repo)/releases/latest}
+  local body err code rc=0
+  body=$(mktemp) err=$(mktemp)
+  code=$(curl -sS --max-time 10 -A gimbal-maya -H 'Accept: application/vnd.github+json' \
+    -o "$body" -w '%{http_code}' -- "$url" 2>"$err") || rc=$?
+  if [ "$rc" != 0 ]; then
+    latest_error="GitHub couldn't be reached ($(tail -n 1 "$err" | sed 's/^curl: ([0-9]*) //'))"
+  else
+    case "$code" in
+      000|200) ;;
+      403|429) latest_error="GitHub refused the question for now (HTTP $code, usually its hourly limit); it's asked again later" ;;
+      404) latest_error="$(github_repo) has no published release (HTTP 404)" ;;
+      *) latest_error="GitHub answered HTTP $code" ;;
+    esac
+  fi
+  if [ -z "$latest_error" ]; then
+    latest_tag=$(jq -r '.tag_name // empty | strings' "$body" 2>/dev/null || :)
+    if [ -z "$latest_tag" ]; then
+      latest_error="the answer about the latest release has no tag"
+    elif ! vparts "$latest_tag" >/dev/null; then
+      latest_error="the latest release's tag isn't a version (${latest_tag:0:40})"
+      latest_tag=""
+    else
+      # The release notes' first sentence, as Maya's summary() makes it.
+      latest_summary=$(jq -r '(.body // "") | strings | split("\n") | map(gsub("^\\s+|\\s+$"; ""))
+        | map(select(length > 0 and (startswith("#") | not))) | (first // "")
+        | gsub("[*_`]"; "") | .[0:300]' "$body" 2>/dev/null || :)
+    fi
+  fi
+  rm -f -- "$body" "$err"
+  [ -z "$latest_error" ]
+}
+
 ensure_clone() {
   if [ -d "$clone/.git" ]; then
     return 0
   fi
+  find_latest || die "Maya's latest release couldn't be found: $latest_error. Check the internet connection and try again."
   make_big_folder "$data"
-  say "Getting Project Maya $VERSION…"
+  say "Getting Project Maya $latest_tag…"
   rm -rf -- "$clone.partial"
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$VERSION" "$REPO" "$clone.partial" \
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$latest_tag" "$REPO" "$clone.partial" \
     || die "Maya couldn't be downloaded from $REPO. Check the internet connection and try again."
   mv -- "$clone.partial" "$clone"
-  note "cloned $VERSION"
+  set_setting version "$latest_tag"
+  note "cloned $latest_tag"
 }
 
+# The installed release: the tag at HEAD, else Maya's VERSION file (a
+# checkout between tags), else the commit.
 clone_version() {
-  git -C "$clone" describe --tags --exact-match 2>/dev/null || git -C "$clone" rev-parse --short HEAD 2>/dev/null || echo none
+  local v
+  v=$(git -C "$clone" describe --tags --exact-match 2>/dev/null) && { echo "$v"; return; }
+  v=$(tr -d '[:space:]' < "$clone/VERSION" 2>/dev/null || :)
+  if [ -n "$v" ] && vparts "$v" >/dev/null; then echo "v${v#v}"; return; fi
+  git -C "$clone" rev-parse --short HEAD 2>/dev/null || echo none
+}
+
+# Whether the checkout already holds release TAG (its commit is in HEAD's
+# history): Maya's own holds(). False when the tag isn't fetched yet.
+holds() {
+  git -C "$clone" merge-base --is-ancestor "refs/tags/$1" HEAD 2>/dev/null
+}
+
+cmd_latest() {
+  find_latest || die "Maya's latest release couldn't be found: $latest_error."
+  echo "$latest_tag"
 }
 
 # Runs ./maya.sh with ARGS inside Gimbal's Maya environment.
@@ -258,7 +363,6 @@ cmd_setup() {
   # Remembered before Maya's questions, so the choice holds even if the
   # setup is stopped half way.
   set_setting models "$dir"
-  set_setting version "$VERSION"
   note "setup models=$dir"
   if [ "$here" = 0 ] && [ ! -t 0 ]; then
     in_terminal "Set up Maya" "$SELF" setup --models "$dir" --here
@@ -266,6 +370,7 @@ cmd_setup() {
   local status=0
   {
     ensure_clone
+    set_setting version "$(clone_version)"
     make_big_folder "$dir"
     if in_home "$dir" && on_btrfs "$dir" && ! is_subvolume "$dir"; then
       say "Note: $dir is in your home folder's hourly snapshots, so a model you delete keeps its space for a week."
@@ -295,7 +400,65 @@ cmd_setup() {
 }
 
 running() {
+  # GIMBAL_MAYA_RUNNING=yes|no stands in for systemd in checks/maya-recipe.nix.
+  case "${GIMBAL_MAYA_RUNNING:-}" in
+    yes) return 0 ;;
+    no) return 1 ;;
+  esac
   systemctl --user is-active --quiet "$unit" 2>/dev/null
+}
+
+# Maya's own server: 127.0.0.1 and the newest config's port.
+maya_url() {
+  echo "${MAYA_URL:-http://127.0.0.1:$(port)}"
+}
+
+# The config's API key (the first, when it lists several), or nothing.
+api_key() {
+  local c k=""
+  c=$(configs | head -n 1)
+  [ -n "$c" ] || return 0
+  # Maya's key_list(): a list holds whole keys; a string is split at commas.
+  k=$(jq -r '.api_key // empty
+             | if type == "array" then map(tostring | select(length > 0)) | (first // "")
+               else tostring | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0)) | (first // "") end' \
+        "$c" 2>/dev/null || :)
+  if [ -z "$k" ]; then
+    local run="${c%.json}"; run="$clone/run-${run##*/}.sh"
+    [ -f "$run" ] && k=$(grep -o -- "--api-key[ =][^ \"']*" "$run" | head -n 1 | sed 's/^--api-key[ =]//' | cut -d, -f1 || :)
+  fi
+  printf '%s' "$k"
+}
+
+# One request to Maya's server: METHOD PATH OUTFILE [SECONDS]. Prints the
+# HTTP status (000 when nothing answered). POST sends {} as JSON, the way
+# Maya's own page does (no Origin header); the API key goes in a header
+# read from a pipe, never on the command line.
+maya_req() {
+  local method=$1 path=$2 out=$3 secs=${4:-10} key
+  local args=(-sS --max-time "$secs" -o "$out" -w '%{http_code}' -A gimbal-maya)
+  [ "$method" = POST ] && args+=(-X POST -H 'Content-Type: application/json' --data-binary '{}')
+  key=$(api_key)
+  if [ -n "$key" ]; then
+    curl "${args[@]}" -H @<(printf 'Authorization: Bearer %s\n' "$key") -- "$(maya_url)$path" 2>/dev/null || :
+  else
+    curl "${args[@]}" -- "$(maya_url)$path" 2>/dev/null || :
+  fi
+}
+
+# Whether Maya's server answers (its own GET /status), whoever started it.
+maya_answers() {
+  local out code
+  out=$(mktemp)
+  code=$(maya_req GET /status "$out" 3)
+  local rc=1
+  if [ "$code" = 200 ] && jq -e 'has("busy")' "$out" >/dev/null 2>&1; then rc=0; fi
+  rm -f -- "$out"
+  return "$rc"
+}
+
+maya_up() {
+  running || maya_answers
 }
 
 cmd_start() {
@@ -334,12 +497,56 @@ cmd_serve() {
   maya --plain
 }
 
+# The installed release against the latest: sets st_installed, st_newer.
+compare_latest() {
+  st_installed=""
+  st_newer=false
+  [ -d "$clone/.git" ] || return 0
+  st_installed=$(clone_version)
+  [ -n "$latest_tag" ] || return 0
+  if holds "$latest_tag"; then
+    st_newer=false
+  elif vparts "$st_installed" >/dev/null; then
+    vnewer "$latest_tag" "$st_installed" && st_newer=true || st_newer=false
+  else
+    st_newer=true
+  fi
+}
+
 cmd_status() {
-  local dir v
+  local json=0
+  case "${1:-}" in
+    --json) json=1 ;;
+    "") ;;
+    *) die "status: unknown option $1 (gimbal-maya status [--json])" ;;
+  esac
+  find_latest || :
+  compare_latest
+  local up=false
+  maya_up && up=true
+  if [ "$json" = 1 ]; then
+    jq -n --arg installed "$st_installed" --arg latest "$latest_tag" --argjson newer "$st_newer" \
+      --argjson running "$up" --arg error "$latest_error" --arg summary "$latest_summary" '{
+        installed: (if $installed == "" then null else $installed end),
+        latest: (if $latest == "" then null else $latest end),
+        newer: $newer, running: $running,
+        error: (if $error == "" then null else $error end),
+        summary: (if $summary == "" or $newer == false then null else $summary end)}'
+    return 0
+  fi
+  local dir
   dir=$(setting models)
-  v=none
-  [ -d "$clone/.git" ] && v=$(clone_version)
-  echo "Maya: $v (Gimbal ships $VERSION)"
+  if [ -z "$st_installed" ]; then
+    if [ -n "$latest_tag" ]; then echo "Maya: not set up yet (latest $latest_tag)"; else echo "Maya: not set up yet"; fi
+  elif [ -n "$latest_error" ]; then
+    echo "Maya: $st_installed (couldn't check for a newer one: $latest_error)"
+  elif [ "$st_newer" = true ]; then
+    echo "Maya: $st_installed (latest $latest_tag)"
+  elif [ "$st_installed" = "$latest_tag" ] || ! vnewer "$st_installed" "$latest_tag"; then
+    echo "Maya: $st_installed (the latest)"
+  else
+    echo "Maya: $st_installed (newer than the latest release, $latest_tag)"
+  fi
   if [ -n "$dir" ]; then
     echo "Models: $dir ($( [ -d "$dir" ] && free_gb "$dir" || echo '?') GB free)"
   else
@@ -352,7 +559,7 @@ cmd_status() {
     echo "Set up: $(basename "$c" .json)"
   done < <(configs)
   [ "$n" -gt 0 ] || echo "Set up: no model yet"
-  if running; then echo "Running: yes, http://127.0.0.1:$(port)/"; else echo "Running: no"; fi
+  if [ "$up" = true ]; then echo "Running: yes, $(maya_url)/"; else echo "Running: no"; fi
   local lim
   lim=$(systemctl --user show -p LimitMEMLOCK --value "$unit" 2>/dev/null || :)
   case "$lim" in
@@ -473,23 +680,177 @@ cmd_move() {
   fi
 }
 
+# The update, for the log: by hand, or automatic (the weekly window).
+how="by hand"
+
+# Exit codes: 0 updated or already the latest, 1 failed, 4 skipped because
+# Maya is answering (--if-idle only).
 cmd_update() {
-  ensure_clone
-  local v
+  local if_idle=0
+  case "${1:-}" in
+    --if-idle) if_idle=1; how="automatic" ;;
+    "") ;;
+    *) die "update: unknown option $1 (gimbal-maya update [--if-idle])" ;;
+  esac
+  [ -d "$clone/.git" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+  if ! find_latest; then
+    note "update not done ($how): latest release unknown: $latest_error"
+    die "Maya's latest release couldn't be found: $latest_error."
+  fi
+  local tag=$latest_tag v err
   v=$(clone_version)
-  if [ "$v" = "$VERSION" ]; then
-    say "Maya is already $VERSION."
+  # Maya's own first step; it adds tags and objects, never touches the files.
+  err=$(git -C "$clone" fetch --quiet --tags origin 2>&1) || {
+    note "update not done ($how): git fetch failed: $(printf '%s\n' "$err" | tail -n 1)"
+    die "Maya's releases couldn't be fetched: $(printf '%s\n' "$err" | tail -n 1)"
+  }
+  if holds "$tag"; then
+    say "Maya is up to date ($v)."
     return 0
   fi
-  local was_running=0
-  if running; then was_running=1; systemctl --user stop "$unit"; fi
-  say "Updating Maya from $v to $VERSION…"
-  git -C "$clone" fetch --quiet --depth 1 origin "refs/tags/$VERSION:refs/tags/$VERSION"
-  git -C "$clone" -c advice.detachedHead=false checkout --quiet "$VERSION"
-  set_setting version "$VERSION"
-  note "updated $v -> $VERSION"
-  say "Maya is $VERSION. Its engine is rebuilt the next time it starts, if it needs to be."
-  if [ "$was_running" = 1 ]; then systemctl --user start "$unit"; fi
+  if vparts "$v" >/dev/null && ! vnewer "$tag" "$v"; then
+    # Never backwards: the latest release is older than what's here.
+    say "Maya is up to date ($v; the latest release is $tag)."
+    return 0
+  fi
+  if maya_up; then
+    update_running "$tag" "$v" "$if_idle"
+  else
+    update_stopped "$tag" "$v"
+  fi
+}
+
+# Maya stopped: Maya's own two steps, here. Only a fast-forward; a folder
+# that can't take one is left as it was.
+update_stopped() {
+  local tag=$1 v=$2 err
+  if [ -n "$(git -C "$clone" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+    note "update $v -> $tag not done ($how): files changed by hand"
+    die "files in Maya's folder were changed by hand (git -C $clone status lists them), so Maya wasn't updated. Nothing was changed."
+  fi
+  say "Updating Maya from $v to $tag…"
+  err=$(git -C "$clone" merge --quiet --ff-only "refs/tags/$tag" 2>&1) || {
+    note "update $v -> $tag not done ($how): $(printf '%s\n' "$err" | tail -n 1)"
+    die "Maya couldn't move straight to $tag ($(printf '%s\n' "$err" | tail -n 1)). Nothing was changed."
+  }
+  set_setting version "$tag"
+  note "updated $v -> $tag ($how)"
+  say "Maya is $tag. Its engine is rebuilt the next time it starts, which can take a few minutes."
+}
+
+# Maya running: Maya updates itself (POST /api/update), after the answer
+# it's writing, then starts again on the new release. Gimbal never stops a
+# running Maya to update it.
+update_running() {
+  local tag=$1 v=$2 if_idle=$3 out code msg
+  out=$(mktemp)
+  if [ "$if_idle" = 1 ]; then
+    code=$(maya_req GET /status "$out" 5)
+    if [ "$code" != 200 ] || ! jq -e '.busy == false and ((.queued // 0) == 0)' "$out" >/dev/null 2>&1; then
+      rm -f -- "$out"
+      note "update $v -> $tag skipped ($how): Maya is answering"
+      say "Maya is answering; not updated now."
+      exit 4
+    fi
+  fi
+  # Maya's own check, asked now (it keeps its answer for six hours).
+  code=$(maya_req GET '/api/update?force=1' "$out" 20)
+  if [ "$code" != 200 ]; then
+    rm -f -- "$out"
+    if [ "$if_idle" = 1 ]; then
+      note "update $v -> $tag skipped ($how): Maya didn't answer (HTTP $code)"
+      say "Maya isn't ready to be asked (it may still be starting); not updated now."
+      exit 4
+    fi
+    note "update $v -> $tag not done ($how): Maya didn't answer (HTTP $code)"
+    die "Maya is running but didn't answer (it may still be starting). Try again when its dashboard opens."
+  fi
+  if ! jq -e '.state.state == "updating"' "$out" >/dev/null 2>&1; then
+    if ! jq -e '.newer == true' "$out" >/dev/null 2>&1; then
+      msg=$(jq -r '.error // empty' "$out" 2>/dev/null || :)
+      rm -f -- "$out"
+      if [ -n "$msg" ]; then
+        note "update $v -> $tag not done ($how): Maya: $msg"
+        die "Maya couldn't check for its latest release: $msg"
+      fi
+      say "Maya says it's up to date ($v)."
+      return 0
+    fi
+    code=$(maya_req POST /api/update "$out" 20)
+    case "$code" in
+      202) ;;
+      400)
+        msg=$(jq -r '.error.message // "no reason given"' "$out" 2>/dev/null || echo "no reason given")
+        case "$msg" in
+          "this is the latest version")
+            rm -f -- "$out"; say "Maya says it's up to date ($v)."; return 0 ;;
+          "an update is already running") ;;
+          *)
+            rm -f -- "$out"
+            note "update $v -> $tag not done ($how): Maya: $msg"
+            say "gimbal-maya: Maya didn't update: $msg."
+            case "$msg" in
+              "Maya can't update itself here"*)
+                say "To update it by hand: when Maya isn't answering anything, stop it (gimbal-maya stop), then run gimbal-maya update." ;;
+            esac
+            exit 1 ;;
+        esac ;;
+      *)
+        msg=$(jq -r '.error.message // empty' "$out" 2>/dev/null || :)
+        rm -f -- "$out"
+        note "update $v -> $tag not done ($how): Maya answered HTTP $code ${msg}"
+        die "Maya didn't take the update (HTTP $code${msg:+: $msg})." ;;
+    esac
+  fi
+  rm -f -- "$out"
+  say "Maya updates after the answer it's writing, then starts again with $tag (it rebuilds its engine, which can take a few minutes)."
+  wait_for_release "$tag" "$v"
+}
+
+# Waits for Maya to answer again on TAG (Maya's GET /api/update says which
+# release runs: its "current"), up to UPDATE_WAIT seconds.
+wait_for_release() {
+  local tag=$1 v=$2 out code cur ustate start now next was_unit=0
+  running && was_unit=1
+  out=$(mktemp)
+  start=$(date +%s)
+  next=$((start + 60))
+  while :; do
+    code=$(maya_req GET /api/update "$out" 10)
+    if [ "$code" = 200 ]; then
+      cur=$(jq -r '.current // empty' "$out" 2>/dev/null || :)
+      ustate=$(jq -r '.state.state // empty' "$out" 2>/dev/null || :)
+      if [ -n "$cur" ] && [ "${cur#v}" = "${tag#v}" ]; then
+        rm -f -- "$out"
+        set_setting version "$tag"
+        note "updated $v -> $tag ($how)"
+        say "Maya is $tag and answering again."
+        return 0
+      fi
+      if [ "$ustate" = failed ]; then
+        local why
+        why=$(jq -r '.state.error // "no reason given"' "$out" 2>/dev/null || echo "no reason given")
+        rm -f -- "$out"
+        note "update $v -> $tag not done ($how): Maya: $why"
+        die "Maya's update didn't happen: $why. Maya keeps running $v."
+      fi
+    elif [ "$was_unit" = 1 ] && ! running; then
+      rm -f -- "$out"
+      note "update $v -> $tag: Maya stopped while starting again ($how)"
+      die "Maya stopped while starting again on $tag. Its log: journalctl --user -u $unit"
+    fi
+    now=$(date +%s)
+    if [ $((now - start)) -ge "$UPDATE_WAIT" ]; then
+      rm -f -- "$out"
+      note "update $v -> $tag: no answer on $tag after $((UPDATE_WAIT / 60)) min ($how)"
+      die "Maya hasn't answered on $tag after $((UPDATE_WAIT / 60)) minutes. It may still be loading: gimbal-maya status, or its log: journalctl --user -u $unit"
+    fi
+    if [ "$now" -ge "$next" ]; then
+      say "Still waiting ($(( (now - start) / 60 )) min): Maya is rebuilding its engine and loading the model…"
+      next=$((next + 60))
+    fi
+    sleep 5
+  done
 }
 
 case "${1:-}" in
@@ -499,11 +860,12 @@ case "${1:-}" in
   open) shift; cmd_open ;;
   start) shift; cmd_start ;;
   stop) shift; cmd_stop ;;
-  status) shift; cmd_status ;;
+  status) shift; cmd_status "$@" ;;
   where) shift; cmd_where ;;
-  update) shift; cmd_update ;;
+  update) shift; cmd_update "$@" ;;
+  latest) shift; cmd_latest ;;
   serve) shift; cmd_serve ;;
   maya) shift; maya "$@" ;;
-  ""|-h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help|help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command $1 (gimbal-maya --help)" ;;
 esac

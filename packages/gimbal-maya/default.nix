@@ -12,7 +12,9 @@
 #   libraries), CMake, Ninja, GCC, git and curl.
 # Checked Dec 10, 2026 (handoff-17-logs/phase0.md): Maya v1.2.11's setup
 # finds ROCm, the .venv imports cleanly and the Hy4-Flash engine compiles
-# for gfx1100 in about 3 minutes, every library found.
+# for gfx1100 in about 3 minutes, every library found. (That's a record of
+# the check, not a pin: Maya follows its developer's latest release, and
+# `gimbal-maya` clones and updates to it; HANDOFF-20.)
 #
 # AMD only for now: NVIDIA needs the CUDA toolkit (unfree) and Intel Arc
 # oneAPI; neither is in this environment.
@@ -21,7 +23,9 @@
 , which, file, procps, pciutils, bash, coreutils, findutils, gnugrep, gnused, gawk
 , jq, btrfs-progs, util-linux, diffutils, xdg-utils }:
 let
-  version = "v1.2.11";
+  # Gimbal's own revision of the command and environment, not Maya's
+  # version (HANDOFF-17 was 1; HANDOFF-20, following Maya's releases, is 2).
+  version = "2";
   repo = "https://github.com/mw00/project-maya.git";
   r = rocmPackages;
 
@@ -78,7 +82,6 @@ runCommand "gimbal-maya-${version}" {
   substitute ${./gimbal-maya.sh} $out/bin/gimbal-maya \
     --subst-var-by bash ${bash}/bin/bash \
     --subst-var-by path ${lib.makeBinPath [ coreutils findutils gnugrep gnused gawk jq git curl btrfs-progs util-linux diffutils xdg-utils ]} \
-    --subst-var-by version ${version} \
     --subst-var-by repo ${repo} \
     --subst-var-by env ${env}/bin/gimbal-maya-env \
     --subst-var out
