@@ -199,17 +199,17 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1797100564,
-        "narHash": "sha256-0prITp84ifZMKFeQiA6xWqnShhJiXla4WCNRB7D0RqA=",
+        "lastModified": 1797103914,
+        "narHash": "sha256-X2pzskquGoxscHvQ/Sbt16bN/lyF0RT6ZwqcKG7RwQ8=",
         "owner": "Kcanady21",
-        "repo": "mango",
-        "rev": "ae8b34e4c95086591205d576f1d9af8c6eae9b79",
+        "repo": "gimbal-mango",
+        "rev": "3fd3380c4021b7ca6daa5616f754b751f67047ba",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "local/focus-hold",
-        "repo": "mango",
+        "ref": "gimbal",
+        "repo": "gimbal-mango",
         "type": "github"
       }
     },

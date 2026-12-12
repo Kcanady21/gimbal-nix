@@ -19,7 +19,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   inputs.mango = {
-    url = "github:Kcanady21/mango/local/focus-hold";
+    url = "github:Kcanady21/gimbal-mango/gimbal";
     inputs.nixpkgs.follows = "nixpkgs";
     inputs.scenefx.inputs.nixpkgs.follows = "nixpkgs";
   };

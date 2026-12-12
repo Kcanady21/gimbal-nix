@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Mango 0.19.14
+
+- **The desktop's window manager moves to Mango 0.19.14,** the latest
+  release, with your title bars, snapping and other Gimbal changes carried
+  over. Mango's own fixes in this release include dragged windows always
+  showing above everything while you drag, and a new option for windows that
+  should always open maximized.
+- **Gimbal's version of Mango now has its own name and page:
+  [Gimbal Mango](https://github.com/Kcanady21/gimbal-mango).** It says plainly
+  that it's a fork of Mango, what it changes, and that it couldn't exist
+  without Mango.
+- Log out and back in after updating.
+
 ## Dec 12, 2026 · Windows stay where you put them
+
+Gimbal OS 6775ada.
 
 - **Moving the mouse no longer pulls windows to the front.** On the way to
   a window you picked from the dock, the mouse can cross other windows.
