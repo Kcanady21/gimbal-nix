@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Squeezed windows grow back
+
+- **A window that got squeezed takes its space back.** If a half-screen
+  window was pushed into a quarter by a window you snapped beside it, it
+  grows back to the full half when that window closes, minimizes or moves
+  away. Windows the auto-fill put into a quarter do the same.
+- **A maximized window that shrank to make room maximizes again** once the
+  windows beside it are gone.
+- Quarters you snap yourself stay quarters, and while you're dragging a
+  window nothing moves until you let go.
+- Log out and back in after updating.
+
 ## Dec 12, 2026 · Gimbal Files 0.3.4
+
+Gimbal OS a3914fc.
 
 - **Logging out no longer counts as a crash.** If Gimbal Files was open when
   you logged out, the next time you opened it, it said it had closed
