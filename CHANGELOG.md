@@ -16,6 +16,8 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 11, 2026 · Gimbal Manager 0.47.0
 
+Gimbal OS 29e080a.
+
 - **Install from the terminal: `gimbal install NAME`.** Any app or tool
   from NixOS's packages (uv, ripgrep, GIMP…), Gimbal's set-ups or Flathub,
   installed the same way the Store does it: it shows in the Library,
