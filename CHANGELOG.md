@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Gimbal Files 0.3.4
+
+- **Logging out no longer counts as a crash.** If Gimbal Files was open when
+  you logged out, the next time you opened it, it said it had closed
+  unexpectedly and saved a crash record, even though nothing went wrong. Now
+  it notes the logout in its log and starts normally. Real crashes are still
+  recorded.
+
 ## Dec 12, 2026 · Maximized windows make room every time
+
+Gimbal OS 5841836.
 
 - **A maximized app now always shrinks into the free space when you snap
   another window beside it.** If you had snapped the app to one side before
