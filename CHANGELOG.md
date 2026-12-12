@@ -3,7 +3,23 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Snapped windows share the screen
+
+- **Snap a window and the others fill the rest of the screen.** In the
+  traditional layout, when you drag a window into a half or a quarter, the
+  other windows on that screen move into the space that's left: one other
+  window takes the other half, two share it top and bottom. A maximized
+  window shrinks into the free space too.
+- **If there's no room left, a maximized window steps aside.** It goes to
+  the dock and comes back by itself as soon as a spot frees up. Click it in
+  the dock to bring it back maximized straight away.
+- Dialogs and small fixed-size windows never move. To turn this off, add
+  `traditional_auto_fill=0` to your Mango config.
+- Log out and back in after updating.
+
 ## Dec 12, 2026 · Mango 0.19.14
+
+Gimbal OS f7a058d.
 
 - **The desktop's window manager moves to Mango 0.19.14,** the latest
   release, with your title bars, snapping and other Gimbal changes carried

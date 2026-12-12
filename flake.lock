@@ -199,11 +199,11 @@
         "scenefx": "scenefx"
       },
       "locked": {
-        "lastModified": 1797103914,
-        "narHash": "sha256-X2pzskquGoxscHvQ/Sbt16bN/lyF0RT6ZwqcKG7RwQ8=",
+        "lastModified": 1797110608,
+        "narHash": "sha256-L25o998pZ8b3IsKUdgULhAfKvV26uIsGImYZaZY85Yw=",
         "owner": "Kcanady21",
         "repo": "gimbal-mango",
-        "rev": "3fd3380c4021b7ca6daa5616f754b751f67047ba",
+        "rev": "44e3d7540b33e21b9f5fa275db282d183541f89a",
         "type": "github"
       },
       "original": {
