@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Maximized windows make room every time
+
+- **A maximized app now always shrinks into the free space when you snap
+  another window beside it.** If you had snapped the app to one side before
+  maximizing it, it used to stay maximized, with the new window simply snapped
+  on top.
+- Log out and back in after updating.
+
 ## Dec 12, 2026 · Snapped windows share the screen
+
+Gimbal OS 1e13cef.
 
 - **Snap a window and the others fill the rest of the screen.** In the
   traditional layout, when you drag a window into a half or a quarter, the
