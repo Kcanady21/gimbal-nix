@@ -3,7 +3,31 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Apps update themselves once a week (Gimbal Manager 0.49.0)
+
+- **Your apps update by themselves once a week.** From early Saturday,
+  while the computer is plugged in and not in use, Flatpak apps install
+  their updates on their own, with no password.
+- **.deb and AppImage apps are downloaded and made ready.** Their updates
+  are built overnight into your next Gimbal OS update, and **Update now**
+  installs them together, with one password. When Gimbal OS itself has
+  nothing new, Update now shows up just for them. One that doesn't build
+  is left out and tried again the next week.
+- **A switch next to each app in the Library** turns this off for that
+  app, and **Update apps automatically** above the list turns it on or
+  off for all of them. An app switched off is still checked, and its
+  Update button still works.
+- **Project Maya** keeps updating by itself on a computer where it was
+  already set up. A new setup starts with its switch off, since its
+  updates build new code from its developer.
+- **Saturday's notification says what was updated**, what couldn't be
+  and why (also on the app's row in the Library), and what's ready to
+  install.
+- Searching Settings for "automatic updates" opens the Library.
+
 ## Dec 12, 2026 · Noctalia, the login screen, Tailscale and Docker stay current
+
+Gimbal OS 3637004.
 
 - **Noctalia and the login screen get their new releases every week.** They
   draw the bar, the lock screen and the password dialogs, and the login screen
