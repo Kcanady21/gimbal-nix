@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "debs": [],
+  "nixpkgs": [],
+  "recipes": [
+    { "id": "tailscale", "name": "Tailscale", "users": [ "gimbal" ], "insteadOf": "" },
+    { "id": "docker", "name": "Docker", "users": [ "gimbal" ], "insteadOf": "" }
+  ],
+  "translated": []
+}

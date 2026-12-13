@@ -7,6 +7,15 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   # Mesa and Linux firmware (moved by the weekly update too).
   inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # HANDOFF-21 (D19): Noctalia and its login screen, Tailscale and Docker
+  # come from NixOS unstable's finished builds, each group from its own copy
+  # of unstable. The weekly update moves each one to nixpkgs-unstable's new
+  # revision only when that group's checks pass (checks/rolling/); a release
+  # that fails stays behind on the last revision that passed, without
+  # holding back the other groups or the rest of the update.
+  inputs.nixpkgs-noctalia.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs-tailscale.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs-docker.url = "github:NixOS/nixpkgs/nixos-unstable";
   # R's own snapshot (HANDOFF-16): R, its Nix-built packages, the
   # compilers and the libraries in each person's R profile all come from it,
   # never from the base above (two versions of a library in one R process
@@ -67,10 +76,26 @@
     url = "github:Kcanady21/gimbal-manager/v0.48.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
+      # HANDOFF-21: the package sets the rolling groups take their packages
+      # from (desktop/noctalia-package.nix, recipes/tailscale.nix,
+      # recipes/docker.nix).
+      rollingFor = {
+        noctalia = nixpkgs-noctalia.legacyPackages.${system};
+        tailscale = nixpkgs-tailscale.legacyPackages.${system};
+        docker = nixpkgs-docker.legacyPackages.${system};
+      };
+      # Docker's NixOS module comes with its package (Kyle, Dec 12, 2026:
+      # unstable's module had already moved away from 26.11's when Docker
+      # started following unstable). It imports its helper file from the same
+      # tree, so the whole module is unstable's.
+      dockerModule = {
+        disabledModules = [ "virtualisation/docker.nix" ];
+        imports = [ "${nixpkgs-docker}/nixos/modules/virtualisation/docker.nix" ];
+      };
       # R's world (HANDOFF-16): one snapshot for R and everything it loads.
       rPkgs = nixpkgs-r.legacyPackages.${system};
       gimbalR = rPkgs.callPackage ./packages/gimbal-r {
@@ -126,9 +151,24 @@
       gimbalCacheOnly = {
         gimbal-r = gimbalR;
       };
+      # The machine files a sandboxed test of the whole desktop goes without
+      # (as gimbal-vm does).
+      testSpecialArgs = {
+        kernelSkipFile = ./kernel-skip.json;
+        appsFile = null;
+        drivesFile = null;
+        keyboardFile = null;
+        powerFile = null;
+        usersFile = null;
+        computerFile = null;
+        sharingFile = null;
+        firewallFile = null;
+        gamingFile = null;
+      };
       desktopModules = [
         # R's snapshot and Gimbal's R, for recipes/r.nix and RStudio (apps.nix).
-        { _module.args = { inherit rPkgs gimbalR; }; }
+        { _module.args = { inherit rPkgs gimbalR rollingFor; }; }
+        dockerModule
         ./encryption.nix
         ./base.nix
         ({ lib, ... }: {
@@ -155,6 +195,7 @@
         ./desktop/accents.nix
         ./desktop/displays.nix
         ./desktop/noctalia.nix
+        ./desktop/noctalia-package.nix
         ./desktop/cursor.nix
         ./desktop/window-buttons.nix
         ./desktop/fonts.nix
@@ -362,6 +403,58 @@
         # HANDOFF-16 Phase 2: the install bridge's unit tests.
         #   nix build .#checks.x86_64-linux.gimbalr
         gimbalr = import ./checks/gimbalr.nix { inherit rPkgs gimbalR; };
+
+        # HANDOFF-21 T2: Noctalia and the login screen from unstable with
+        # Gimbal's configuration: login, plugins, the lock screen's password
+        # path and the polkit dialog, in a VM of Gimbal's desktop. Run with
+        #   nix build .#checks.x86_64-linux.rolling-noctalia
+        # The weekly update holds Noctalia back when a rolling-noctalia*
+        # check fails (checks/os-weekly/run.sh).
+        rolling-noctalia = import ./checks/rolling/noctalia-login.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          inherit desktopModules;
+          specialArgs = testSpecialArgs;
+          nixpkgsRev = nixpkgs.rev;
+          extraModules = [ ./laptop-apps.nix ];
+        };
+
+        # HANDOFF-21 T4: Noctalia's and the greeter's NixOS modules (26.11's)
+        # are still the same files as unstable's; otherwise the weekly update
+        # stops and Kyle decides about importing unstable's module.
+        rolling-noctalia-modules = import ./checks/rolling/modules.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          group = "noctalia";
+          base = nixpkgs;
+          rolling = nixpkgs-noctalia;
+          files = [
+            "programs/wayland/noctalia.nix"
+            "services/display-managers/noctalia-greeter.nix"
+          ];
+        };
+
+        # HANDOFF-21 T6: Tailscale from unstable with the Tailscale recipe.
+        rolling-tailscale = import ./checks/rolling/tailscale-recipe.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          inherit rollingFor;
+          gimbalManager = gimbal-manager.packages.${system}.default;
+        };
+        rolling-tailscale-modules = import ./checks/rolling/modules.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          group = "tailscale";
+          base = nixpkgs;
+          rolling = nixpkgs-tailscale;
+          files = [ "services/networking/tailscale.nix" ];
+        };
+
+        # HANDOFF-21 T7: Docker from unstable (package and module) with the
+        # Docker recipe.
+        rolling-docker = import ./checks/rolling/docker-recipe.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          inherit rollingFor dockerModule;
+        };
 
         # The snapshot tool's unit tests (they run in its build).
         gimbal-snapshots = nixpkgs.legacyPackages.${system}.callPackage ./snapshots { };

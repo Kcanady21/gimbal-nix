@@ -14,18 +14,33 @@
 #     vendor by version (update-attrs.nix: Zen) with nix-update.
 #     `nixpkgs-r` has its own weekly check; Gimbal's own apps and Mango
 #     move with their own releases;
+#  2b. HANDOFF-21: Noctalia and its login screen, Tailscale and Docker
+#     follow unstable, each group through its own copy of it
+#     (`nixpkgs-noctalia`, `nixpkgs-tailscale`, `nixpkgs-docker`). Each
+#     group moves to nixpkgs-unstable's new revision only when its packages
+#     come from NixOS's cache (never built here) and its checks pass
+#     (checks/rolling/, flake checks named rolling-<group>*). A release that
+#     fails is held back: the group stays on the last revision that passed,
+#     the report says why, and the rest of the update still publishes. A
+#     change in unstable's copy of a group's NixOS module stops the update
+#     (rolling-<group>-modules: Kyle decides about importing it);
 #  3. builds Kyle's system and a fresh install's (gimbal-vm), evaluates the
 #     installer and runs every check in the flake. It stops if a kernel would
 #     have to be compiled (cache.nixos.org doesn't have it yet);
 #  4. commits, with a "What's new" section saying what moved;
 #  5. pushes main and stable, refreshes the package cache and verifies it;
 #  6. writes gimbal-nix-prompts/os-weekly/<date>.md and sends a notification.
+#     The report also lists the core desktop packages behind their
+#     developer's newest release (watch.nix, behind.py) and what following
+#     unstable adds to the download for Noctalia and the login screen.
 #
 # Anything failing: nothing is pushed, and the notification says why.
 #
-#   run.sh [--no-push] [--break] [--from REF]
+#   run.sh [--no-push] [--break] [--fail-rolling GROUP] [--from REF]
 #     --no-push  stop after the commit on `os-weekly` (tests)
 #     --break    break the build on purpose (the run must stop there)
+#     --fail-rolling GROUP  fail that rolling group's checks on purpose (the
+#                group must stay where it was and the rest go on; tests)
 #     --from REF start from REF instead of origin/main; it must contain
 #                origin/stable (for a change to this job that should ship
 #                together with the update it makes)
@@ -49,11 +64,12 @@ key=${GIMBAL_CACHE_KEY:-$HOME/.local/share/gimbal-cache/gimbal-cache-2.sec}
 pub=${key%.sec}.pub
 cache_url=https://kcanady21.github.io/gimbal-cache
 cache_repo=https://github.com/Kcanady21/gimbal-cache.git
-push=1 break_it=0 from=origin/main
+push=1 break_it=0 from=origin/main fail_rolling=""
 while [ $# -gt 0 ]; do
   case $1 in
     --no-push) push=0; shift ;;
     --break) break_it=1; shift ;;
+    --fail-rolling) fail_rolling=$2; shift 2 ;;
     --from) from=$2; shift 2 ;;
     *) echo "run.sh: unknown option $1" >&2; exit 2 ;;
   esac
@@ -80,6 +96,13 @@ exec > >(tee -a "$log") 2>&1
 step() { printf '\n== %s  %s\n' "$(date +%T)" "$*"; }
 # Nix's reason: its last "error: …" line with words in it.
 reason() { grep -E '^\s*error: \S' "$1" | tail -1 | sed 's/^ *error: *//' | cut -c1-200; }
+# A check's reason: the last "FAIL: …" line its test printed (checks/rolling/),
+# else Nix's.
+check_reason() {
+  local r
+  r=$(grep -oE 'FAIL: .*' "$1" | tail -1 | sed 's/^FAIL: *//' | cut -c1-240)
+  [ -n "$r" ] && printf '%s' "$r" || reason "$1"
+}
 
 blocking=()   # what stops the update
 notes=()      # what the report should say besides
@@ -113,6 +136,14 @@ finish() {
       echo "## Notes"
       echo
       for n in "${notes[@]}"; do echo "- $n"; done
+      echo
+    fi
+    if [ -s "$work/rolling-cost.md" ]; then
+      cat "$work/rolling-cost.md"
+      echo
+    fi
+    if [ -s "$work/behind.md" ]; then
+      cat "$work/behind.md"
       echo
     fi
     echo "Log: \`$log\`"
@@ -220,6 +251,87 @@ for a in $(nix eval --impure --json --expr "builtins.attrNames (import $wt/check
   fi
 done
 
+# ---------------------------------------------------------------- rolling
+# HANDOFF-21 (D19): each group moves to nixpkgs-unstable's new revision only
+# when its packages come from NixOS's cache and its checks pass.
+rolling_groups=(noctalia tailscale docker)
+declare -A rolling_attrs=([noctalia]="noctalia noctalia-greeter" [tailscale]="tailscale" [docker]="docker")
+declare -A rolling_name=([noctalia]="Noctalia" [tailscale]="Tailscale" [docker]="Docker")
+declare -A rolling_name_of=([noctalia]="Noctalia" [noctalia-greeter]="the login screen" [tailscale]="Tailscale" [docker]="Docker")
+unstable_rev=$(lock_rev "$wt" nixpkgs-unstable)
+pkg_versions() {  # rev attrs... -> "Noctalia 5.7.0 and the login screen 1.7.2"
+  local rev=$1 out="" a v; shift
+  for a in "$@"; do
+    v=$(nix eval --raw "github:NixOS/nixpkgs/$rev#$a.version" 2>/dev/null || echo "?")
+    out+="${out:+ and }${rolling_name_of[$a]} $v"
+  done
+  printf '%s' "$out"
+}
+group_checks() {  # the flake's checks for a group: rolling-<group> and rolling-<group>-*
+  (cd "$wt" && nix eval --json '.#checks.x86_64-linux' --apply builtins.attrNames 2>/dev/null) \
+    | jq -r --arg g "$1" '.[] | select(. == "rolling-\($g)" or startswith("rolling-\($g)-"))'
+}
+for g in "${rolling_groups[@]}"; do
+  in=nixpkgs-$g
+  old=$(lock_rev "$wt" "$in")
+  if [ "$old" = "$unstable_rev" ]; then
+    echo "$g: already on unstable ${unstable_rev:0:7}"
+    continue
+  fi
+  step "${rolling_name[$g]}: unstable ${old:0:7} -> ${unstable_rev:0:7}"
+  # shellcheck disable=SC2086
+  was=$(pkg_versions "$old" ${rolling_attrs[$g]})
+  # shellcheck disable=SC2086
+  now=$(pkg_versions "$unstable_rev" ${rolling_attrs[$g]})
+  echo "$was -> $now"
+  cp "$wt/flake.lock" "$work/flake.lock.before-$g"
+  held=""
+  if ! (cd "$wt" && nix flake lock --override-input "$in" "github:NixOS/nixpkgs/$unstable_rev") > "$work/rolling-$g.log" 2>&1; then
+    held="the lock couldn't be moved ($(reason "$work/rolling-$g.log"))"
+  fi
+  # NixOS's cache, never a local build (--max-jobs 0): a fetch that fails
+  # counts as a failure.
+  if [ -z "$held" ]; then
+    refs=()
+    for a in ${rolling_attrs[$g]}; do refs+=("github:NixOS/nixpkgs/$unstable_rev#$a"); done
+    nice -n 19 nix build --no-link --max-jobs 0 "${refs[@]}" > "$work/rolling-$g-fetch.log" 2>&1 \
+      || held="it couldn't be fetched from NixOS's cache ($(reason "$work/rolling-$g-fetch.log"))"
+  fi
+  if [ -z "$held" ]; then
+    for c in $(group_checks "$g"); do
+      if [ "$fail_rolling" = "$g" ] && [[ $c != *-modules ]]; then
+        echo "FAIL: $c failed on purpose (--fail-rolling $g)" > "$work/check-$c.log"
+        held="$c: $(check_reason "$work/check-$c.log")"
+        break
+      fi
+      if (cd "$wt" && nice -n 19 nix build -L --no-link ".#checks.x86_64-linux.$c") > "$work/check-$c.log" 2>&1; then
+        echo "check $c: passed"
+      elif [[ $c == *-modules ]]; then
+        # T4: unstable's NixOS module changed; never run a new package
+        # under an old module. Kyle decides.
+        stop "unstable's NixOS module for ${rolling_name[$g]} changed ($c: $(check_reason "$work/check-$c.log")); Kyle decides whether Gimbal imports it"
+      else
+        held="$c: $(check_reason "$work/check-$c.log")"
+        break
+      fi
+    done
+  fi
+  if [ -n "$held" ]; then
+    cp "$work/flake.lock.before-$g" "$wt/flake.lock"
+    notes+=("$now is out but didn't pass Gimbal's checks, so ${rolling_name[$g]} stays on unstable ${old:0:7} ($was): $held")
+    echo "held back: $held"
+  else
+    moved+=("$in: ${old:0:7} -> ${unstable_rev:0:7} ($was -> $now)")
+  fi
+done
+
+step "Core desktop packages behind their developer's release"
+docker_out=$(cd "$wt" && nice -n 19 nix build --no-link --print-out-paths '.#checks.x86_64-linux.rolling-docker' 2>"$work/behind-docker.log" | tail -1)
+nix eval --impure --json --expr "import $wt/checks/os-weekly/watch-versions.nix \"path:$wt\"" > "$work/watch.json" 2>"$work/behind.log" \
+  && python3 -I "$wt/checks/os-weekly/behind.py" "$work/watch.json" \
+       ${docker_out:+--docker "$docker_out/docker/versions.txt"} --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
+  || notes+=("The \"behind upstream\" list couldn't be made; see behind.log.")
+
 if [ "$break_it" = 1 ]; then
   step "Breaking the build on purpose (--break)"
   echo 'throw "the weekly update was asked to break the build"' >> "$wt/packages/zen.nix"
@@ -251,7 +363,7 @@ step "Build Kyle's system"
 nice -n 19 nix build -L "${sys[@]}" > "$work/build-desktop.log" 2>&1 \
   || stop "Kyle's system didn't build: $(reason "$work/build-desktop.log")"
 step "Build a fresh install (gimbal-vm)"
-(cd "$wt" && nice -n 19 nix build -L --no-link '.#nixosConfigurations.gimbal-vm.config.system.build.toplevel') > "$work/build-vm.log" 2>&1 \
+(cd "$wt" && nice -n 19 nix build -L --no-link --print-out-paths '.#nixosConfigurations.gimbal-vm.config.system.build.toplevel') > "$work/vm-out" 2> "$work/build-vm.log" \
   || stop "a fresh install (gimbal-vm) didn't build: $(reason "$work/build-vm.log")"
 step "Every check in the flake"
 checks=$(cd "$wt" && nix eval --json '.#checks.x86_64-linux' --apply builtins.attrNames | jq -r '.[]')
@@ -259,10 +371,58 @@ for c in $checks; do
   if (cd "$wt" && nice -n 19 nix build -L --no-link ".#checks.x86_64-linux.$c") > "$work/check-$c.log" 2>&1; then
     echo "check $c: passed"
   else
-    blocking+=("check $c failed: $(reason "$work/check-$c.log")")
+    blocking+=("check $c failed: $(check_reason "$work/check-$c.log")")
   fi
 done
 [ ${#blocking[@]} -eq 0 ] || { finish; exit 1; }
+
+# ---------------------------------------------------------------- cost
+# HANDOFF-21 T3: what taking Noctalia and the login screen from unstable
+# adds to a fresh install's download: the store paths of their closures
+# that the same system with 26.11's Noctalia and login screen doesn't have,
+# with their compressed and unpacked size on NixOS's cache. Unstable drifts
+# from 26.11 over the release (a new glibc rebuilds everything), so this
+# grows; last week's numbers are kept to show how fast.
+step "What following unstable adds to the download"
+rolling_cost() {
+  local vm cf pk n json dl nar prev was=""
+  vm=$(tail -1 "$work/vm-out")
+  [ -e "$vm" ] || return 1
+  cf=$(nice -n 19 nix build --no-link --print-out-paths --impure --expr "
+    let f = builtins.getFlake \"path:$wt\";
+        s = f.nixosConfigurations.gimbal-vm.extendModules { modules = [ ({ lib, pkgs, ... }: {
+          programs.noctalia.package = lib.mkForce pkgs.noctalia;
+          services.displayManager.noctalia-greeter.package = lib.mkForce pkgs.noctalia-greeter;
+        }) ]; };
+    in s.config.system.build.toplevel" 2>"$work/cost.log" | tail -1)
+  [ -e "$cf" ] || return 1
+  pk=$(nix eval --impure --json --expr "
+    let f = builtins.getFlake \"path:$wt\";
+        c = f.nixosConfigurations.gimbal-vm.config;
+        old = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
+    in { paths = [ c.programs.noctalia.package.outPath c.services.displayManager.noctalia-greeter.package.outPath ];
+         was = \"Noctalia \" + old.noctalia.version + \" and the login screen \" + old.noctalia-greeter.version; }" 2>>"$work/cost.log") || return 1
+  comm -23 <(nix path-info -r "$vm" | sort) <(nix path-info -r "$cf" | sort) > "$work/cost-added-all"
+  # shellcheck disable=SC2046
+  comm -12 "$work/cost-added-all" <(nix path-info -r $(jq -r '.paths[]' <<<"$pk") | sort) > "$work/cost-added"
+  n=$(wc -l < "$work/cost-added")
+  json=$( [ "$n" -gt 0 ] && nix path-info --json --store https://cache.nixos.org $(cat "$work/cost-added") 2>>"$work/cost.log" || echo '[]')
+  dl=$(jq '[.[] | .downloadSize // 0] | add // 0' <<<"$json")
+  nar=$(jq '[.[] | .narSize // 0] | add // 0' <<<"$json")
+  mib() { awk -v b="$1" 'BEGIN { printf "%.0f MiB", b / 1048576 }'; }
+  prev=$state/rolling-cost.json
+  if [ -s "$prev" ]; then
+    was=" Last week ($(jq -r .date "$prev")): $(jq -r .paths "$prev") store paths, $(mib "$(jq -r .download "$prev")") to download, $(mib "$(jq -r .unpacked "$prev")") unpacked."
+  fi
+  {
+    echo "## What following unstable adds (Noctalia and the login screen)"
+    echo
+    echo "Against the same system with 26.11's $(jq -r .was <<<"$pk"): **$n store paths, $(mib "$dl") to download, $(mib "$nar") unpacked** (sizes from cache.nixos.org).$was"
+  } > "$work/rolling-cost.md"
+  jq -n --arg date "$day" --argjson paths "$n" --argjson download "$dl" --argjson unpacked "$nar" \
+    '{date: $date, paths: $paths, download: $download, unpacked: $unpacked}' > "$prev"
+}
+rolling_cost || notes+=("What Noctalia and the login screen add to the download couldn't be measured; see cost.log.")
 
 # ---------------------------------------------------------------- versions
 step "What changed, in plain words"
@@ -270,6 +430,11 @@ versions() {
   nix eval --impure --json --expr "
     let f = builtins.getFlake \"path:$1\";
         c = f.nixosConfigurations.gimbal-vm.config;
+        # Tailscale and Docker are recipes, off on gimbal-vm: read them from
+        # a machine with both on (checks/rolling/machine.nix; a stable
+        # without it has 26.11's).
+        rolling = /. + (f.outPath + \"/checks/rolling/machine.nix\");
+        r = (f.lib.mkInstalledSystem (if builtins.pathExists rolling then rolling else /. + (f.outPath + \"/cache/reference.nix\"))).config;
         pkgs = import f.inputs.nixpkgs { system = \"x86_64-linux\"; config.allowUnfree = true; };
         zen = pkgs.callPackage (f + \"/packages/zen.nix\") { };
     in {
@@ -278,6 +443,10 @@ versions() {
       PipeWire = c.services.pipewire.package.version;
       systemd = c.systemd.package.version;
       Zen = zen.version;
+      Noctalia = c.programs.noctalia.package.version;
+      \"Login screen\" = c.services.displayManager.noctalia-greeter.package.version;
+      Tailscale = r.services.tailscale.package.version;
+      Docker = r.virtualisation.docker.package.version;
     }" 2>>"$work/versions.log"
 }
 old_v=$(versions "$work/old") new_v=$(versions "$wt")
@@ -289,9 +458,15 @@ rel_new=$(printf '%s' "$release" | pretty) rel_old=$(printf '%s' "$release_old" 
 changes=$(jq -rn --argjson a "$old_v" --argjson b "$new_v" '
   [ ($b | keys_unsorted[]) as $k | select($a[$k] != null and $a[$k] != $b[$k])
     | "**\($k) \($b[$k])** (was \($a[$k]))" ] | join(", ")')
-python3 -I - "$wt/CHANGELOG.md" "$day" "$rel_new" "$rel_old" "$changes" "${stable:0:7}" <<'EOF'
+# Docker restarts when the update switches to a new Docker (HANDOFF-21 T7).
+extra=""
+if [ "$(jq -rn --argjson a "$old_v" --argjson b "$new_v" '$a.Docker != null and $b.Docker != null and $a.Docker != $b.Docker')" = true ]; then
+  extra="Docker restarts during this update, which stops running containers: start them again afterwards (containers set to restart come back by themselves)."
+  notes+=("Docker moves this week: its restart during the switch stops running containers (said in What's new).")
+fi
+python3 -I - "$wt/CHANGELOG.md" "$day" "$rel_new" "$rel_old" "$changes" "${stable:0:7}" "$extra" <<'EOF'
 import sys, datetime, re
-path, day, rel_new, rel_old, changes, base = sys.argv[1:]
+path, day, rel_new, rel_old, changes, base, extra = sys.argv[1:]
 d = datetime.date.fromisoformat(day)
 title = f"## {d:%b} {d.day}, {d.year} · Weekly updates"
 text = open(path).read()
@@ -311,6 +486,8 @@ else:
     bullets.append("- **Bug and security fixes** for the whole system from NixOS.")
 if changes:
     bullets.append(wrap(f"- New versions: {changes}."))
+if extra:
+    bullets.append(wrap(f"- {extra}"))
 section = title + "\n\n" + "\n".join(bullets) + "\n\n"
 open(path, "w").write(head + "\n" + section + rest)
 EOF

@@ -3,6 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 12, 2026 · Noctalia, the login screen, Tailscale and Docker stay current
+
+- **Noctalia and the login screen get their new releases every week.** They
+  draw the bar, the lock screen and the password dialogs, and the login screen
+  takes your password, so their fixes matter. They now come from NixOS's
+  newest builds instead of waiting for NixOS 26.11 to take them. Before each
+  week's update, Gimbal checks that the login screen still logs you in, the
+  lock screen still unlocks with your password (and not with a wrong one),
+  the password dialog still works and Gimbal's bar tiles still load. A new
+  release that fails waits until one passes.
+- **Tailscale and Docker too**, if you turned them on in the Library: their
+  security fixes no longer wait for NixOS 26.11.
+- **Docker 29.10.1** (was 29.9.3). Docker restarts during this update, which
+  stops running containers: start them again afterwards (containers set to
+  restart come back by themselves).
+
 ## Dec 12, 2026 · Project Maya follows its latest release (Gimbal Manager 0.48.0)
 
 - **Maya is no longer held at v1.2.11.** It follows its developer's

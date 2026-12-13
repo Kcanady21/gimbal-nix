@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""HANDOFF-21 T5: "Core desktop packages behind their developer's release",
+a section of the weekly report (checks/os-weekly/run.sh).
+
+    behind.py VERSIONS.json [--docker VERSIONS.txt] [--today YYYY-MM-DD]
+
+VERSIONS.json is watch-versions.nix's output: watch.nix's list with each
+package's version on 26.11 (stable), unstable and in Gimbal OS. For each
+package this asks Repology for the developer's newest release (about one
+request a second), and for anything Gimbal is behind on, reads the notes
+of the releases in between for "security" or a CVE, where the project
+keeps them (watch.nix: GitHub or GitLab releases, or a changelog page).
+
+--docker: the rolling-docker check's docker/versions.txt, the containerd
+and runc Docker actually brings (its package pins its own).
+
+Prints Markdown. Never fails the weekly update: what can't be read says so.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date
+from html import unescape
+
+UA = "gimbal-os-weekly-report/1"
+SECURITY = re.compile(
+    r"\bCVE-\d{4}-\d{3,}\b|\bGHSA-[0-9a-z-]+|\bsecurity\b|vulnerab|sandbox|privilege escalation"
+    r"|use-after-free|buffer overflow|out-of-bounds|\bbypass", re.I)
+CVE = re.compile(r"\bCVE-\d{4}-\d{3,}\b", re.I)
+GROUPS = [
+    ("login", "Login and passwords"),
+    ("screen", "Screen and clipboard"),
+    ("network", "Network and devices"),
+    ("apps", "Apps and web content"),
+    ("containers", "Containers"),
+]
+
+
+def vkey(v):
+    """A sortable version: numbers compare as numbers, words before them
+    ("1.0rc1" < "1.0" isn't modelled; nixpkgs and Repology rarely differ
+    there)."""
+    if v is None:
+        return None
+    v = str(v).lower().lstrip("v")
+    out = []
+    for tok in re.findall(r"\d+|[a-z]+", v):
+        out.append((1, int(tok)) if tok.isdigit() else (0, tok))
+    return tuple(out)
+
+
+def cmp(a, b):
+    ka, kb = vkey(a), vkey(b)
+    if ka is None or kb is None:
+        return None
+    return (ka > kb) - (ka < kb)
+
+
+def fetch(url, accept=None, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    if accept:
+        req.add_header("Accept", accept)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+_last_repology = [0.0]
+
+
+def repology(project):
+    wait = 1.1 - (time.monotonic() - _last_repology[0])
+    if wait > 0:
+        time.sleep(wait)
+    _last_repology[0] = time.monotonic()
+    try:
+        data = json.loads(fetch(f"https://repology.org/api/v1/project/{urllib.parse.quote(project)}"))
+    except Exception:
+        return None
+    newest = sorted({p["version"] for p in data if p.get("status") == "newest"}, key=vkey)
+    return newest[-1] if newest else None
+
+
+def github_releases(repo):
+    """[(tag, body)], newest first. `gh api` when it's there (signed in,
+    so no rate limit), else GitHub's public API."""
+    path = f"repos/{repo}/releases?per_page=40"
+    gh = shutil.which("gh")
+    if gh:
+        try:
+            out = subprocess.run([gh, "api", path], capture_output=True, text=True, timeout=60)
+            if out.returncode == 0:
+                return [(r.get("tag_name", ""), r.get("body") or "") for r in json.loads(out.stdout)]
+        except Exception:
+            pass
+    data = json.loads(fetch(f"https://api.github.com/{path}", "application/vnd.github+json"))
+    return [(r.get("tag_name", ""), r.get("body") or "") for r in data]
+
+
+def gitlab_releases(where):
+    host, project = where.split("/", 1)
+    url = f"https://{host}/api/v4/projects/{urllib.parse.quote(project, safe='')}/releases?per_page=40"
+    data = json.loads(fetch(url))
+    return [(r.get("tag_name", ""), r.get("description") or "") for r in data]
+
+
+def page_text(url):
+    text = fetch(url)
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return re.sub(r"[ \t\r\f\v]+", " ", unescape(text))
+
+
+def tag_version(tag):
+    m = re.search(r"\d+(?:[._]\d+)+(?:[a-z]+\d*)?", tag.lower())
+    return m.group(0).replace("_", ".") if m else None
+
+
+def words_in(text):
+    """What a piece of release notes says about security: its CVE ids, else
+    the words that matched."""
+    cves = sorted(set(c.upper() for c in CVE.findall(text)))
+    if cves:
+        return cves
+    return sorted(set(m.group(0).lower() for m in SECURITY.finditer(text)))
+
+
+def security_between(entry, have, newest):
+    """What the notes of the releases after `have`, up to `newest`, say
+    about security: (found, words)."""
+    found = {}  # version -> words
+    read, missed = False, []
+    in_range = lambda v: v is not None and cmp(v, have) == 1 and cmp(v, newest) != 1
+    for src in entry.get("notes", []):
+        where = src.get("github") or src.get("gitlab") or urllib.parse.urlparse(src["url"]).netloc
+        try:
+            if "github" in src or "gitlab" in src:
+                rels = github_releases(src["github"]) if "github" in src else gitlab_releases(src["gitlab"])
+                for tag, body in rels:
+                    tv = tag_version(tag)
+                    if not in_range(tv):
+                        continue
+                    read = True
+                    if SECURITY.search(body):
+                        found.setdefault(tv, set()).update(words_in(body))
+                if not read:
+                    missed.append(f"{where} has no release notes for {newest}")
+            else:
+                text = page_text(src["url"].replace("{version}", newest))
+                m = re.search(r"(?<![\d.])" + re.escape(newest) + r"(?![\d])", text)
+                if m:
+                    end = text.find(have, m.end())
+                    section = text[m.start():end if end > 0 else m.start() + 6000]
+                    read = True
+                    if SECURITY.search(section):
+                        found.setdefault(newest, set()).update(words_in(section))
+                    continue
+                # A bulletins page lists advisories, not releases: a version
+                # in between near security words counts.
+                hits = [h for h in re.finditer(r"\d+\.\d+(?:\.\d+)*", text) if in_range(h.group(0))]
+                for h in hits:
+                    window = text[max(0, h.start() - 600): h.end() + 600]
+                    if SECURITY.search(window):
+                        found.setdefault(h.group(0), set()).update(words_in(window))
+                if hits:
+                    read = True
+                else:
+                    missed.append(f"{where} doesn't mention {newest}")
+        except Exception as e:
+            missed.append(f"couldn't read {where} ({type(e).__name__})")
+    if found:
+        return True, "**yes**: " + "; ".join(
+            f"{v}: {', '.join(sorted(w)[:5])}" for v, w in sorted(found.items(), key=lambda i: vkey(i[0])))
+    if read:
+        return False, "no mention"
+    return None, "notes not read" + (f" ({'; '.join(missed)})" if missed else "")
+
+
+def docker_parts(path):
+    parts = {}
+    if path and os.path.exists(path):
+        for line in open(path):
+            name, _, version = line.strip().partition(" ")
+            parts[name.lower()] = version
+    v = lambda s: tag_version(s or "") or s
+    return {
+        "containerd": v(parts.get("containerd")),
+        "runc": v(parts.get("runc")),
+        "docker-compose": v(parts.get("compose")),
+    }
+
+
+def main():
+    args = sys.argv[1:]
+    docker_file, today = None, date.today()
+    if "--docker" in args:
+        i = args.index("--docker"); docker_file = args[i + 1]; del args[i:i + 2]
+    if "--today" in args:
+        i = args.index("--today"); today = date.fromisoformat(args[i + 1]); del args[i:i + 2]
+    watch = json.load(open(args[0]))
+    brought = docker_parts(docker_file)
+
+    rows, flags = {g: [] for g, _ in GROUPS}, []
+    counts = {"stuck": 0, "behind": 0, "rolling-behind": 0, "security": 0}
+    for w in watch:
+        stable, unstable, gimbal = w.get("stable"), w.get("unstable"), w.get("gimbal")
+        note = ""
+        if w["attr"] in brought and brought[w["attr"]]:
+            gimbal = brought[w["attr"]]
+            note = " (Docker's own)"
+        newest = repology(w["repology"])
+        if note:
+            # Docker's package pins its own copy (pkgs/applications/
+            # virtualization/docker): 26.11's or unstable's doesn't matter.
+            status = "comes with Docker"
+        elif w.get("rolling"):
+            status = "follows unstable"
+        elif newest is None or stable is None:
+            status = "upstream unknown"
+        elif cmp(stable, newest) >= 0:
+            status = "up to date"
+        elif cmp(unstable, stable) == 1:
+            status = "**stuck on 26.11**"
+            counts["stuck"] += 1
+        else:
+            status = "behind in nixpkgs"
+            counts["behind"] += 1
+        behind = newest is not None and gimbal is not None and cmp(gimbal, newest) == -1
+        if (w.get("rolling") or note) and behind:
+            status += ", behind upstream"
+            counts["rolling-behind"] += 1
+        if behind:
+            sec, words = security_between(w, gimbal, newest)
+            if sec:
+                counts["security"] += 1
+        else:
+            words = "–"
+        rows[w["group"]].append(
+            f"| {w['attr']} | {stable or '?'} | {unstable or '?'} | {gimbal or '?'}{note} | {newest or '?'} | {status} | {words} |"
+        )
+        f = w.get("flag")
+        if f and today >= date.fromisoformat(f["after"]) and stable and cmp(stable, f["below"]) == -1:
+            flags.append(f"**{w['attr']} {stable}:** {f['text']}")
+
+    print("## Core desktop packages behind their developer's release")
+    print()
+    print(
+        f"{counts['stuck']} stuck on 26.11 (unstable is newer), {counts['behind']} behind in all of nixpkgs, "
+        f"{counts['rolling-behind']} following unstable (or Docker) but behind upstream; {counts['security']} of those "
+        "say security or name a CVE in the releases in between. A report only: moving a package to unstable "
+        "is Kyle's decision (D19)."
+    )
+    print()
+    for f in flags:
+        print(f"- {f}")
+    if flags:
+        print()
+    print("\"Gimbal\" is what Gimbal OS ships: 26.11's, or unstable's for the packages that follow it "
+          "(HANDOFF-21). \"Upstream\" is Repology's newest. Security notes are read only where Gimbal is behind.")
+    for g, title in GROUPS:
+        if not rows[g]:
+            continue
+        print()
+        print(f"### {title}")
+        print()
+        print("| Package | 26.11 | unstable | Gimbal | Upstream | Status | Security in the newer releases |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+        for r in rows[g]:
+            print(r)
+
+
+if __name__ == "__main__":
+    main()
