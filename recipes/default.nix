@@ -16,6 +16,7 @@
   };
 
   imports = [
+    ./camofox.nix
     ./docker.nix
     ./lact.nix
     ./maya.nix
@@ -23,6 +24,7 @@
     ./ollama.nix
     ./proton-vpn.nix
     ./r.nix
+    ./searxng.nix
     ./steam.nix
     ./syncthing.nix
     ./tailscale.nix

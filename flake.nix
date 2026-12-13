@@ -390,6 +390,12 @@
         # The install-command sandbox's build tools (apps.nix, M42 A1):
         # nix build .#sandbox-tools
         sandbox-tools = nixpkgs.legacyPackages.${system}.callPackage ./packages/sandbox-tools.nix { };
+        # AI8's browser for agents, and the Camoufox browser it drives:
+        #   nix build .#camofox
+        camoufox = nixpkgs.legacyPackages.${system}.callPackage ./packages/camofox/camoufox.nix { };
+        camofox = nixpkgs.legacyPackages.${system}.callPackage ./packages/camofox {
+          camoufox = nixpkgs.legacyPackages.${system}.callPackage ./packages/camofox/camoufox.nix { };
+        };
         # cache/build-cache.sh builds these.
         gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
           (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) (gimbalApps // gimbalCacheOnly));
@@ -493,6 +499,16 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs) lib;
           inherit rollingFor dockerModule;
+        };
+
+        # AI8: SearXNG and Camofox recipes, their gated user units and packages.
+        #   nix build .#checks.x86_64-linux.ai-tools-recipes
+        ai-tools-recipes = import ./checks/ai-tools-recipes.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          installed = self.lib.mkInstalledSystem ./checks/ai-tools-recipes/machine.nix;
+          plain = self.lib.mkInstalledSystem ./cache/reference.nix;
+          camofox = self.packages.${system}.camofox;
+          searxngPackage = nixpkgs.legacyPackages.${system}.searxng;
         };
 
         # The snapshot tool's unit tests (they run in its build).

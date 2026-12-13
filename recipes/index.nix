@@ -229,4 +229,33 @@
     covers = [ "systemctl syncthing" "apt.syncthing.net" "syncthing.list" "syncthing-archive-keyring" ];
     distro = "ubuntu";
   };
+
+  # AI8 (AI-D16/AI-D21): web search and a browser for the AI tools, on this
+  # computer only. Neither opens a firewall port.
+  searxng = {
+    name = "SearXNG";
+    package = "searxng";
+    summary = "Private web search for your AI tools, running on this computer only.";
+    changes = [
+      "Run SearXNG as you, on this computer only"
+      "Let your AI tools search the web without sending searches to a company"
+    ];
+    links = [ ];
+    packages = [ "searxng" ];
+    covers = [ ];
+    distro = "ubuntu";
+  };
+
+  camofox = {
+    name = "Camofox";
+    summary = "A real browser your AI tools can open, read and click in, running on this computer only.";
+    changes = [
+      "Run Camofox as you, on this computer only"
+      "Let your AI tools read pages and use a browser"
+    ];
+    links = [ "github.com/jo-inc/camofox-browser" ];
+    packages = [ ];
+    covers = [ ];
+    distro = "ubuntu";
+  };
 }

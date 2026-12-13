@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "debs": [],
+  "nixpkgs": [],
+  "recipes": [
+    { "id": "searxng", "name": "SearXNG", "users": [ "gimbal" ], "insteadOf": "", "channel": "stable" },
+    { "id": "camofox", "name": "Camofox", "users": [ "gimbal" ], "insteadOf": "" }
+  ],
+  "translated": []
+}
