@@ -21,6 +21,8 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 12, 2026 · Project Maya follows its latest release (Gimbal Manager 0.48.0)
 
+Gimbal OS aa62a62.
+
 - **Maya is no longer held at v1.2.11.** It follows its developer's
   published releases: a new setup gets the latest one, and `gimbal-maya
   update` brings it to the latest (only forward, never back to an older one).
