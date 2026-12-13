@@ -6,6 +6,8 @@
 { config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.ollama.users;
+  # M41: Gimbal OS's nixpkgs or NixOS's rolling builds (apps.nix).
+  p = config.gimbal.recipePkgs.ollama or pkgs;
 in
 {
   options.gimbal.recipes.ollama.users = lib.mkOption {
@@ -17,7 +19,7 @@ in
   config = lib.mkIf (users != [ ]) {
     services.ollama = {
       enable = true;
-      package = pkgs.ollama-vulkan;
+      package = p.ollama-vulkan;
     };
   };
 }

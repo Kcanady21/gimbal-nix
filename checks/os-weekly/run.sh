@@ -9,7 +9,8 @@
 #     already published, never anyone's unpushed commits;
 #  2. moves NixOS's package set (`nixpkgs`) to the newest nixos-26.11
 #     channel release, with lib/nixpkgs-packages.nix's package list for it,
-#     plus `nixpkgs-unstable` (Mesa, firmware), `home-manager` and
+#     plus `nixpkgs-unstable` (Mesa, firmware, and M41's "Most up to date"
+#     apps, with the search list's rolling versions), `home-manager` and
 #     `nixos-hardware`; then every package gimbal-nix downloads from its
 #     vendor by version (update-attrs.nix: Zen) with nix-update.
 #     `nixpkgs-r` has its own weekly check; Gimbal's own apps and Mango
@@ -60,6 +61,8 @@ work=/tmp/gimbal-os-weekly/$run_id
 report=$prompts/os-weekly/$run_id.md
 branch=os-weekly
 channel=https://channels.nixos.org/nixos-26.11
+# M41: the rolling branch's channel, for the search list's `latest` versions.
+unstable_channel=https://channels.nixos.org/nixos-unstable
 key=${GIMBAL_CACHE_KEY:-$HOME/.local/share/gimbal-cache/gimbal-cache-2.sec}
 pub=${key%.sec}.pub
 cache_url=https://kcanady21.github.io/gimbal-cache
@@ -199,6 +202,13 @@ chan_rev=$(curl -fsSL "$loc/git-revision" 2>/dev/null)
 [ -n "$release" ] && [ ${#chan_rev} -eq 40 ] || stop "couldn't read the nixos-26.11 channel"
 echo "channel: $release ($chan_rev)"
 
+step "NixOS's newest nixos-unstable channel release"
+uloc=$(curl -fsSI "$unstable_channel" | awk 'tolower($1)=="location:" {print $2}' | tr -d '\r')
+urelease=${uloc##*/}
+uchan_rev=$(curl -fsSL "$uloc/git-revision" 2>/dev/null)
+[ -n "$urelease" ] && [ ${#uchan_rev} -eq 40 ] || stop "couldn't read the nixos-unstable channel"
+echo "unstable channel: $urelease ($uchan_rev)"
+
 step "Move nixpkgs, nixpkgs-unstable, home-manager, nixos-hardware"
 inputs=(nixpkgs nixpkgs-unstable home-manager nixos-hardware)
 declare -A before
@@ -213,6 +223,12 @@ if [ "$new_nixpkgs" != "$chan_rev" ]; then
     || stop "nixpkgs couldn't be locked to the channel's $chan_rev"
   new_nixpkgs=$(lock_rev "$wt" nixpkgs)
   notes+=("nixos-26.11's branch head wasn't the channel release; locked to the channel's ${chan_rev:0:12}.")
+fi
+# M41: nixpkgs-unstable is the channel's release too, so its package list
+# exists for the search list's `latest` versions.
+if [ "$(lock_rev "$wt" nixpkgs-unstable)" != "$uchan_rev" ]; then
+  (cd "$wt" && nix flake lock --override-input nixpkgs-unstable "github:NixOS/nixpkgs/$uchan_rev") >> "$work/lock.log" 2>&1 \
+    || stop "nixpkgs-unstable couldn't be locked to the channel's $uchan_rev"
 fi
 for i in "${inputs[@]}"; do
   a=${before[$i]} b=$(lock_rev "$wt" "$i")
@@ -234,6 +250,23 @@ if [ "${before[nixpkgs]}" != "$new_nixpkgs" ]; then
          -e "s|sha256 = \"$old_sha\"|sha256 = \"$hex\"|" "$f"
   grep -q "$release" "$f" && grep -q "$new_nixpkgs" "$f" && grep -q "$hex" "$f" \
     || stop "lib/nixpkgs-packages.nix couldn't be rewritten"
+fi
+
+new_unstable=$(lock_rev "$wt" nixpkgs-unstable)
+if [ "${before[nixpkgs-unstable]}" != "$new_unstable" ]; then
+  # M41: the rolling versions search shows ("Most up to date").
+  step "The rolling package list for $urelease"
+  f=$wt/lib/nixpkgs-packages.nix
+  old_name=$(grep -oE 'name = "nixos-[^"]+"' "$f" | sed -n 2p | cut -d'"' -f2)
+  old_sha=$(grep -oE 'sha256 = "[0-9a-f]{64}"' "$f" | sed -n 2p | cut -d'"' -f2)
+  curl -fsSL -o "$work/latest-packages.json.br" "$uloc/packages.json.br" 2>"$work/latest-packages.log"
+  hex=$(nix hash file --type sha256 --base16 "$work/latest-packages.json.br" 2>>"$work/latest-packages.log")
+  [ ${#hex} -eq 64 ] || stop "the rolling package list for $urelease couldn't be downloaded"
+  sed -i -e "s|name = \"$old_name\"|name = \"$urelease\"|" \
+         -e "s|rev = \"${before[nixpkgs-unstable]}\"|rev = \"$new_unstable\"|" \
+         -e "s|sha256 = \"$old_sha\"|sha256 = \"$hex\"|" "$f"
+  grep -q "$urelease" "$f" && grep -q "$new_unstable" "$f" && grep -q "$hex" "$f" \
+    || stop "lib/nixpkgs-packages.nix's rolling list couldn't be rewritten"
 fi
 
 step "Packages gimbal-nix downloads from their vendors (nix-update)"
@@ -459,7 +492,7 @@ versions() {
 old_v=$(versions "$work/old") new_v=$(versions "$wt")
 [ -n "$old_v" ] || { old_v="{}"; notes+=("The versions before couldn't be read; see versions.log."); }
 [ -n "$new_v" ] || { new_v="{}"; notes+=("The new versions couldn't be read; see versions.log."); }
-release_old=$(grep -oE 'name = "nixos-[^"]+"' "$work/old/lib/nixpkgs-packages.nix" | cut -d'"' -f2)
+release_old=$(grep -oE 'name = "nixos-[^"]+"' "$work/old/lib/nixpkgs-packages.nix" | head -1 | cut -d'"' -f2)
 pretty() { sed -E 's/^nixos-//; s/beta([0-9]+)\..*/ beta \1/; s/^([0-9]+\.[0-9]+)\.([0-9]+)\..*/\1.\2/'; }
 rel_new=$(printf '%s' "$release" | pretty) rel_old=$(printf '%s' "$release_old" | pretty)
 changes=$(jq -rn --argjson a "$old_v" --argjson b "$new_v" '

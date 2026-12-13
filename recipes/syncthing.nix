@@ -3,11 +3,13 @@
 # (~/.config/syncthing), and the web page on this computer only. Its sync
 # ports open on home networks only (Settings → Firewall's home zone, M26),
 # not on every network. Syncthing runs for one person at a time.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.syncthing.users;
   user = builtins.head users;
   home = config.users.users.${user}.home or "/home/${user}";
+  # M41: Gimbal OS's nixpkgs or NixOS's rolling builds (apps.nix).
+  p = config.gimbal.recipePkgs.syncthing or pkgs;
 in
 {
   options.gimbal.recipes.syncthing.users = lib.mkOption {
@@ -19,6 +21,7 @@ in
   config = lib.mkIf (users != [ ]) {
     services.syncthing = {
       enable = true;
+      package = p.syncthing;
       inherit user;
       group = "users";
       dataDir = home;

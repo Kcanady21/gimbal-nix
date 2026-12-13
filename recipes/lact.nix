@@ -2,9 +2,11 @@
 # graphics card's clocks, power limit and fans, so it's NixOS's own
 # services.lact (Flathub's helper script doesn't work on NixOS). On for the
 # whole computer once anyone sets it up.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.lact.users;
+  # M41: Gimbal OS's nixpkgs or NixOS's rolling builds (apps.nix).
+  p = config.gimbal.recipePkgs.lact or pkgs;
 in
 {
   options.gimbal.recipes.lact.users = lib.mkOption {
@@ -14,6 +16,9 @@ in
   };
 
   config = lib.mkIf (users != [ ]) {
-    services.lact.enable = true;
+    services.lact = {
+      enable = true;
+      package = p.lact;
+    };
   };
 }

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "debs": [],
+  "nixpkgs": [
+    { "attr": "discord", "name": "Discord", "version": "1.0.171", "insteadOf": "", "channel": "latest" },
+    { "attr": "opencode", "name": "OpenCode", "version": "2.4.4", "insteadOf": "", "channel": "latest" },
+    { "attr": "orca-slicer", "name": "OrcaSlicer", "version": "2.5.3", "insteadOf": "", "channel": "latest" },
+    { "attr": "uv", "name": "uv", "version": "0.13.10", "insteadOf": "", "channel": "stable" },
+    { "attr": "zoxide", "name": "zoxide", "version": "0.10.0", "insteadOf": "" }
+  ],
+  "recipes": [
+    { "id": "ollama", "name": "Ollama", "users": [ "gimbal" ], "insteadOf": "", "channel": "latest" },
+    { "id": "proton-vpn", "name": "Proton VPN", "users": [ "gimbal" ], "insteadOf": "" }
+  ],
+  "translated": []
+}

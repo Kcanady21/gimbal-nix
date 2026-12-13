@@ -24,17 +24,52 @@
 #   to nix-ld, P6c3); gimbald checked each one, and this module refuses any
 #   that doesn't exist. Unfree ones fail the build: they aren't allowed.
 #
+# M41 (D19, "apps roll, the system doesn't"): a `nixpkgs` or recipe entry
+# may say `"channel": "latest"` (Gimbal Manager's "Most up to date") or
+# `"stable"`. Absent means stable, so apps installed before M41 don't move
+# by themselves. A latest app comes from NixOS's own builds of the rolling
+# branch (`appsPkgs`: flake.nix's nixpkgs-unstable, with this system's
+# nixpkgs.config, so the same unfree names are allowed); a stable one from
+# Gimbal OS's nixpkgs. R stays as it is (D18).
+#
+# Held apps (M41, decision 5): gimbald writes `apps-held.json` beside
+# apps.json when a latest app doesn't build on an update, mapping its
+# attribute (or recipe id) to the rolling revision this computer last built
+# it from: `{ "orca-slicer": { "rev", "narHash", "why" } }`. That app is
+# taken from that revision (fetched by narHash, so pure) until a later
+# update builds it again and gimbald takes it out. Stable apps are never
+# held.
+#
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json) and the whole package list
 # its search uses (share/gimbal/nixpkgs-packages.json, lib/nixpkgs-packages.nix),
 # and makes Gimbal Manager the app that opens .deb files, AppImages and
 # .flatpakref files.
-{ config, lib, pkgs, rPkgs, gimbalR, appsFile ? null, ... }:
+{ config, lib, pkgs, rPkgs, gimbalR, appsPkgs, appsRev, appsFile ? null, appsHeldFile ? null, ... }:
 let
   apps =
     if appsFile != null && builtins.pathExists appsFile
     then builtins.fromJSON (builtins.readFile appsFile)
     else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
+
+  # M41: which package set an app's entry takes its package from.
+  noChoice = [ "R" ];
+  isLatest = id: e: (e.channel or "stable") == "latest" && !(builtins.elem id noChoice);
+  held =
+    if appsHeldFile != null && builtins.pathExists appsHeldFile
+    then lib.filterAttrs (_: h: h ? rev && h ? narHash) (builtins.fromJSON (builtins.readFile appsHeldFile))
+    else { };
+  # One package set per held revision, however many apps stay on it.
+  heldSets = lib.listToAttrs (map
+    (h: lib.nameValuePair h.rev (import
+      (builtins.fetchTree { type = "github"; owner = "NixOS"; repo = "nixpkgs"; inherit (h) rev narHash; })
+      { system = pkgs.stdenv.hostPlatform.system; config = config.nixpkgs.config; }))
+    (lib.attrValues held));
+  setFor = id: e:
+    if !(isLatest id e) then pkgs
+    else if held ? ${id} then heldSets.${held.${id}.rev}
+    else appsPkgs;
+  attrIn = set: a: lib.attrByPath (lib.splitString "." a) null set;
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
   # RStudio runs R in its own process, so it's built from R's own package
   # set, with Gimbal's R (HANDOFF-16: one snapshot for R's whole world).
@@ -74,7 +109,8 @@ let
     (lib.attrValues known ++ lib.attrValues commands ++ lib.attrValues knownAppimages
       ++ lib.attrValues knownFlathub));
   # The package list search uses (F11), for this system's own nixpkgs.
-  packageList = pkgs.callPackage ./lib/nixpkgs-packages.nix { } config.system.nixos.revision;
+  # Since M41 it also lists the rolling branch's version where it differs.
+  packageList = pkgs.callPackage ./lib/nixpkgs-packages.nix { } config.system.nixos.revision appsRev;
   # nixpkgs apps that need system setup through their NixOS module, not
   # just a package: search never installs them as a package (Gimbal Manager
   # and gimbald both read this from the index).
@@ -122,8 +158,11 @@ let
   # From search (F14): top-level attributes only, never one needing setup.
   chosenSearched = lib.filter (n: !(knownByAttr ? ${n.attr})) chosen;
   unknown = lib.filter
-    (n: lib.hasInfix "." n.attr || builtins.elem n.attr needsSetup || attrOf n.attr == null)
+    (n: lib.hasInfix "." n.attr || builtins.elem n.attr needsSetup || attrIn (setFor n.attr n) n.attr == null)
     chosenSearched;
+  # A hand-list app chosen as most up to date that the rolling branch no
+  # longer has (renamed or dropped).
+  missingLatest = lib.filter (n: isLatest n.attr n && attrIn (setFor n.attr n) n.attr == null) chosenKnown;
   # The names allowUnfreePredicate sees: taken from the hand lists and from
   # what gimbald recorded, not from the packages, so the check never needs
   # pkgs (which depends on it).
@@ -141,28 +180,49 @@ let
   unfreeAllowed = unfreeNames ++ map (n: "${n}-unwrapped") unfreeNames;
 
   # One index entry: the app's version, description and licence from
-  # Gimbal's own nixpkgs. A package nixpkgs dropped is left out.
+  # Gimbal's own nixpkgs, and (M41) its version on the rolling branch
+  # (`latestVersion`, "" when the rolling branch doesn't have it) and its
+  # `pname` (gimbald matches a failed build to an app by it). A package
+  # nixpkgs dropped is left out.
+  lookup = set: attr:
+    let found = builtins.tryEval (attrIn set attr); in
+    if found.success then found.value else null;
+  fieldOf = p: f: d: let r = builtins.tryEval (f p); in if r.success then r.value else d;
+  versions = attr:
+    let
+      p = lookup pkgs attr;
+      l = lookup appsPkgs attr;
+    in
+    {
+      version = fieldOf p (x: x.version or "") "";
+      latestVersion = if l == null then "" else fieldOf l (x: x.version or "") "";
+      pname = fieldOf p (x: lib.getName x) "";
+    };
   entry = e:
     let
-      found = builtins.tryEval (lib.attrByPath (lib.splitString "." e.attr) null pkgs);
-      p = if found.success then found.value else null;
-      field = f: d: let r = builtins.tryEval (f p); in if r.success then r.value else d;
+      p = lookup pkgs e.attr;
+      field = fieldOf p;
     in
     if p == null then null else {
       inherit (e) attr name;
-      version = field (x: x.version or "") "";
       description = field (x: x.meta.description or "") "";
       unfree = field (x: lib.any (l: !(l.free or true)) (lib.toList (x.meta.license or [ ]))) false;
       selfUpdating = e.selfUpdating or false;
-    } // lib.optionalAttrs (e ? vars) { inherit (e) vars; }
+    } // versions e.attr
+      // lib.optionalAttrs (e ? vars) { inherit (e) vars; }
       // lib.optionalAttrs (e ? distro) { inherit (e) distro; };
+  # Recipes whose module takes a package (M41) carry its versions too.
+  indexRecipes = lib.mapAttrs (_: r: r // lib.optionalAttrs (r ? package) (versions r.package)) recipes;
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
     appimages = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownAppimages);
     flathub = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownFlathub);
-    inherit recipes needsSetup;
+    recipes = indexRecipes;
+    inherit needsSetup;
+    # Apps that never offer a choice of version (M41): R has its own (D18).
+    inherit noChoice;
     debPackages = debIndex;
     # Where imported .debs are checked for updates (P5d), passed through as
     # data: nothing in it is fetched at build time.
@@ -182,6 +242,10 @@ in
     {
       assertion = unknown == [ ];
       message = "apps.json lists NixOS apps Gimbal can't install as a package: ${lib.concatMapStringsSep ", " (n: n.attr) unknown}.";
+    }
+    {
+      assertion = missingLatest == [ ];
+      message = "apps.json asks for the most up-to-date version of apps NixOS's rolling branch doesn't have: ${lib.concatMapStringsSep ", " (n: n.attr) missingLatest}.";
     }
     {
       assertion = unknownDebs == [ ];
@@ -224,12 +288,15 @@ in
   });
 
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
+  # M41: each recipe with a package takes it from its chosen set.
+  gimbal.recipePkgs = lib.listToAttrs (map (r: lib.nameValuePair r.id (setFor r.id r))
+    (lib.filter (r: recipes.${r.id} ? package) knownRecipes));
 
   environment.systemPackages =
     map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
-    ++ map (n: lib.attrByPath (lib.splitString "." n.attr) null pkgs) chosenKnown
-    ++ lib.filter (p: p != null) (map (n: attrOf n.attr) chosenSearched)
+    ++ map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
+    ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)
     ++ translatedPrograms
     ++ lib.filter (p: p != null) (map attrOf pickedPackages)
     ++ [ index packageList ];

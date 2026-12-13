@@ -7,10 +7,14 @@
 # `discord-unwrapped` wasn't allowed), RStudio (its Quarto fails a pandoc
 # check) and Zotero (its Firefox ESR is marked insecure). One such app in
 # apps.json stops every later install, so these are checked before a release.
+#
+# M41: `resultsLatest` does the same from NixOS's rolling builds
+# (nixpkgs-unstable), where "Most up to date" apps come from.
 { gimbalNix, extraAttrs ? [ ] }:
 let
   lock = builtins.fromJSON (builtins.readFile (gimbalNix + "/flake.lock"));
   nixpkgsSrc = builtins.fetchTree lock.nodes.${lock.nodes.root.inputs.nixpkgs}.locked;
+  latestSrc = builtins.fetchTree lock.nodes.${lock.nodes.root.inputs.nixpkgs-unstable}.locked;
   lib = import (nixpkgsSrc + "/lib");
   hand = lib.attrValues (import (gimbalNix + "/lib/deb-nixpkgs.nix"))
     ++ lib.attrValues (import (gimbalNix + "/lib/flathub-nixpkgs.nix"))
@@ -28,14 +32,14 @@ let
         else [ (lib.getName free.${attr}) ];
     in
     names ++ map (n: "${n}-unwrapped") names;
-  one = attr:
+  one = src: attr:
     let
       allowed = allowedFor attr;
-      pkgs = import nixpkgsSrc {
+      pkgs = import src {
         system = "x86_64-linux";
         config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) allowed;
       };
-      exists = (builtins.tryEval (lib.hasAttrByPath (lib.splitString "." attr) free)).value or false;
+      exists = (builtins.tryEval (lib.hasAttrByPath (lib.splitString "." attr) pkgs)).value or false;
       drv = builtins.tryEval (builtins.seq (lib.attrByPath (lib.splitString "." attr) null pkgs).drvPath true);
     in
     {
@@ -46,10 +50,11 @@ let
     };
 in
 {
-  results = map one attrs;
+  results = map (one nixpkgsSrc) attrs;
+  resultsLatest = map (one latestSrc) attrs;
   # For the whole-system evaluation: an apps.json entry per app, as gimbald
   # writes them (hand-list apps by attribute; others with pname and unfree).
-  entry = attr:
+  entry = channel: attr: { inherit channel; } // (
     if knownByAttr ? ${attr}
     then { inherit attr; name = knownByAttr.${attr}.name; version = ""; insteadOf = ""; }
     else {
@@ -59,6 +64,6 @@ in
       insteadOf = "";
       pname = lib.getName free.${attr};
       unfree = lib.any (l: !(l.free or true)) (lib.toList (free.${attr}.meta.license or [ ]));
-    };
+    });
   recipes = lib.attrNames (import (gimbalNix + "/recipes/index.nix"));
 }

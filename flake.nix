@@ -5,7 +5,8 @@
   # with nixpkgs-unstable, home-manager, nixos-hardware and Zen, and
   # publishes when every check passes.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  # Mesa and Linux firmware (moved by the weekly update too).
+  # Mesa and Linux firmware (moved by the weekly update too), and since M41
+  # (D19) the apps people install as "Most up to date" (apps.nix's appsPkgs).
   inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
   # HANDOFF-21 (D19): Noctalia and its login screen, Tailscale and Docker
   # come from NixOS unstable's finished builds, each group from its own copy
@@ -140,7 +141,7 @@
         xwayland = (self.lib.mkInstalledSystem ./cache/reference.nix).config.programs.xwayland.package;
         # Gimbal Manager's search list (P5b, F11): reduced from the channel's
         # package list, so machines download 3 MB instead of building it.
-        nixpkgs-packages = nixpkgs.legacyPackages.${system}.callPackage ./lib/nixpkgs-packages.nix { } nixpkgs.rev;
+        nixpkgs-packages = nixpkgs.legacyPackages.${system}.callPackage ./lib/nixpkgs-packages.nix { } nixpkgs.rev nixpkgs-unstable.rev;
       };
       # Also built from source for installed systems and kept in the Gimbal
       # package cache, but not put on the installer ISO: Gimbal's R
@@ -156,6 +157,7 @@
       testSpecialArgs = {
         kernelSkipFile = ./kernel-skip.json;
         appsFile = null;
+        appsHeldFile = null;
         drivesFile = null;
         keyboardFile = null;
         powerFile = null;
@@ -168,6 +170,18 @@
       desktopModules = [
         # R's snapshot and Gimbal's R, for recipes/r.nix and RStudio (apps.nix).
         { _module.args = { inherit rPkgs gimbalR rollingFor; }; }
+        # M41 (D19): the package set "Most up to date" apps come from:
+        # NixOS's rolling builds, imported once per system with this
+        # system's nixpkgs.config, so exactly the unfree names apps.nix
+        # allows for 26.11 are allowed here too (Discord, Spotify, Zoom…).
+        # `rollingPkgs` above allows no unfree package.
+        ({ config, ... }: {
+          _module.args.appsPkgs = import nixpkgs-unstable {
+            inherit system;
+            config = config.nixpkgs.config;
+          };
+          _module.args.appsRev = nixpkgs-unstable.rev;
+        })
         dockerModule
         ./encryption.nix
         ./base.nix
@@ -286,6 +300,8 @@
           specialArgs.kernelSkipFile = (builtins.dirOf machine) + "/kernel-skip.json";
           # Written by gimbald beside configuration.nix (apps.nix).
           specialArgs.appsFile = (builtins.dirOf machine) + "/apps.json";
+          # gimbald's apps held back on their last rolling revision (M41).
+          specialArgs.appsHeldFile = (builtins.dirOf machine) + "/apps-held.json";
           # Also gimbald's: Settings → Drives (drives.nix).
           specialArgs.drivesFile = (builtins.dirOf machine) + "/drives.json";
           # And Settings → Keyboard's main layout (keyboard.nix).
@@ -311,6 +327,7 @@
         inherit system;
         specialArgs.kernelSkipFile = ./kernel-skip.json;
         specialArgs.appsFile = null;
+        specialArgs.appsHeldFile = null;
         specialArgs.drivesFile = null;
         specialArgs.keyboardFile = null;
         specialArgs.powerFile = null;
@@ -341,6 +358,7 @@
           kernelSkipFile = ./kernel-skip.json;
           # Nothing to import on the USB stick.
           appsFile = null;
+          appsHeldFile = null;
           drivesFile = null;
           keyboardFile = null;
           powerFile = null;
@@ -398,6 +416,16 @@
           pkgs = nixpkgs.legacyPackages.${system};
           installed = self.lib.mkInstalledSystem ./checks/maya-recipe/machine.nix;
           plain = self.lib.mkInstalledSystem ./cache/reference.nix;
+        };
+
+        # M41 (D19): "Most up to date" and "Stable" apps and recipes, and an
+        # app held back on its last rolling revision, on an installed
+        # system. Evaluation only.
+        #   nix build .#checks.x86_64-linux.apps-channels
+        apps-channels = import ./checks/apps-channels.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          installed = self.lib.mkInstalledSystem ./checks/apps-channels/machine.nix;
         };
 
         # HANDOFF-16 Phase 2: the install bridge's unit tests.

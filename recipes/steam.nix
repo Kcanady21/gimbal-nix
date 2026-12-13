@@ -4,9 +4,11 @@
 # firewall openings for Remote Play and transfers between computers on the
 # same network. Steam isn't open source; recipes/index.nix lists the names
 # apps.nix allows for it.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.steam.users;
+  # M41: Gimbal OS's nixpkgs or NixOS's rolling builds (apps.nix).
+  p = config.gimbal.recipePkgs.steam or pkgs;
 in
 {
   options.gimbal.recipes.steam.users = lib.mkOption {
@@ -18,6 +20,7 @@ in
   config = lib.mkIf (users != [ ]) {
     programs.steam = {
       enable = true;
+      package = p.steam;
       remotePlay.openFirewall = true;
       localNetworkGameTransfers.openFirewall = true;
     };

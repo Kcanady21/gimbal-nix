@@ -23,7 +23,13 @@
 #   the .deb choice when its Package: is in `packages` (P5f, F2);
 # - ownCovers: like covers, but only for the recipe's own install script
 #   (the command is one of its links), for lines too general to claim in
-#   other scripts (P6d, C3).
+#   other scripts (P6d, C3);
+# - package: the nixpkgs attribute the recipe's NixOS module installs, for
+#   recipes whose version the person chooses (M41, D19: "Most up to date"
+#   from NixOS's rolling builds, or "Stable" from Gimbal OS's nixpkgs).
+#   apps.nix adds its `version`, `latestVersion` and `pname` to the index.
+#   Docker and Tailscale always follow the rolling builds (HANDOFF-21), and
+#   R and Maya have their own (HANDOFF-16, HANDOFF-20), so they have none.
 {
   docker = {
     name = "Docker";
@@ -52,6 +58,7 @@
 
   steam = {
     name = "Steam";
+    package = "steam";
     summary = "Valve's game store and launcher. Gimbal turns on NixOS's Steam setting, with what games and controllers need.";
     changes = [
       "Install Steam with the 32-bit graphics and libraries games need"
@@ -69,6 +76,7 @@
 
   mullvad-vpn = {
     name = "Mullvad VPN";
+    package = "mullvad-vpn";
     summary = "Mullvad's VPN app. Gimbal turns on NixOS's Mullvad setting, which runs the background service the app connects through.";
     changes = [
       "Install the Mullvad VPN app"
@@ -84,6 +92,7 @@
 
   proton-vpn = {
     name = "Proton VPN";
+    package = "proton-vpn";
     summary = "Proton's VPN app, from NixOS. It connects through NetworkManager, which Gimbal OS already has.";
     changes = [ "Install the Proton VPN app" ];
     links = [ ];
@@ -95,6 +104,7 @@
 
   teamviewer = {
     name = "TeamViewer";
+    package = "teamviewer";
     summary = "Remote control and support. Gimbal turns on NixOS's TeamViewer setting, which runs the background service the app needs.";
     changes = [
       "Install TeamViewer"
@@ -110,6 +120,7 @@
 
   ollama = {
     name = "Ollama";
+    package = "ollama-vulkan";
     summary = "Runs AI models on this computer. Gimbal turns on NixOS's Ollama service, using your graphics card where it can.";
     changes = [
       "Install Ollama and run its background service"
@@ -173,6 +184,7 @@
 
   lact = {
     name = "LACT";
+    package = "lact";
     summary = "Graphics card control: clocks, power limits and fan curves. Gimbal turns on LACT's background service, which needs to run as root.";
     changes = [ "Install LACT" "Turn on its background service (lactd)" ];
     links = [ ];
@@ -206,6 +218,7 @@
 
   syncthing = {
     name = "Syncthing";
+    package = "syncthing";
     summary = "Keeps folders in step between your devices. Gimbal runs Syncthing as you, with its page at http://127.0.0.1:8384, and opens its ports on home networks only.";
     changes = [
       "Run Syncthing as you, in the background"

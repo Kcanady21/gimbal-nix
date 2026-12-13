@@ -10,6 +10,8 @@
 { config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.proton-vpn.users;
+  # M41: Gimbal OS's nixpkgs or NixOS's rolling builds (apps.nix).
+  p = config.gimbal.recipePkgs.proton-vpn or pkgs;
 in
 {
   options.gimbal.recipes.proton-vpn.users = lib.mkOption {
@@ -19,6 +21,6 @@ in
   };
 
   config = lib.mkIf (users != [ ]) {
-    environment.systemPackages = [ pkgs.proton-vpn ];
+    environment.systemPackages = [ p.proton-vpn ];
   };
 }
