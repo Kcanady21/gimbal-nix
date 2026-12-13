@@ -406,7 +406,10 @@ rolling_cost() {
   # shellcheck disable=SC2046
   comm -12 "$work/cost-added-all" <(nix path-info -r $(jq -r '.paths[]' <<<"$pk") | sort) > "$work/cost-added"
   n=$(wc -l < "$work/cost-added")
-  json=$( [ "$n" -gt 0 ] && nix path-info --json --store https://cache.nixos.org $(cat "$work/cost-added") 2>>"$work/cost.log" || echo '[]')
+  # --json-format 1 where this Nix has it (plain --json is deprecated).
+  local fmt=()
+  nix path-info --help 2>/dev/null | grep -q -- '--json-format' && fmt=(--json-format 1)
+  json=$( [ "$n" -gt 0 ] && nix path-info --json "${fmt[@]}" --store https://cache.nixos.org $(cat "$work/cost-added") 2>>"$work/cost.log" || echo '[]')
   dl=$(jq '[.[] | .downloadSize // 0] | add // 0' <<<"$json")
   nar=$(jq '[.[] | .narSize // 0] | add // 0' <<<"$json")
   mib() { awk -v b="$1" 'BEGIN { printf "%.0f MiB", b / 1048576 }'; }
@@ -433,8 +436,11 @@ versions() {
         # Tailscale and Docker are recipes, off on gimbal-vm: read them from
         # a machine with both on (checks/rolling/machine.nix; a stable
         # without it has 26.11's).
-        rolling = /. + (f.outPath + \"/checks/rolling/machine.nix\");
-        r = (f.lib.mkInstalledSystem (if builtins.pathExists rolling then rolling else /. + (f.outPath + \"/cache/reference.nix\"))).config;
+        # (mkInstalledSystem takes a path; the flake's files are already in
+        # the store, so a plain path to them is safe here.)
+        file = rel: /. + builtins.unsafeDiscardStringContext (f.outPath + rel);
+        rolling = file \"/checks/rolling/machine.nix\";
+        r = (f.lib.mkInstalledSystem (if builtins.pathExists rolling then rolling else file \"/cache/reference.nix\")).config;
         pkgs = import f.inputs.nixpkgs { system = \"x86_64-linux\"; config.allowUnfree = true; };
         zen = pkgs.callPackage (f + \"/packages/zen.nix\") { };
     in {
