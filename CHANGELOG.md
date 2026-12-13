@@ -3,7 +3,26 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · One address for your local models (Gimbal Manager 0.52.0)
+
+- **Apps can use every model on this computer through one address**,
+  `http://127.0.0.1:13300/v1`. Each model keeps a name that doesn't
+  change, and the right program loads it when an app asks for it. One big
+  model is loaded at a time, and switching waits for the answer in
+  progress to finish.
+- **Before a model loads, Gimbal checks it fits in memory**, keeping room
+  free on the card that drives your screens. If it doesn't look like it
+  fits, Gimbal says so with the numbers, and Local AI can load it anyway.
+- **Local AI shows what's loaded** and how much memory it uses, with Load
+  now, a default model, the context size per model, and Advanced settings:
+  unload after a while unused, the room kept for the screens, and letting
+  it slow down when the computer is busy.
+- **It runs only while "Use AI and agents" is on** and there's at least one
+  model. With it off, nothing of it runs.
+
 ## Dec 13, 2026 · The newest apps, or the steadiest (Gimbal Manager 0.51.0)
+
+Gimbal OS f921da6.
 
 - **Apps from the Store can be the most up-to-date version or the stable
   one.** Library's **When you install an app** says which you get:
