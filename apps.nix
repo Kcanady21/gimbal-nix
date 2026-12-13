@@ -302,6 +302,16 @@ in
     ++ [ index packageList ];
   environment.pathsToLink = [ "/share/gimbal" ];
 
+  # Build tools for Gimbal Manager's install-command sandbox only, never on
+  # the desktop's PATH (gimbal-manager-prompts/M42-failed-install-help.md,
+  # A1): the sandbox adds /etc/gimbal/sandbox-tools/bin after the
+  # computer's own folders, so installers that compile (node-gyp, Python
+  # sources, make) can. About 550 MB, so installed systems only, not the
+  # USB stick.
+  environment.etc."gimbal/sandbox-tools" = lib.mkIf (!config.gimbal.live) {
+    source = pkgs.callPackage ./packages/sandbox-tools.nix { };
+  };
+
   # Libraries an install command asked for, for its prebuilt programs
   # (nix-ld is on for installed systems, laptop.nix).
   programs.nix-ld.libraries = translatedLibraries

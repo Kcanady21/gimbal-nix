@@ -387,6 +387,9 @@
         installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
         # R as the R recipe installs it (HANDOFF-16): nix build .#gimbal-r
         gimbal-r = gimbalR;
+        # The install-command sandbox's build tools (apps.nix, M42 A1):
+        # nix build .#sandbox-tools
+        sandbox-tools = nixpkgs.legacyPackages.${system}.callPackage ./packages/sandbox-tools.nix { };
         # cache/build-cache.sh builds these.
         gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
           (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) (gimbalApps // gimbalCacheOnly));
