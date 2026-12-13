@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · The largest context that fits (Gimbal Manager 0.53.0)
+
+- **Local AI can measure the largest context a model fits on this
+  computer.** In a model's row, **Find the largest size that fits…** loads
+  it at bigger and bigger sizes and measures the memory each takes: the
+  largest with the whole model on the graphics cards (full speed), and the
+  largest at all (part of it in RAM, slower). **Thorough** also fills the
+  context with text and checks answers still come back, with the speed at
+  each length.
+- **Your work comes first.** It runs only while no app is using a local
+  model, stops at once when one is, and carries on after a quiet minute.
+  It never runs on battery, and it keeps room free for your screens.
+- **Nothing changes until you press Use this size.** Results are kept, and
+  marked out of date when the engine, the graphics cards, the memory or the
+  model changes.
+- **Ollama models' context size can be set again.** It's set on the model
+  in Ollama, so every app that uses it gets the same size, and **Use
+  Ollama's own size** puts the original back.
+
 ## Dec 13, 2026 · One address for your local models (Gimbal Manager 0.52.0)
+
+Gimbal OS bf35cb6.
 
 - **Apps can use every model on this computer through one address**,
   `http://127.0.0.1:13300/v1`. Each model keeps a name that doesn't
