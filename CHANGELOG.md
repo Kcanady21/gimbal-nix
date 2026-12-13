@@ -3,7 +3,29 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · Every model in one place (Gimbal Manager 0.50.0)
+
+- **AI & Agents is now a tab of its own**, after the Library. With it
+  switched off, the tab shows only its switch and nothing else.
+- **Local AI lists every model on every drive**: the ones Project
+  Maya, Ollama, LM Studio, Strata, llama.cpp and vLLM know, and model
+  files in any folder you add. Each row says the model's size, its drive,
+  which programs can run it and whether one has it loaded now. Models on
+  a drive that isn't plugged in stay listed, greyed out.
+- **Remove…** shows every file it will delete, the drive and the space
+  you get back before anything goes. Maya's models are removed by Maya
+  itself, and Maya is stopped first only if it's running that model and
+  not answering anything.
+- **Programs that run models install from the same page**: Ollama and
+  Maya, LM Studio, Strata from its developer's download, and the right
+  llama.cpp for your graphics card.
+- **Choosing a drive for models works the same everywhere.** Gimbal asks
+  for the drive first, then the folder, and new folders are called
+  Models. Your existing Maya folder is kept where it is.
+
 ## Dec 12, 2026 · Apps update themselves once a week (Gimbal Manager 0.49.0)
+
+Gimbal OS a77c9a4.
 
 - **Your apps update by themselves once a week.** From early Saturday,
   while the computer is plugged in and not in use, Flatpak apps install
