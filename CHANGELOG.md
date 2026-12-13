@@ -3,7 +3,24 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · The newest apps, or the steadiest (Gimbal Manager 0.51.0)
+
+- **Apps from the Store can be the most up-to-date version or the stable
+  one.** Library's **When you install an app** says which you get:
+  **I want the most up to date** (new versions within a week or so) or
+  **I prefer stable releases** (only fixes until Gimbal OS's next big
+  update). An app's page lets you pick for that app, and switch later.
+- **The apps you already have stay as they are.** If newer versions are
+  out, Library offers to switch them all at once; they update with your
+  next Gimbal OS update.
+- **An app whose newer version doesn't build keeps the one it has** for
+  the week, and Library says so. The rest of the update goes ahead.
+- **In a terminal**, `gimbal install NAME --latest` or `--stable` picks
+  the version, and `gimbal list` shows which one each app follows.
+
 ## Dec 13, 2026 · Every model in one place (Gimbal Manager 0.50.0)
+
+Gimbal OS 1eb0946.
 
 - **AI & Agents is now a tab of its own**, after the Library. With it
   switched off, the tab shows only its switch and nothing else.
