@@ -34,7 +34,7 @@ buildNpmPackage rec {
       --set CAMOFOX_SKIP_DOWNLOAD 1 \
       --set PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD 1 \
       --prefix PATH : ${lib.makeBinPath [ xorg.xorgserver which coreutils ]} \
-      --run 'export CAMOUFOX_INSTALL_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/camoufox"; ${coreutils}/bin/mkdir -p "$CAMOUFOX_INSTALL_DIR"'
+      --run 'export CAMOUFOX_INSTALL_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/camoufox"; ${coreutils}/bin/mkdir -p "$CAMOUFOX_INSTALL_DIR"; d="''${XDG_CONFIG_HOME:-$HOME/.config}/gimbal-ai/tools/camofox"; k="$d/access-key"; if [ ! -s "$k" ]; then ${coreutils}/bin/mkdir -p "$d"; (umask 077; ${coreutils}/bin/od -An -N32 -tx1 /dev/urandom | ${coreutils}/bin/tr -d " \n" > "$k"); fi; CAMOFOX_ACCESS_KEY="$(${coreutils}/bin/cat "$k")"; export CAMOFOX_ACCESS_KEY'
   '';
   meta = {
     description = "A browser for AI agents, driven through a local web API";

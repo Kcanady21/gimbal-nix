@@ -78,6 +78,35 @@ EOF
   test "$ok" = 1
   grep -qi 'searxng' "$tmp/page.html"
 
+  # Camofox makes its own key on first start (0600) and demands it on every
+  # route but /health, so a web page can't drive it (F8).
+  export HOME=$TMPDIR/cf-home
+  export XDG_CONFIG_HOME=$HOME/.config XDG_CACHE_HOME=$HOME/.cache
+  export XDG_STATE_HOME=$HOME/.local/state XDG_RUNTIME_DIR=$TMPDIR/cf-run
+  mkdir -p "$XDG_RUNTIME_DIR"
+  ${camofox}/bin/camofox-browser > $TMPDIR/cf.log 2>&1 &
+  cfpid=$!
+  trap 'kill $cfpid 2>/dev/null || true' EXIT
+  cfok=0
+  for i in $(seq 1 80); do
+    if ${pkgs.curl}/bin/curl -fsS --max-time 1 http://127.0.0.1:13302/health > /dev/null 2>&1; then
+      cfok=1
+      break
+    fi
+    sleep 0.25
+  done
+  test "$cfok" = 1 || { cat $TMPDIR/cf.log; exit 1; }
+  key=$XDG_CONFIG_HOME/gimbal-ai/tools/camofox/access-key
+  test -s "$key"
+  test "$(stat -c %a "$key")" = 600
+  no_key=$(${pkgs.curl}/bin/curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -X DELETE http://127.0.0.1:13302/tabs/none)
+  with_key=$(${pkgs.curl}/bin/curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -H "Authorization: Bearer $(cat "$key")" -X DELETE http://127.0.0.1:13302/tabs/none)
+  kill $cfpid 2>/dev/null || true
+  wait $cfpid 2>/dev/null || true
+  trap - EXIT
+  test "$no_key" = 401 || { echo "no key: $no_key"; exit 1; }
+  test "$with_key" != 401 || { echo "with key: $with_key"; exit 1; }
+
   echo "SearXNG and Camofox recipes: their units, markers and packages are right."
   echo "camofox: ${camofox}"
   echo "searxng: ${searxngPackage}"
