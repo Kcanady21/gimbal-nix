@@ -3,7 +3,7 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
-## Dec 12, 2026 · Project Maya follows its latest release
+## Dec 12, 2026 · Project Maya follows its latest release (Gimbal Manager 0.48.0)
 
 - **Maya is no longer held at v1.2.11.** It follows its developer's
   published releases: a new setup gets the latest one, and `gimbal-maya
@@ -16,8 +16,17 @@ new and the welcome show this file; each release adds its own section.
   agree on the same latest release.
 - `gimbal-maya status` says which release is installed and which is the
   latest; `gimbal-maya latest` prints the latest.
+- **Maya's updates show in the Library.** Its row says "1.2.11 → 1.2.14"
+  with the release's summary and an Update button, and Update all includes
+  it.
+- **If you don't press Update, the weekly quiet window installs it** (the
+  same Saturday window as the other update checks), but only while Maya
+  isn't answering anything. If it's busy, the window tries again later that
+  week. The weekly notification tells you when Maya was updated.
 
 ## Dec 12, 2026 · Squeezed windows grow back
+
+Gimbal OS 0be647e.
 
 - **A window that got squeezed takes its space back.** If a half-screen
   window was pushed into a quarter by a window you snapped beside it, it

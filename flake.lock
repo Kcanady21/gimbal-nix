@@ -110,16 +110,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796995206,
-        "narHash": "sha256-50oLYrnAeLStjDLC4QHZwDhU6ajpE26SmAD7FU5LZco=",
+        "lastModified": 1797120708,
+        "narHash": "sha256-yssXMLncZEMmHuW0a9Dcsj/keCO5kGoPp7+ecDC0fog=",
         "owner": "Kcanady21",
         "repo": "gimbal-manager",
-        "rev": "618732f9b67310bc68492501b2a2590e0ecdef5c",
+        "rev": "9024e1dd1d8b87fbbfff100c629be01dff264311",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.47.0",
+        "ref": "v0.48.0",
         "repo": "gimbal-manager",
         "type": "github"
       }
