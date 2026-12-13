@@ -318,7 +318,8 @@ for g in "${rolling_groups[@]}"; do
   fi
   if [ -n "$held" ]; then
     cp "$work/flake.lock.before-$g" "$wt/flake.lock"
-    notes+=("$now is out but didn't pass Gimbal's checks, so ${rolling_name[$g]} stays on unstable ${old:0:7} ($was): $held")
+    is=is; [[ $now == *" and "* ]] && is=are
+    notes+=("$now $is out but didn't pass Gimbal's checks, so ${rolling_name[$g]} stays on unstable ${old:0:7} ($was): $held")
     echo "held back: $held"
   else
     moved+=("$in: ${old:0:7} -> ${unstable_rev:0:7} ($was -> $now)")
