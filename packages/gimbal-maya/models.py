@@ -6,6 +6,8 @@
 #   models VERSION RUNNING CONFIG   every installed model's config
 #   delete-plan NAME                Maya's own delete_plan() for it
 #   delete NAME                     Maya's own delete(..., files=True)
+#   select NAME                     NAME starts next, as Maya's own switch
+#                                   chooses it (gimbal-maya start NAME)
 #
 # Nothing of Maya's logic is copied here: what goes and what stays (files
 # another model or a drafter uses) is Maya's delete_plan(). Maya need not be
@@ -101,7 +103,7 @@ def models(version, running, running_config):
 
 def main():
     if len(sys.argv) < 2:
-        fail("usage: models.py models|delete-plan|delete …", 2)
+        fail("usage: models.py models|delete-plan|delete|select …", 2)
     cmd = sys.argv[1]
     if cmd == "models":
         models(*(sys.argv[2:5] + [""] * (3 - len(sys.argv[2:5]))))
@@ -113,6 +115,22 @@ def main():
         fail(f"no installed model is called {sys.argv[2]}", 4)
     if cmd == "delete-plan":
         print(json.dumps(M.delete_plan(root, p)))
+    elif cmd == "select":
+        # What Maya's own switch does (serve/server.py switch_model), with
+        # Maya not running: a config it can't start is refused with Maya's
+        # reason (models.missing), its model's own defaults are written in
+        # (models.own_defaults), and it becomes the most recent config,
+        # which is the one maya.py starts without --config.
+        cfg = M.read(p)
+        missing = getattr(M, "missing", None)
+        why = missing(cfg) if missing else None
+        if why:
+            fail(f"{public_name(p)} can't start: {why}. Run gimbal-maya setup again to repair it.")
+        own_defaults = getattr(M, "own_defaults", None)
+        if own_defaults:
+            own_defaults(p)
+        os.utime(p)
+        print(json.dumps({"selected": public_name(p)}))
     elif cmd == "delete":
         try:
             print(json.dumps(M.delete(root, p, files=True)))

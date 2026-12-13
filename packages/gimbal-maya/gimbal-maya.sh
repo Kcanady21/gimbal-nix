@@ -15,7 +15,13 @@
 #   gimbal-maya move --models DIR     move the models to another folder or
 #                                     drive (Maya is stopped first)
 #   gimbal-maya open                  start Maya and open its dashboard
-#   gimbal-maya start | stop          start or stop Maya in the background
+#   gimbal-maya start [NAME]          start Maya in the background (NAME:
+#                                     with that model, chosen the way Maya's
+#                                     own switch chooses it)
+#   gimbal-maya stop [--when-idle [--wait S]]
+#                                     stop Maya (--when-idle: only once it
+#                                     isn't answering, waiting up to S
+#                                     seconds, 120 by default, else exit 4)
 #   gimbal-maya status [--json]       what's set up, where, whether it runs,
 #                                     and the installed and latest release
 #   gimbal-maya where                 the models folder, one line
@@ -473,13 +479,54 @@ maya_up() {
   running || maya_answers
 }
 
+# start [NAME]: NAME becomes the model Maya starts with, through Maya's own
+# code (the bridge's select: what Maya's switch does), then the user
+# service starts. Gimbal's Local AI director (gimbal-manager AI4) uses it.
 cmd_start() {
+  local name=${1:-} run result
   [ -n "$(configs)" ] || die "no model is set up yet: run gimbal-maya setup."
+  if [ -n "$name" ]; then
+    name=${name%.json}
+    [ -f "$clone/serve/models.py" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+    if maya_up; then
+      run=$(running_config)
+      if [ -n "$run" ] && same_model "$run" "$name"; then
+        say "Maya is running $name already."
+        return 0
+      fi
+      die "Maya is running another model. Switch it in Maya's dashboard, or stop it first (gimbal-maya stop --when-idle)."
+    fi
+    result=$(models_py select "$name" 2>&1) || die "$(printf '%s\n' "$result" | tail -n 1 | sed 's/^gimbal-maya: //')"
+    note "chose $name to start"
+  fi
   systemctl --user start "$unit"
   say "Maya is starting; its dashboard is at http://127.0.0.1:$(port)/ (the first start takes a few minutes)."
 }
 
+# stop [--when-idle [--wait S]]: with --when-idle, only once Maya isn't
+# answering (wait_idle, as delete does), waiting up to S seconds; still
+# answering then: exit 4 with the reason, and Maya keeps running. Stopping
+# it mid-answer froze the desktop on Nov 19.
 cmd_stop() {
+  local when_idle=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --when-idle) when_idle=1 ;;
+      --wait)
+        shift
+        case "${1:-}" in
+          ''|*[!0-9]*) die "stop --wait takes whole seconds." ;;
+        esac
+        DELETE_WAIT=$1
+        ;;
+      *) die "stop: unknown option $1 (gimbal-maya --help)" ;;
+    esac
+    shift
+  done
+  if [ "$when_idle" = 1 ] && maya_up && ! wait_idle; then
+    say "gimbal-maya: Maya is still answering after ${DELETE_WAIT} s, so it wasn't stopped."
+    exit 4
+  fi
   if running; then
     systemctl --user stop "$unit"
     say "Maya is stopped."
@@ -958,8 +1005,8 @@ case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   move) shift; cmd_move "$@" ;;
   open) shift; cmd_open ;;
-  start) shift; cmd_start ;;
-  stop) shift; cmd_stop ;;
+  start) shift; cmd_start "$@" ;;
+  stop) shift; cmd_stop "$@" ;;
   status) shift; cmd_status "$@" ;;
   where) shift; cmd_where ;;
   update) shift; cmd_update "$@" ;;
@@ -969,6 +1016,6 @@ case "${1:-}" in
   models) shift; cmd_models ;;
   delete-plan) shift; cmd_delete_plan "$@" ;;
   delete) shift; cmd_delete "$@" ;;
-  ""|-h|--help|help) sed -n '2,40p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help|help) sed -n '2,46p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command $1 (gimbal-maya --help)" ;;
 esac

@@ -264,6 +264,14 @@
         }
         gimbal-manager.nixosModules.default
         ({ config, ... }: { services.gimbald.enable = !config.gimbal.live; })
+        # Local AI's director (gimbal-manager AI4): gimbal-ai's user unit,
+        # on every installed system. It runs only while Gimbal Manager's
+        # marker (~/.config/gimbal-ai/run) exists: AI on and a model. Only
+        # once the gimbal-manager input has the module (its release moves the
+        # input; before that, nothing changes).
+        (if gimbal-manager.nixosModules ? gimbal-ai
+         then ({ config, ... }: { services.gimbal-ai.enable = !config.gimbal.live; })
+         else { })
         # The weekly update check for imported .debs and AppImages (P5d, U6).
         (import ./desktop/update-check.nix { gimbalManager = gimbal-manager.packages.${system}.default; })
         (import ./desktop/welcome.nix { gimbalManager = gimbal-manager.packages.${system}.default; })

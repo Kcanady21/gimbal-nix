@@ -25,6 +25,10 @@
 #    what it's asked) through gimbal-maya's bridge, in the environment; a
 #    running Maya is stopped for a delete only once it's idle, and only when
 #    the model to delete is the one it runs.
+# 6. Local AI's director (gimbal-manager AI4): `start NAME` makes NAME the
+#    next start through the bridge's select (Maya's own own_defaults() and
+#    the newest config), refuses an unknown model or a Maya running another
+#    one; `stop --when-idle` stops only once Maya is idle, else exits 4.
 { pkgs, installed, plain }:
 let
   inherit (pkgs) lib;
@@ -434,9 +438,9 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   SH
   chmod +x $TMPDIR/run-env
   export GIMBAL_MAYA_ENV=$TMPDIR/run-env
-  # systemctl's stand-in: nothing is active; a stop is recorded.
+  # systemctl's stand-in: nothing is active; a stop or start is recorded.
   mkdir -p $TMPDIR/bin
-  printf '#!/bin/sh\n[ "$2" = stop ] || exit 3\necho "$*" >> %s/systemctl-calls\n' "$HOME" > $TMPDIR/bin/systemctl
+  printf '#!/bin/sh\ncase "$2" in stop|start) ;; *) exit 3 ;; esac\necho "$*" >> %s/systemctl-calls\n' "$HOME" > $TMPDIR/bin/systemctl
   chmod +x $TMPDIR/bin/systemctl
   export PATH=$TMPDIR/bin:$PATH
 
@@ -545,10 +549,68 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   [ ! -e $m/b ] && [ ! -e $clone/maya-b.json ]
   grep -qP "\tstopped to delete maya-b$" $maya_log
   [ "$($GM models | jq -c '.models')" = "[]" ]
+  echo "== Local AI's director (AI4): start NAME and stop --when-idle"
+  export GIMBAL_MAYA_URL=http://127.0.0.1:9
+  rm -f $HOME/systemctl-calls
+  cat >> $clone/serve/models.py <<'PY'
+  def missing(cfg): return cfg.get("broken")
+  def own_defaults(p): asked(Path(p).parent, "own_defaults " + Path(p).name)
+  PY
+  for n in c d; do
+    mkdir -p $m/$n/pack
+    jq -n --arg p $m/$n/pack --arg n $n '{model_name: "model-\($n)", pack: $p, port: 8080, args: ["--pack", $p]}' > $clone/maya-$n.json
+  done
+  jq -n --arg p $m/c/pack '{model_name: "model-e", pack: $p, port: 8080, broken: "its model files are not on this PC"}' > $clone/maya-e.json
+  touch -d '2 hours ago' $clone/maya-c.json $clone/maya-d.json $clone/maya-e.json
+  echo "-- start NAME, Maya stopped: NAME is the newest config, then the service starts"
+  $GM start maya-c 2> $TMPDIR/start.err
+  [ "$(find $clone -maxdepth 1 -name 'maya-*.json' -printf '%T@ %f\n' | sort -rn | head -n 1 | cut -d' ' -f2)" = maya-c.json ]
+  grep -qx "own_defaults maya-c.json" $clone/asked
+  grep -qx -- "--user start gimbal-maya.service" $HOME/systemctl-calls
+  grep -qP "\tchose maya-c to start$" $maya_log
+  $GM start d 2>/dev/null
+  [ "$(find $clone -maxdepth 1 -name 'maya-*.json' -printf '%T@ %f\n' | sort -rn | head -n 1 | cut -d' ' -f2)" = maya-d.json ]
+  echo "-- start NAME: an unknown model, or one Maya can't start, is refused and nothing starts"
+  rm -f $HOME/systemctl-calls
+  msg=$($GM start nope 2>&1) && exit 1
+  grep -qF "no installed model is called nope" <<< "$msg"
+  msg=$($GM start maya-e 2>&1) && exit 1
+  grep -qF "maya-e can't start: its model files are not on this PC." <<< "$msg"
+  [ ! -e $HOME/systemctl-calls ]
+  echo "-- start without a name: as before"
+  $GM start 2>/dev/null
+  grep -qx -- "--user start gimbal-maya.service" $HOME/systemctl-calls
+
+  echo "-- Maya running and busy: stop --when-idle waits, then exits 4; start NAME of another model is refused"
+  rm -f $HOME/systemctl-calls
+  reset_fake
+  rm -f $fm/port
+  python3 $TMPDIR/fake-maya.py $fm &
+  fake_pid=$!
+  for i in $(seq 1 100); do [ -s $fm/port ] && break; sleep 0.1; done
+  export GIMBAL_MAYA_URL=http://127.0.0.1:$(cat $fm/port)
+  echo '{"models": [{"name": "maya-d:latest", "model": "maya-d:latest"}]}' > $fm/ps.json
+  echo '{"busy": true, "queued": 0}' > $fm/status.json
+  rc=0; msg=$(GIMBAL_MAYA_RUNNING=yes $GM stop --when-idle --wait 0 2>&1) || rc=$?
+  [ "$rc" = 4 ]
+  grep -qF "Maya is still answering after 0 s, so it wasn't stopped." <<< "$msg"
+  [ ! -e $HOME/systemctl-calls ]
+  fails env GIMBAL_MAYA_RUNNING=yes $GM stop --when-idle --wait soon 2>/dev/null
+  fails env GIMBAL_MAYA_RUNNING=yes $GM stop --later 2>/dev/null
+  msg=$(GIMBAL_MAYA_RUNNING=yes $GM start maya-c 2>&1) && exit 1
+  grep -qF "Maya is running another model." <<< "$msg"
+  [ "$(GIMBAL_MAYA_RUNNING=yes $GM start maya-d 2>&1)" = "Maya is running maya-d already." ]
+  [ ! -e $HOME/systemctl-calls ]
+  echo "-- idle: stop --when-idle stops it"
+  echo '{"busy": false, "queued": 0}' > $fm/status.json
+  GIMBAL_MAYA_RUNNING=yes $GM stop --when-idle 2>/dev/null
+  grep -qx -- "--user stop gimbal-maya.service" $HOME/systemctl-calls
   kill $fake_pid
   wait $fake_pid || :
 
   echo "-- help"
+  grep -qF "gimbal-maya start [NAME]" <<< "$($GM --help)"
+  grep -qF "gimbal-maya stop [--when-idle [--wait S]]" <<< "$($GM --help)"
   grep -qF "gimbal-maya update [--if-idle]    bring Maya to its latest release" <<< "$($GM --help)"
   grep -qF "gimbal-maya latest" <<< "$($GM --help)"
   grep -qF "gimbal-maya status [--json]" <<< "$($GM --help)"
