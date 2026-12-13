@@ -7,6 +7,8 @@
 { config, pkgs, ... }:
 let
   mango = config.programs.mango.package;
+  # Gimbal Manager's package (gimbald's module option), for gimbal-client.
+  gimbalManager = config.services.gimbald.package;
   mirror = pkgs.writeShellApplication {
     name = "gimbal-mirror";
     runtimeInputs = [ pkgs.jq pkgs.wl-mirror pkgs.coreutils mango ];
@@ -16,12 +18,23 @@ let
       src=$(jq -r '.source // empty' "$f")
       dst=$(jq -r '.target // empty' "$f")
       [ -n "$src" ] && [ -n "$dst" ] || exit 0
-      # mmsg finds Mango by MANGO_INSTANCE_SIGNATURE; a user service may not
-      # have it, so take the session's socket.
+      # mmsg finds Mango by MANGO_INSTANCE_SIGNATURE; a user service doesn't
+      # have it. gimbal-client asks the Wayland socket which Mango is the
+      # session's, so a test copy of Mango is never picked (Gimbal Manager
+      # M43); a shell can't, the desktop's Mango hides its process from ss.
+      # Exit 1: no Mango to ask, no guess. Exit 2: a Gimbal Manager older
+      # than 0.55.0 without `mango-socket`; then the old guess, the last
+      # socket in the folder.
       if [ -z "''${MANGO_INSTANCE_SIGNATURE:-}" ]; then
-        for sock in "''${XDG_RUNTIME_DIR}"/mango-*.sock; do
-          [ -S "$sock" ] && MANGO_INSTANCE_SIGNATURE=$sock
-        done
+        found=0
+        sock=$(${gimbalManager}/bin/gimbal-client mango-socket 2>/dev/null) || found=$?
+        if [ "$found" -eq 0 ]; then
+          MANGO_INSTANCE_SIGNATURE=$sock
+        elif [ "$found" -eq 2 ]; then
+          for sock in "''${XDG_RUNTIME_DIR}"/mango-*.sock; do
+            [ -S "$sock" ] && MANGO_INSTANCE_SIGNATURE=$sock
+          done
+        fi
         export MANGO_INSTANCE_SIGNATURE
       fi
       title="gimbal-mirror-$$"
