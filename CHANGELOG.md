@@ -3,7 +3,31 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · Install reviews in plain words (Gimbal Manager 0.55.0)
+
+- **The install review says what each terminal setting does.** When an
+  installer adds lines to your terminal's start-up files, each file says
+  what it's for ("Each terminal window you open", "When you log in"), what
+  the lines do ("Lets you type deno in a terminal"), and what you'd lose
+  without them. The lines themselves are still there to read.
+- **Lines Gimbal OS doesn't need aren't added.** Hermes Agent's installer,
+  for one, adds a folder every Gimbal OS terminal already uses: the review
+  says so in one sentence, and nothing is added.
+- **Lines that are needed start ticked**, even if you don't have that file
+  yet: Gimbal makes it with only its own lines, and Remove takes it away
+  again.
+- **"Tell the script this is" explains itself.** Gimbal OS shows the
+  installer this computer as it is; Ubuntu lets Gimbal translate an
+  installer that only supports Ubuntu. The review says when to pick
+  Ubuntu, and the button reads "Run again as Ubuntu". When an installer
+  itself says it doesn't support this system, the review quotes it and
+  offers the Store's own version.
+- **`gimbal install` with a script link opens the Store again** when Gimbal
+  Manager wasn't already open.
+
 ## Dec 13, 2026 · Installers that build things (Gimbal Manager 0.54.0)
+
+Gimbal OS ef092aa.
 
 - **Store installers that build part of their app now work.** Some apps'
   installers compile a piece of themselves while installing (Hermes
