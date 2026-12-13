@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · Installers that build things (Gimbal Manager 0.54.0)
+
+- **Store installers that build part of their app now work.** Some apps'
+  installers compile a piece of themselves while installing (Hermes
+  Agent's desktop app does). The Store's sandbox now has the building
+  tools they need. They're there only for installers, not added to your
+  own terminal.
+- **When an installer fails, you can see why.** Gimbal keeps the
+  installer's own log files beside its record of the run, and the "didn't
+  finish" window shows the line where it went wrong.
+- **The assistant can help with a failed install.** With Help with
+  install scripts on (AI & Agents), the same window has **Ask the
+  assistant**. It reads the end of the log and suggests one thing: another
+  way to install the app, software to add for one more try (Gimbal checks
+  each one), or that Gimbal can't fix it. Nothing installs until you review
+  the new run.
+- **Hold-for-accents no longer gets confused by test windows.** It, Gimbal
+  Manager and screen mirroring now always talk to the desktop you're using.
+
 ## Dec 13, 2026 · The largest context that fits (Gimbal Manager 0.53.0)
+
+Gimbal OS 584f487.
 
 - **Local AI can measure the largest context a model fits on this
   computer.** In a model's row, **Find the largest size that fits…** loads
