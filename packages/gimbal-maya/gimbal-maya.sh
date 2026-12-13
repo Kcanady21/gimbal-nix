@@ -26,6 +26,14 @@
 #                                     while it isn't answering, else exit 4)
 #   gimbal-maya maya ARGS...          run ./maya.sh ARGS (Maya's own options,
 #                                     e.g. --calibrate, --check, --report)
+#   gimbal-maya models                the installed models as JSON, from
+#                                     Maya's own code (Gimbal Manager's
+#                                     Local AI; no network, Maya not started)
+#   gimbal-maya delete-plan NAME      what deleting NAME would delete and
+#                                     keep: Maya's own delete_plan(), JSON
+#   gimbal-maya delete NAME           delete NAME's config and files with
+#                                     Maya's own delete() (a running Maya is
+#                                     stopped first, only once it's idle)
 #
 # Settings: ~/.config/gimbal-maya/settings.json. Log: ~/.local/state/gimbal-maya/log.
 set -euo pipefail
@@ -33,9 +41,9 @@ PATH="@path@:${PATH}"
 umask 022
 
 # GIMBAL_MAYA_ENV, GIMBAL_MAYA_MIN_FREE_GB, GIMBAL_MAYA_REPO,
-# GIMBAL_MAYA_RELEASES_URL, GIMBAL_MAYA_URL, GIMBAL_MAYA_RUNNING and
-# GIMBAL_MAYA_UPDATE_WAIT are for checks/maya-recipe.nix (no network or
-# systemd there).
+# GIMBAL_MAYA_RELEASES_URL, GIMBAL_MAYA_URL, GIMBAL_MAYA_RUNNING,
+# GIMBAL_MAYA_UPDATE_WAIT and GIMBAL_MAYA_DELETE_WAIT are for
+# checks/maya-recipe.nix (no network or systemd there).
 REPO="${GIMBAL_MAYA_REPO:-@repo@}"
 # Where the latest release is asked: GitHub's releases/latest for the
 # clone's origin (as Maya's own updater asks), unless this is set.
@@ -45,6 +53,10 @@ MAYA_URL="${GIMBAL_MAYA_URL:-}"
 # How long `update` waits for a running Maya to come back on the new release.
 UPDATE_WAIT="${GIMBAL_MAYA_UPDATE_WAIT:-1200}"
 ENV="${GIMBAL_MAYA_ENV:-@env@}"
+# The bridge to Maya's own serve/models.py (models, delete-plan, delete).
+MODELS_PY="@models_py@"
+# How long `delete` waits for a running Maya to finish its answers.
+DELETE_WAIT="${GIMBAL_MAYA_DELETE_WAIT:-120}"
 SELF="@out@/bin/gimbal-maya"
 BACKEND="hip"
 # Below this much free space a models folder is refused (Maya's smallest
@@ -853,6 +865,94 @@ wait_for_release() {
   done
 }
 
+# Maya's own model code through the bridge, in Gimbal's Maya environment,
+# from the clone (whatever release is installed). Never Maya's logic here.
+models_py() {
+  local q arg
+  q=""
+  for arg in "$@"; do q="$q $(printf '%q' "$arg")"; done
+  "$ENV" -c "cd $(printf '%q' "$clone") && exec python3 -I $(printf '%q' "$MODELS_PY")$q"
+}
+
+# The config of the model Maya is running now (its API name), or nothing.
+running_config() {
+  local out code
+  out=$(mktemp)
+  code=$(maya_req GET /api/ps "$out" 5)
+  if [ "$code" = 200 ]; then
+    jq -r '(.models // [])[0].name // empty | sub(":latest$"; "")' "$out" 2>/dev/null || :
+  fi
+  rm -f -- "$out"
+}
+
+# Whether two of Maya's names are the same model ("maya-" is optional).
+same_model() {
+  [ "${1#maya-}" = "${2#maya-}" ]
+}
+
+cmd_models() {
+  if [ ! -f "$clone/serve/models.py" ]; then
+    jq -n '{version: null, running: false, models: []}'
+    return 0
+  fi
+  local up=false run=""
+  if maya_up; then
+    up=true
+    run=$(running_config)
+  fi
+  models_py models "$(clone_version)" "$up" "$run"
+}
+
+cmd_delete_plan() {
+  [ -n "${1:-}" ] || die "delete-plan: which model? (gimbal-maya delete-plan NAME)"
+  [ -f "$clone/serve/models.py" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+  models_py delete-plan "${1%.json}"
+}
+
+# Maya answering stops only once it's idle (no answer in progress, nothing
+# queued): stopping mid-answer froze the desktop on Nov 19. Waits up to
+# DELETE_WAIT seconds, else refuses.
+wait_idle() {
+  local out code start now
+  out=$(mktemp)
+  start=$(date +%s)
+  while :; do
+    code=$(maya_req GET /status "$out" 5)
+    if [ "$code" = 200 ] && jq -e '.busy == false and ((.queued // 0) == 0)' "$out" >/dev/null 2>&1; then
+      rm -f -- "$out"
+      return 0
+    fi
+    now=$(date +%s)
+    if [ $((now - start)) -ge "$DELETE_WAIT" ]; then
+      rm -f -- "$out"
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+cmd_delete() {
+  local name=${1:-}
+  [ -n "$name" ] || die "delete: which model? (gimbal-maya delete NAME)"
+  name=${name%.json}
+  [ -f "$clone/serve/models.py" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+  if maya_up; then
+    local run
+    run=$(running_config)
+    if [ -z "$run" ] || same_model "$run" "$name"; then
+      # It's the model Maya is running (or Maya can't say which yet).
+      wait_idle || die "Maya is answering a request right now, so it wasn't stopped and nothing was deleted. Try again when it's done."
+      running && systemctl --user stop "$unit"
+      note "stopped to delete $name"
+    fi
+  fi
+  local result
+  result=$(models_py delete "$name" 2>&1) || die "$name wasn't deleted: $(printf '%s\n' "$result" | tail -n 1 | sed 's/^gimbal-maya: //')"
+  result=$(printf '%s\n' "$result" | tail -n 1)
+  note "deleted $name ($(jq -r '.freed // 0' <<< "$result") bytes freed)"
+  printf '%s\n' "$result"
+}
+
 case "${1:-}" in
   setup) shift; cmd_setup "$@" ;;
   check) shift; cmd_check "$@" ;;
@@ -866,6 +966,9 @@ case "${1:-}" in
   latest) shift; cmd_latest ;;
   serve) shift; cmd_serve ;;
   maya) shift; maya "$@" ;;
-  ""|-h|--help|help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
+  models) shift; cmd_models ;;
+  delete-plan) shift; cmd_delete_plan "$@" ;;
+  delete) shift; cmd_delete "$@" ;;
+  ""|-h|--help|help) sed -n '2,40p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command $1 (gimbal-maya --help)" ;;
 esac

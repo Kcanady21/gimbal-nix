@@ -20,6 +20,11 @@
 #    over changes made by hand; a running Maya is asked to update itself,
 #    checked against a fake Maya server that records the requests (Maya's
 #    own POST /api/update; --if-idle only when /status says it's idle).
+# 5. Local AI (gimbal-manager AI2): `models`, `delete-plan` and `delete`
+#    run the clone's own serve/models.py (a fake one here, which records
+#    what it's asked) through gimbal-maya's bridge, in the environment; a
+#    running Maya is stopped for a delete only once it's idle, and only when
+#    the model to delete is the one it runs.
 { pkgs, installed, plain }:
 let
   inherit (pkgs) lib;
@@ -302,6 +307,9 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
           if path == "/status":
               s = read("status.json")
               self.answer(200, s) if s is not None else self.answer(404, None)
+          elif path == "/api/ps":
+              s = read("ps.json")
+              self.answer(200, s) if s is not None else self.answer(404, None)
           elif path == "/api/update":
               s = read("update-after.json") if os.path.exists(os.path.join(d, "posted")) else None
               self.answer(200, s or read("update.json"))
@@ -418,10 +426,134 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   [ "$(grep -cP "\tupdated v1.2.13 -> v1.2.14 \(automatic\)$" $maya_log)" = 2 ]
   [ "$($GM update --if-idle 2>&1)" = "Maya is up to date (v1.2.14)." ]
 
+  echo "== Local AI (AI2): models, delete-plan and delete through Maya's own code"
+  # The environment's stand-in now runs the command (python3 is here).
+  cat > $TMPDIR/run-env <<'SH'
+  #!/bin/sh
+  [ "$1" = "-c" ] && exec bash -c "$2"
+  SH
+  chmod +x $TMPDIR/run-env
+  export GIMBAL_MAYA_ENV=$TMPDIR/run-env
+  # systemctl's stand-in: nothing is active; a stop is recorded.
+  mkdir -p $TMPDIR/bin
+  printf '#!/bin/sh\n[ "$2" = stop ] || exit 3\necho "$*" >> %s/systemctl-calls\n' "$HOME" > $TMPDIR/bin/systemctl
+  chmod +x $TMPDIR/bin/systemctl
+  export PATH=$TMPDIR/bin:$PATH
+
+  echo "-- a clone without Maya's model code: an empty list"
+  [ "$($GM models | jq -c .)" = '{"version":null,"running":false,"models":[]}' ]
+  fails $GM delete-plan maya-a 2>/dev/null
+
+  echo "-- a fake clone: its serve/models.py records what it's asked"
+  rm -f $clone/maya-*.json $clone/run-*.sh
+  mkdir -p $clone/serve
+  : > $clone/serve/__init__.py
+  cat > $clone/serve/models.py <<'PY'
+  import json, shutil
+  from pathlib import Path
+  def config_paths(root): return sorted(Path(root).glob("maya-*.json"))
+  def read(p): return json.loads(Path(p).read_text())
+  def pack_of(cfg): return Path(cfg["pack"])
+  def runs_from(cfg): return [Path(cfg["pack"])]
+  def asked(root, line):
+      with open(Path(root) / "asked", "a") as f: f.write(line + "\n")
+  def describe(p, running):
+      cfg = read(p)
+      return {"model": cfg["model_name"], "quant": "Maya-XS", "folder": str(Path(cfg["pack"]).parent),
+              "settings": {"context": 65536}, "context_range": {"trained": 262144}, "size": 1,
+              "running": running is not None and Path(running).resolve() == Path(p).resolve(),
+              "ok": True, "missing": None}
+  def delete_plan(root, p):
+      cfg = read(p)
+      asked(root, "plan " + p.name)
+      keep = cfg.get("keep")
+      return {"ok": True, "why": None, "bytes": 7, "kept": [], "linked": 0,
+              "items": [{"path": str(Path(cfg["pack"]).parent), "what": "folder", "bytes": 7, "linked": 0}],
+              "shared": [{"path": keep, "what": "drafter", "users": ["maya-b.json"]}] if keep else []}
+  def delete(root, p, files=False):
+      plan = delete_plan(root, p)
+      for it in plan["items"]:
+          shutil.rmtree(it["path"])
+      p.unlink()
+      asked(root, "delete %s files=%s" % (p.name, files))
+      return {"deleted": p.name, "freed": plan["bytes"], "files": files, "drafter_users": []}
+  PY
+  cat > $clone/serve/model_api.py <<'PY'
+  from pathlib import Path
+  def public_name(path): return Path(path).name.removesuffix(".json")
+  PY
+  m=$HOME/Models
+  for n in a b; do
+    mkdir -p $m/$n/pack
+    printf 'weights' > $m/$n/w.bin
+    printf 'p' > $m/$n/pack/index
+  done
+  mkdir -p $m/directions && printf 'd' > $m/directions/a.gguf
+  printf 'shared' > $m/drafter.bin
+  jq -n --arg p $m/a/pack --arg d $m/directions/a.gguf --arg k $m/drafter.bin \
+    '{model_name: "model-a", pack: $p, port: 8080, keep: $k, args: ["--pack", $p, "--ablate", $d, "--port", "8080"]}' \
+    > $clone/maya-a.json
+  jq -n --arg p $m/b/pack '{model_name: "model-b", pack: $p, port: 8080, args: ["--pack", $p]}' > $clone/maya-b.json
+
+  echo "-- models: each config from Maya's own describe()"
+  j=$($GM models)
+  echo "$j"
+  jq -e --arg m $m '.version == "v1.2.14" and .running == false and (.models | length) == 2
+    and .models[0].name == "maya-a" and .models[0].model == "model-a" and .models[0].folder == "\($m)/a"
+    and .models[0].context == 65536 and .models[0].trained_context == 262144 and .models[0].bytes == 8
+    and (.models[0].files | index("\($m)/directions/a.gguf")) != null
+    and .models[0].running == false and .models[0].ok == true' <<< "$j"
+  [ ! -e $clone/asked ]
+
+  echo "-- delete-plan: Maya's own plan, by its API name or without maya-"
+  jq -e --arg m $m '.ok and .items[0].path == "\($m)/a" and .shared[0].users == ["maya-b.json"]' <<< "$($GM delete-plan maya-a)"
+  jq -e '.ok' <<< "$($GM delete-plan b)" > /dev/null
+  [ "$(cat $clone/asked)" = "$(printf 'plan maya-a.json\nplan maya-b.json')" ]
+  msg=$($GM delete-plan nope 2>&1) && exit 1
+  grep -qF "no installed model is called nope" <<< "$msg"
+  [ -d $m/a ] && [ -d $m/b ]
+
+  echo "-- Maya running model b and busy: deleting b waits, then refuses; nothing changes"
+  reset_fake
+  rm -f $fm/port
+  python3 $TMPDIR/fake-maya.py $fm &
+  fake_pid=$!
+  for i in $(seq 1 100); do [ -s $fm/port ] && break; sleep 0.1; done
+  export GIMBAL_MAYA_URL=http://127.0.0.1:$(cat $fm/port)
+  echo '{"models": [{"name": "maya-b:latest", "model": "maya-b:latest"}]}' > $fm/ps.json
+  echo '{"busy": true, "queued": 1}' > $fm/status.json
+  jq -e '.running == true and .models[1].running == true and .models[0].running == false' <<< "$($GM models)"
+  msg=$(GIMBAL_MAYA_DELETE_WAIT=0 $GM delete maya-b 2>&1) && exit 1
+  echo "$msg"
+  grep -qF "Maya is answering a request right now, so it wasn't stopped and nothing was deleted." <<< "$msg"
+  [ -d $m/b ] && [ -f $clone/maya-b.json ]
+  [ ! -e $HOME/systemctl-calls ]
+
+  echo "-- deleting a model Maya isn't running: no stop, Maya's own delete"
+  j=$($GM delete a)
+  jq -e '.deleted == "maya-a.json" and .freed == 7 and .files == true' <<< "$j"
+  [ ! -e $m/a ] && [ ! -e $clone/maya-a.json ]
+  [ -d $m/b ] && [ -f $m/drafter.bin ] && [ -f $m/directions/a.gguf ]
+  [ ! -e $HOME/systemctl-calls ]
+  grep -qx "delete maya-a.json files=True" $clone/asked
+  grep -qP "\tdeleted a \(7 bytes freed\)$" $maya_log
+
+  echo "-- the running model, once Maya is idle: stopped first, then deleted"
+  echo '{"busy": false, "queued": 0}' > $fm/status.json
+  GIMBAL_MAYA_RUNNING=yes $GM delete maya-b > /dev/null
+  grep -qx -- "--user stop gimbal-maya.service" $HOME/systemctl-calls
+  [ ! -e $m/b ] && [ ! -e $clone/maya-b.json ]
+  grep -qP "\tstopped to delete maya-b$" $maya_log
+  [ "$($GM models | jq -c '.models')" = "[]" ]
+  kill $fake_pid
+  wait $fake_pid || :
+
   echo "-- help"
   grep -qF "gimbal-maya update [--if-idle]    bring Maya to its latest release" <<< "$($GM --help)"
   grep -qF "gimbal-maya latest" <<< "$($GM --help)"
   grep -qF "gimbal-maya status [--json]" <<< "$($GM --help)"
+  grep -qF "gimbal-maya delete-plan NAME" <<< "$($GM --help)"
+  grep -qF "gimbal-maya delete NAME" <<< "$($GM --help)"
 
   touch $out
 ''

@@ -78,12 +78,14 @@ runCommand "gimbal-maya-${version}" {
     platforms = [ "x86_64-linux" ];
   };
 } ''
-  mkdir -p $out/bin $out/share/applications
+  mkdir -p $out/bin $out/share/applications $out/share/gimbal-maya
+  install -m 444 ${./models.py} $out/share/gimbal-maya/models.py
   substitute ${./gimbal-maya.sh} $out/bin/gimbal-maya \
     --subst-var-by bash ${bash}/bin/bash \
     --subst-var-by path ${lib.makeBinPath [ coreutils findutils gnugrep gnused gawk jq git curl btrfs-progs util-linux diffutils xdg-utils ]} \
     --subst-var-by repo ${repo} \
     --subst-var-by env ${env}/bin/gimbal-maya-env \
+    --subst-var-by models_py $out/share/gimbal-maya/models.py \
     --subst-var out
   chmod +x $out/bin/gimbal-maya
   ${bash}/bin/bash -n $out/bin/gimbal-maya
