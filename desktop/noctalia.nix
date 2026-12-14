@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   # Placeholder wallpaper shared with the boot menu (base.nix).
   wallpaper = import ./wallpaper.nix { inherit pkgs; };
@@ -22,9 +22,61 @@ let
     else builtins.replaceStrings [ "pinned = [\"zen\"" ]
       [ "pinned = [\"io.github.kcanady21.GimbalInstaller\", \"zen\"" ] text;
   actionOf = b: { lock = "lock"; screen-off = "screen_off"; lock-and-suspend = "lock_and_suspend"; }.${b};
+  # HANDOFF-23: after a crash while the screen is locked, Mango keeps the
+  # session locked (black, no window contents) and accepts a new lock, but
+  # a fresh Noctalia doesn't know the session was locked and would leave
+  # the person on a black screen with no password prompt. Noctalia tells
+  # logind when it locks (LockedHint) and nothing clears that when it
+  # dies, so: if the hint says locked, ask the new Noctalia to lock as soon
+  # as it answers (its IPC starts after its outputs and lock screen are
+  # ready). Never fails the unit: at worst the screen stays locked.
+  relock = pkgs.writeShellApplication {
+    name = "noctalia-relock";
+    runtimeInputs = [ pkgs.coreutils pkgs.systemd config.programs.noctalia.package ];
+    text = ''
+      id=''${XDG_SESSION_ID:-}
+      [ -n "$id" ] || exit 0
+      [ "$(loginctl show-session "$id" -p LockedHint --value 2>/dev/null)" = yes ] || exit 0
+      for _ in $(seq 100); do
+        if noctalia msg session lock >/dev/null 2>&1; then
+          echo "the session was locked: the restarted Noctalia locked it again"
+          exit 0
+        fi
+        sleep 0.2
+      done
+      echo "the session is locked but the restarted Noctalia didn't answer" >&2
+    '';
+  };
 in
 {
   programs.noctalia.enable = true;
+
+  # HANDOFF-23 (Kyle, Dec 13): "It's a core to the DE if it crashes it
+  # should be restarted." NixOS's own user service for Noctalia, started by
+  # graphical-session.target (gimbal-session starts that only after it has
+  # put the session's environment, Mango's socket included, into the user
+  # manager) and stopped with it at logout. Mango's config no longer starts
+  # it, so exactly one copy runs.
+  programs.noctalia.systemd.enable = true;
+  systemd.user.services.noctalia = {
+    # Restart=on-failure (the module's): a crash or an error exit restarts
+    # it; a clean exit or a stop (logout) doesn't. Back in about a second.
+    # At most 5 starts a minute: a few crashes in a row still recover, a
+    # release that crashes at every start stops trying instead of looping
+    # (the next login tries again).
+    unitConfig = {
+      StartLimitIntervalSec = 60;
+      StartLimitBurst = 5;
+    };
+    # Mango sets this for everything it starts (main.c); the apps
+    # Noctalia's launcher and dock start inherit Noctalia's environment.
+    # Java's toolkit draws blank grey windows on Xwayland without it.
+    environment._JAVA_AWT_WM_NONREPARENTING = "1";
+    serviceConfig = {
+      RestartSec = 1;
+      ExecStartPost = "-${lib.getExe relock}";
+    };
+  };
 
   # The login screen and an automatic login start only after udev has
   # finished setting up the devices found at boot (at most 30 s). On a

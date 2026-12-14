@@ -129,6 +129,12 @@ in
   # their commands there (Claude Code, uv, ...) and direnv's needs it to
   # install at all (install-script test set, P6c4; Kyle, Dec 5).
   environment.localBinInPath = true;
+  # The same for the user manager's services (localBinInPath reaches only
+  # login shells): Noctalia is one since HANDOFF-23, and the apps its
+  # launcher and dock start inherit its PATH, as they did Mango's.
+  environment.etc."environment.d/55-gimbal-local-bin.conf".text = ''
+    PATH="$HOME/.local/bin:$PATH"
+  '';
 
   # unzip: install scripts (bun, Deno, fnm, Oh My Posh) check for the
   # command and stop without it; Gimbal Files reads zips on its own, so
