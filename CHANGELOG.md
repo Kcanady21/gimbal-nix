@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 14, 2026 · The desktop shell comes back by itself
+
+- **Noctalia restarts after a crash.** If the bar, dock and notifications
+  ever vanish because Noctalia crashed, they come back on their own within
+  a few seconds. Your open apps stay open.
+- **A crash while the screen is locked keeps it locked.** The screen stays
+  covered, and the password box comes back by itself.
+- **Workspaces and apps you start from the dock behave as before.**
+  Noctalia still finds Mango's workspaces, and apps installed in
+  ~/.local/bin start from the launcher.
+
+Log out and back in once after this update.
+
 ## Dec 13, 2026 · Tools for your agents (Gimbal Manager 0.56.0)
+
+Gimbal OS 5df734d.
 
 - **One tools address for every agent app.** AI & Agents → Tools gives
   OpenCode, Claude Code, Hermes and other apps one address on this
