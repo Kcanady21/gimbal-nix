@@ -3,7 +3,32 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 13, 2026 · Tools for your agents (Gimbal Manager 0.56.0)
+
+- **One tools address for every agent app.** AI & Agents → Tools gives
+  OpenCode, Claude Code, Hermes and other apps one address on this
+  computer for web search, reading pages and a private browser. Each app
+  has How to add it, and Choose tools… picks what it may use.
+- **Search and page reading on this computer first.** Install SearXNG
+  (search) and Camofox (a private browser that reads pages) from the Tools
+  section; Test checks each one. Tavily, Brave, Exa and Firecrawl work too,
+  with your own keys, kept in the keyring.
+- **Tools other apps already set up can be shared.** Tool servers found in
+  your apps' settings (ArtCraft's, for one) show under Found on this
+  computer, with Share with all apps.
+- **Pages on this computer and your home network stay closed to tools.**
+  A switch opens them, and asks for the administrator's password every
+  time.
+- **Fixed: Settings search no longer jumps back.** Opening one result and
+  then another on the same page right after could scroll back to the
+  first.
+- **Fixed: an installer's menu is closed even when it's drawn in two
+  pieces.** On a busy computer, a menu waiting for a key could be missed,
+  and the install sat until the time limit.
+
 ## Dec 13, 2026 · Install reviews in plain words (Gimbal Manager 0.55.0)
+
+Gimbal OS 126c228.
 
 - **The install review says what each terminal setting does.** When an
   installer adds lines to your terminal's start-up files, each file says
