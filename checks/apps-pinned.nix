@@ -39,8 +39,8 @@ let
       "pinned OpenCode is the stable set's ${stableSet.opencode.version}, not the rolling ${latest.opencode.version}")
     (check (has latest.discord && !(has stable.discord))
       "unpinned latest Discord moves with the rolling set, ${latest.discord.version}")
-    (check (has stable.orca-slicer && !(has heldSet.orca-slicer))
-      "pinned OrcaSlicer beats its hold: ${stable.orca-slicer.version} from the pinned set, not ${heldSet.orca-slicer.version}")
+    (check (has heldSet.orca-slicer && !(has stable.orca-slicer))
+      "pinned held OrcaSlicer keeps the held set's store path (${heldSet.orca-slicer.version}; stable is ${stable.orca-slicer.version}; the paths differ: ${heldSet.orca-slicer.outPath} vs ${stable.orca-slicer.outPath})")
     (check (cfg.virtualisation.docker.package.outPath == stableSet.docker.outPath)
       "pinned Docker's package is the pinned set's ${stableSet.docker.version}")
     (check (cfg.services.tailscale.package.outPath == stableSet.tailscale.outPath)
@@ -53,6 +53,9 @@ let
       "the index carries the package sets' revisions")
     (check (index.recipes.docker.version or "" != "" && index.recipes.docker ? package == false)
       "the index gives Docker's version without offering a channel choice")
+    (check (index.debPackages.ripgrep.packages or [ ] != [ ]
+        && builtins.head index.debPackages.ripgrep.packages == { name = "ripgrep"; version = stable.ripgrep.version; })
+      "the index carries translated packages' names and versions (ripgrep ${stable.ripgrep.version})")
   ];
 in
 pkgs.writeText "apps-pinned.txt" (lib.concatMapStrings (l: "ok: ${l}\n") results)

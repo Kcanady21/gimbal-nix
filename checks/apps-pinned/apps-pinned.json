@@ -5,9 +5,9 @@
     "version": "2.4.4"
   },
   "orca-slicer": {
-    "rev": "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978",
-    "narHash": "sha256-cYyke1a3amlesLdu33moyhg7741pkxk5mSHfta6kYyo=",
-    "version": "2.5.3"
+    "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+    "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
+    "version": "2.4.2"
   },
   "docker": {
     "rev": "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978",

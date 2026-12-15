@@ -70,20 +70,25 @@ let
   pinned = lib.filterAttrs
     (_: p: p ? rev && p ? narHash && p.rev != "" && p.narHash != "")
     pinnedRaw;
-  pinnedTrees = lib.listToAttrs (map
-    (id: lib.nameValuePair id (builtins.fetchTree {
+  # F7: one tree and one nixpkgs import per revision, however many pinned
+  # apps stay on it (each import costs ~50 MB of evaluation memory).
+  pinnedSources = lib.unique (map (p: { inherit (p) rev narHash; }) (lib.attrValues pinned));
+  pinnedRevTrees = lib.listToAttrs (map
+    (s: lib.nameValuePair s.rev (builtins.fetchTree {
       type = "github";
       owner = "NixOS";
       repo = "nixpkgs";
-      inherit (pinned.${id}) rev narHash;
+      inherit (s) rev narHash;
     }))
-    (lib.attrNames pinned));
-  pinnedSets = lib.listToAttrs (map
-    (id: lib.nameValuePair id (import pinnedTrees.${id} {
+    pinnedSources);
+  pinnedRevSets = lib.listToAttrs (map
+    (s: lib.nameValuePair s.rev (import pinnedRevTrees.${s.rev} {
       system = pkgs.stdenv.hostPlatform.system;
       config = config.nixpkgs.config;
     }))
-    (lib.attrNames pinned));
+    pinnedSources);
+  pinnedTreeFor = id: pinnedRevTrees.${pinned.${id}.rev};
+  pinnedSets = lib.mapAttrs (id: _: pinnedRevSets.${pinned.${id}.rev}) pinned;
 
   # M41: which package set an app's entry takes its package from.
   noChoice = [ "R" ];
@@ -204,9 +209,19 @@ let
   debEntry = kind: list:
     let
       names = builtins.tryEval (map (p: p.name) list);
+      packages = builtins.tryEval (map (p: {
+        name = lib.getName p;
+        version = p.version or "";
+      }) list);
     in
     if !names.success then null
-    else { kind = if list == [ ] then "base" else kind; provides = names.value; };
+    else {
+      kind = if list == [ ] then "base" else kind;
+      provides = names.value;
+      # M45 F4: each translated package's name and version for the per-app
+      # check (a package without a version still shows its name).
+      packages = if packages.success then packages.value else [ ];
+    };
   debIndex = lib.filterAttrs (_: v: v != null)
     (lib.mapAttrs (_: debEntry "library") debLibraries
       // lib.mapAttrs (_: debEntry "program") debPrograms);
@@ -317,7 +332,7 @@ let
   pinnedRecipePkgs = map (id:
     if id == "r" then lib.nameValuePair "r" {
       gimbalR = rPkgs.callPackage ./packages/gimbal-r {
-        nixpkgsSource = pinnedTrees.${id};
+        nixpkgsSource = pinnedTreeFor id;
         nixpkgsRev = pinned.${id}.rev;
       };
     } else lib.nameValuePair id pinnedSets.${id}
