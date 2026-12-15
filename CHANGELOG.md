@@ -3,7 +3,24 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 15, 2026 · Check for updates looks for new versions right away (Gimbal Manager 0.57.0)
+
+- **Check for updates checks everything at that moment.** On a computer
+  that builds and tests Gimbal OS's updates, the click also starts that
+  check, instead of waiting for the weekly run. Every other computer checks
+  what's been published, as before.
+- **The Library shows what the check is doing.** The Gimbal OS row says
+  "Checking NixOS for new versions…", then "Nothing new" within seconds
+  when nothing changed, or what's being tested and what was published.
+- **An update that fails Gimbal's checks is held back, and the row says
+  so.** It's tried again only when a newer version comes out, so clicking
+  twice doesn't repeat the same tests.
+- **The weekly run stays.** If nobody clicks, Gimbal OS still checks once
+  a week and tells you when an update is ready.
+
 ## Dec 14, 2026 · The desktop shell comes back by itself
+
+Gimbal OS b0e2770.
 
 - **Noctalia restarts after a crash.** If the bar, dock and notifications
   ever vanish because Noctalia crashed, they come back on their own within
