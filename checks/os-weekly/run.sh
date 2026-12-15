@@ -41,21 +41,27 @@
 #  7. HANDOFF-24: writes a small machine-readable status file at every step
 #     (~/.local/state/gimbal-os-weekly/status.json: state, what moved, what
 #     was held back and why, the published rev), so Gimbal Manager's Library
-#     row can show what the check is doing while it runs. A published run's
+#     row can show what the check is doing while it runs. A nothing-new run
+#     writes its result before the report's last steps, so the row answers in
+#     seconds while the job finishes (HANDOFF-24 r1 F1). A published run's
 #     notification has "Open Library": clicking it opens Gimbal Manager there.
 #
 # Anything failing: nothing is pushed, and the notification says why. The
 # same result twice notifies once; the Library row says it the second time.
 # A held-back group is only tried again when NixOS has a newer candidate
-# than the one that failed: the failed revision is kept
-# ($state/held-<group>.json), so clicking twice doesn't rerun the same VM
-# test (HANDOFF-24 T3).
+# than the one that failed. One simple rule, offline (HANDOFF-24 r1 F2):
+# nixos-unstable's channel only moves forward, so a different unstable
+# revision from the one that failed is a newer candidate; the same revision
+# stays held. Only a failed rolling-<group>* check records the failed
+# revision ($state/held-<group>.json) (HANDOFF-24 r1 F3), so clicking twice
+# doesn't rerun the same VM test (HANDOFF-24 T3).
 #
 #   run.sh [--no-push] [--break] [--fail-rolling GROUP] [--from REF]
 #     --no-push  stop after the commit on `os-weekly` (tests)
 #     --break    break the build on purpose (the run must stop there)
-#     --fail-rolling GROUP  fail that rolling group's checks on purpose (the
-#                group must stay where it was and the rest go on; tests)
+#     --fail-rolling GROUP  run that rolling group's checks, then fail them
+#                on purpose (the group must stay where it was and the rest
+#                go on; tests)
 #     --from REF start from REF instead of origin/main; it must contain
 #                origin/stable (for a change to this job that should ship
 #                together with the update it makes)
@@ -431,32 +437,22 @@ group_checks() {  # the flake's checks for a group: rolling-<group> and rolling-
 # newer candidate than the one that failed. The failed revision is kept
 # ($state/held-<group>.json), so pressing Check for updates twice doesn't
 # rerun the same failing VM test.
-newer_candidate() { # failed_rev candidate -> true when the candidate is newer
-  # GitHub's compare: "ahead"/"diverged" is the candidate with the failed
-  # revision's commits plus more. Can't tell (the API didn't answer): stay
-  # held — a retry needs proof the candidate is newer, and the weekly runs
-  # retry once it can be told. (The same-candidate case never gets here.)
-  local status
-  status=$(curl -fsS --max-time 30 "https://api.github.com/repos/NixOS/nixpkgs/compare/$1...$2" 2>/dev/null | jq -r '.status // ""')
-  case $status in
-    ahead|diverged) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-declare -A group_skip=()  # g -> "same"/"older": keep the hold; unset: try it
+# HANDOFF-24 r1 F2: one simple rule, offline — nixos-unstable's channel only
+# moves forward, so a different unstable revision from the one that failed
+# is a newer candidate; the same revision stays held. No network call.
+newer_candidate() { [ "$1" != "$2" ]; } # failed_rev candidate -> newer?
+declare -A group_skip=()  # g -> "same": keep the hold; unset: try it
 for g in "${rolling_groups[@]}"; do
   old=$(lock_rev "$wt" "nixpkgs-$g")
   [ "$old" = "$unstable_rev" ] && continue
   hf=$state/held-$g.json
   [ -f "$hf" ] || continue
   failed_rev=$(jq -r '.revision // ""' "$hf" 2>/dev/null)
-  if [ "$failed_rev" = "$unstable_rev" ]; then
-    group_skip[$g]=same
-  elif newer_candidate "$failed_rev" "$unstable_rev"; then
+  if newer_candidate "$failed_rev" "$unstable_rev"; then
     group_skip[$g]=retry
     echo "$g: NixOS has a newer candidate than the one that failed; trying it again"
   else
-    group_skip[$g]=older
+    group_skip[$g]=same
   fi
 done
 # HANDOFF-24 T1: something moved (or a rolling group is behind): the Library
@@ -468,7 +464,7 @@ for g in "${rolling_groups[@]}"; do
   old=$(lock_rev "$wt" "nixpkgs-$g")
   [ "$old" = "$unstable_rev" ] && continue
   case ${group_skip[$g]-} in
-    same|older) continue ;;
+    same) continue ;;
   esac
   while IFS= read -r line; do
     [ -n "$line" ] && status_testing+=("$line")
@@ -494,11 +490,14 @@ for g in "${rolling_groups[@]}"; do
   now=$(pkg_versions "$unstable_rev" ${rolling_attrs[$g]})
   echo "$was -> $now"
   cp "$wt/flake.lock" "$work/flake.lock.before-$g"
-  held="" what=""
-  # HANDOFF-24 T3: the candidate that failed before isn't tested again (the
-  # same one, or an older one): the group stays held and the row says why.
+  # HANDOFF-24 r1 F3: what kind of failure held the group back. Only "check"
+  # (a failed rolling-<group>* check) is a verdict on the version and records
+  # the revision; a lock or fetch failure is a network or cache problem.
+  held="" what="" held_kind=""
+  # HANDOFF-24 T3: the candidate that failed before isn't tested again: the
+  # group stays held and the row says why.
   case ${group_skip[$g]-} in
-    same|older)
+    same)
       held=$(jq -r '.why // "held back"' "$hf" 2>/dev/null)
       what=$(jq -r '.what // ""' "$hf" 2>/dev/null)
       [ -n "$what" ] || what=$now
@@ -508,6 +507,7 @@ for g in "${rolling_groups[@]}"; do
   if [ -z "$held" ]; then
     if ! (cd "$wt" && nix flake lock --override-input "$in" "github:NixOS/nixpkgs/$unstable_rev") > "$work/rolling-$g.log" 2>&1; then
       held="the lock couldn't be moved ($(reason "$work/rolling-$g.log"))"
+      held_kind=network
     fi
   fi
   # NixOS's cache, never a local build (--max-jobs 0): a fetch that fails
@@ -516,7 +516,7 @@ for g in "${rolling_groups[@]}"; do
     refs=()
     for a in ${rolling_attrs[$g]}; do refs+=("github:NixOS/nixpkgs/$unstable_rev#$a"); done
     nice -n 19 nix build --no-link --max-jobs 0 "${refs[@]}" > "$work/rolling-$g-fetch.log" 2>&1 \
-      || held="it couldn't be fetched from NixOS's cache ($(reason "$work/rolling-$g-fetch.log"))"
+      || { held="it couldn't be fetched from NixOS's cache ($(reason "$work/rolling-$g-fetch.log"))"; held_kind=network; }
   fi
   if [ -z "$held" ]; then
     for c in $(group_checks "$g"); do
@@ -529,6 +529,7 @@ for g in "${rolling_groups[@]}"; do
         if [ "$fail_rolling" = "$g" ] && [[ $c != *-modules ]]; then
           echo "FAIL: $c failed on purpose (--fail-rolling $g)" >> "$work/check-$c.log"
           held="$c: $(check_reason "$work/check-$c.log")"
+          held_kind=check
           break
         fi
       elif [[ $c == *-modules ]]; then
@@ -537,6 +538,7 @@ for g in "${rolling_groups[@]}"; do
         stop "unstable's NixOS module for ${rolling_name[$g]} changed ($c: $(check_reason "$work/check-$c.log")); Kyle decides whether Gimbal imports it"
       else
         held="$c: $(check_reason "$work/check-$c.log")"
+        held_kind=check
         break
       fi
     done
@@ -546,10 +548,16 @@ for g in "${rolling_groups[@]}"; do
     is=is; [[ $now == *" and "* ]] && is=are
     notes+=("$now $is out but didn't pass Gimbal's checks, so ${rolling_name[$g]} stays on unstable ${old:0:7} ($was): $held")
     echo "held back: $held"
-    # HANDOFF-24 T3: keep the revision that failed (and what it was), so a
-    # second click doesn't rerun the same test.
-    jq -n --arg group "$g" --arg revision "$unstable_rev" --arg what "${what:-$now}" --arg why "$held" \
-      '{group:$group, revision:$revision, what:$what, why:$why}' > "$hf"
+    # HANDOFF-24 r1 F3: only a failed check records the revision — a verdict
+    # on the version. A lock or fetch failure is a network or cache problem,
+    # not one: the group stays held for this run (above), no held file is
+    # written, and the next click tries again.
+    if [ "$held_kind" = check ]; then
+      # HANDOFF-24 T3: keep the revision that failed (and what it was), so a
+      # second click doesn't rerun the same test.
+      jq -n --arg group "$g" --arg revision "$unstable_rev" --arg what "${what:-$now}" --arg why "$held" \
+        '{group:$group, revision:$revision, what:$what, why:$why}' > "$hf"
+    fi
     [ -n "$what" ] || what=$now
     status_held+=("$what	$held")
   else
@@ -566,13 +574,18 @@ if [ "$break_it" = 1 ]; then
   notes+=("This run broke the build on purpose (--break), to check it stops.")
 fi
 
-# Nothing new: stop here, before the slow "behind upstream" report step, so a
-# click that finds nothing to do finishes in seconds (HANDOFF-24, Kyle's
-# "it stops in seconds when nothing moved"). The step only matters for a run
-# that has something to publish.
+# HANDOFF-24 r1 F1: nothing new is a final result, and the Library row may
+# show it before the job's last steps are done. Write it to the status file
+# first, then run the slow "behind upstream" report step — every report
+# carries the list (Kyle, Dec 14: he keeps it in every weekly report) — then
+# finish. A click that finds nothing answers in seconds while the unit is
+# still running.
+quiet=no
 if git -C "$wt" diff --quiet; then
   step "Nothing new"
-  finish; exit 0
+  status_state=nothing-new
+  status_write
+  quiet=yes
 fi
 
 step "Core desktop packages behind their developer's release"
@@ -581,6 +594,10 @@ nix eval --impure --json --expr "import $wt/checks/os-weekly/watch-versions.nix 
   && python3 -I "$wt/checks/os-weekly/behind.py" "$work/watch.json" \
        ${docker_out:+--docker "$docker_out/docker/versions.txt"} --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
   || notes+=("The \"behind upstream\" list couldn't be made; see behind.log.")
+
+if [ "$quiet" = yes ] && git -C "$wt" diff --quiet; then
+  finish; exit 0
+fi
 
 git -C "$wt" diff --stat
 
