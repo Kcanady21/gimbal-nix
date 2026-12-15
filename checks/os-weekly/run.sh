@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# The weekly Gimbal OS update. Kyle, Dec 10, 2026: "Everything is checked
-# and updated at least once a week". Runs on Kyle's desktop from a systemd
-# user timer (Fridays 03:00, or at the next start of his session), at low
-# priority, a day before users' Saturday 06:00 update notification. When
-# everything passes it publishes on its own (Kyle's choice):
+# The Gimbal OS publishing job. It has exactly two triggers (Kyle, Dec 13,
+# 2026: "Check when user manually clicks update or once a week. Checking
+# hourly is not necessary or wanted"): Gimbal Manager's Check for updates
+# starts it at that moment on computers that have it installed (today, Kyle's
+# desktop, through install.sh), or gimbal-os-weekly.timer starts it Fridays
+# 03:00 (or at the next start of the session). Nothing else starts it; the
+# timer stays as the floor when nobody clicks. It runs at low priority, a day
+# before users' Saturday 06:00 update notification. When everything passes it
+# publishes on its own (Kyle's choice):
 #
 #  1. a git worktree of origin/main on branch `os-weekly`: only what is
 #     already published, never anyone's unpushed commits;
@@ -34,8 +38,18 @@
 #     The report also lists the core desktop packages behind their
 #     developer's newest release (watch.nix, behind.py) and what following
 #     unstable adds to the download for Noctalia and the login screen.
+#  7. HANDOFF-24: writes a small machine-readable status file at every step
+#     (~/.local/state/gimbal-os-weekly/status.json: state, what moved, what
+#     was held back and why, the published rev), so Gimbal Manager's Library
+#     row can show what the check is doing while it runs. A published run's
+#     notification has "Open Library": clicking it opens Gimbal Manager there.
 #
-# Anything failing: nothing is pushed, and the notification says why.
+# Anything failing: nothing is pushed, and the notification says why. The
+# same result twice notifies once; the Library row says it the second time.
+# A held-back group is only tried again when NixOS has a newer candidate
+# than the one that failed: the failed revision is kept
+# ($state/held-<group>.json), so clicking twice doesn't rerun the same VM
+# test (HANDOFF-24 T3).
 #
 #   run.sh [--no-push] [--break] [--fail-rolling GROUP] [--from REF]
 #     --no-push  stop after the commit on `os-weekly` (tests)
@@ -86,6 +100,59 @@ mkdir -p "$state" "$prompts/os-weekly"
 exec 9> "$state/lock"
 flock -n 9 || { echo "run.sh: another weekly update is running" >&2; exit 1; }
 
+# HANDOFF-24 T1: the job's status for Gimbal Manager's Library row, written
+# at every step (~/.local/state/gimbal-os-weekly/status.json). States:
+# checking, testing, nothing-new, published, committed (not pushed) or
+# failed, with what moved, what's being tested, what was held back and why,
+# and the published rev. Plain words only: Gimbal Manager shows them as they
+# are, so they never say "nixpkgs", "unstable" or "revision".
+status_file=$state/status.json
+status_state=checking status_rev="" status_why=""
+status_moved=() status_vendor=() status_testing=() status_held=()
+json_list() { # plain words, one per argument -> a JSON array
+  [ $# -gt 0 ] || { printf '[]'; return; }
+  printf '%s\n' "$@" | jq -R . | jq -s -c .
+}
+json_held() { # stdin: "what<TAB>why" lines -> [{"what":…,"why":…}]
+  jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
+    | {what: .[0], why: (.[1] // "")})'
+}
+status_write() {
+  local tmp=$status_file.tmp held
+  held=$(printf '%s\n' ${status_held[@]+"${status_held[@]}"} | json_held)
+  jq -n --arg state "$status_state" --argjson at "$(date +%s)" --arg run "$run_id" \
+    --argjson moved "$(json_list ${status_moved[@]+"${status_moved[@]}"})" \
+    --argjson testing "$(json_list ${status_testing[@]+"${status_testing[@]}"})" \
+    --argjson held "$held" \
+    --arg rev "$status_rev" --arg why "$status_why" \
+    '{state:$state, at:$at, run:$run, moved:$moved, testing:$testing, held:$held, rev:$rev, why:$why}' \
+    > "$tmp" && mv -- "$tmp" "$status_file"
+}
+# The Library row shows the job from the moment it starts.
+status_write
+
+# HANDOFF-24 T1: a published run's notification has "Open Library"; clicking
+# it opens Gimbal Manager there. The helper waits on the notification in its
+# own transient unit, so this job isn't held open by waiting.
+gm=$(command -v gimbal-manager || true)
+notify_helper=$state/notify-published.sh
+cat > "$notify_helper" <<'EOF'
+#!/usr/bin/env bash
+# The publishing job's notification's answer; "Open Library" opens Gimbal
+# Manager on the Library tab. Gives up after a day (a daemon that never
+# answers).
+set -u
+title=$1 body=$2
+action=$(timeout 86400 notify-send --app-name="Gimbal OS publishing" \
+  --urgency=normal --hint=desktop-entry:s:gimbal-manager \
+  --action=library=Open Library --wait "$title" "$body" 2>/dev/null)
+if [ "$action" = library ]; then
+  exec ${GIMBAL_MANAGER_BIN:-gimbal-manager} --library
+fi
+EOF
+chmod +x "$notify_helper"
+export GIMBAL_MANAGER_BIN="${gm:-gimbal-manager}"
+
 mkdir -p /tmp/gimbal-os-weekly
 for old in $(ls -1d /tmp/gimbal-os-weekly/*/ 2>/dev/null | sort | head -n -2); do
   [ "$old" = "$work/" ] && continue
@@ -106,6 +173,9 @@ check_reason() {
   r=$(grep -oE 'FAIL: .*' "$1" | tail -1 | sed 's/^FAIL: *//' | cut -c1-240)
   [ -n "$r" ] && printf '%s' "$r" || reason "$1"
 }
+# "nixos-26.11.2320.abc…" -> "26.11.2320" (the report and the status file's
+# plain words).
+pretty() { sed -E 's/^nixos-//; s/beta([0-9]+)\..*/ beta \1/; s/^([0-9]+\.[0-9]+)\.([0-9]+)\..*/\1.\2/'; }
 
 blocking=()   # what stops the update
 notes=()      # what the report should say besides
@@ -152,6 +222,17 @@ finish() {
     echo "Log: \`$log\`"
   } > "$report"
   echo "report: $report"
+  # HANDOFF-24 T1: what the Library row shows for this result.
+  if [ ${#blocking[@]} -gt 0 ]; then
+    status_state=failed status_why=${blocking[0]}
+  elif [ "$pushed" = yes ]; then
+    status_state=published status_rev=$commit
+  elif [ -n "$commit" ]; then
+    status_state=committed status_rev=$commit
+  else
+    status_state=nothing-new
+  fi
+  status_write
   # Titles say "publishing" so they can't be read as this computer's own
   # update status (Kyle, Dec 11, 2026: "nothing new" looked like "your
   # computer is up to date" while it was a release behind). A stop needs
@@ -171,7 +252,26 @@ finish() {
     title="Gimbal OS publishing: nothing to publish"
     body="No new releases upstream since stable ${stable:0:7}. Report: os-weekly/$run_id.md"
   fi
-  notify-send --app-name="Gimbal OS publishing" --urgency="$urgency" "$title" "$body" 2>/dev/null || true
+  # HANDOFF-24 T3: one notification per result. A second click with the same
+  # result says it on the Library row (the status file), not again here. The
+  # report's path isn't part of the fingerprint.
+  local sig last
+  sig=$(printf '%s\n' "$title" "${blocking[*]-}" "$commit" "$stable" | sha256sum | cut -d' ' -f1)
+  last=$(cat "$state/last-notify" 2>/dev/null || true)
+  if [ "$sig" = "$last" ]; then
+    echo "the same result as last time; the Library row says it (no new notification)"
+  elif [ "$pushed" = yes ] && command -v systemd-run >/dev/null 2>&1; then
+    # A published run's notification has "Open Library": clicking it opens
+    # Gimbal Manager there. A transient unit waits for the answer without
+    # holding this job open.
+    systemd-run --user --collect --quiet --unit="gimbal-os-weekly-notify-$run_id" \
+      -- "$notify_helper" "$title" "$body" >/dev/null 2>&1 \
+      || notify-send --app-name="Gimbal OS publishing" --urgency="$urgency" "$title" "$body" 2>/dev/null || true
+    printf '%s\n' "$sig" > "$state/last-notify"
+  else
+    notify-send --app-name="Gimbal OS publishing" --urgency="$urgency" "$title" "$body" 2>/dev/null || true
+    printf '%s\n' "$sig" > "$state/last-notify"
+  fi
   echo "$title: $body"
 }
 stop() { blocking+=("$1"); finish; exit 1; }
@@ -233,6 +333,14 @@ fi
 for i in "${inputs[@]}"; do
   a=${before[$i]} b=$(lock_rev "$wt" "$i")
   [ "$a" = "$b" ] || moved+=("$i: ${a:0:7} -> ${b:0:7}")
+  # HANDOFF-24: the status file's plain names for the Library row (never
+  # "nixpkgs").
+  case $i in
+    nixpkgs) [ "$a" != "$b" ] && status_moved+=("NixOS $(printf '%s' "$release" | pretty)") ;;
+    nixpkgs-unstable) [ "$a" != "$b" ] && status_moved+=("graphics drivers and firmware") ;;
+    home-manager) [ "$a" != "$b" ] && status_moved+=("desktop settings") ;;
+    nixos-hardware) [ "$a" != "$b" ] && status_moved+=("hardware support") ;;
+  esac
 done
 
 if [ "${before[nixpkgs]}" != "$new_nixpkgs" ]; then
@@ -270,13 +378,21 @@ if [ "${before[nixpkgs-unstable]}" != "$new_unstable" ]; then
 fi
 
 step "Packages gimbal-nix downloads from their vendors (nix-update)"
+# HANDOFF-24: plain names for the status file's moved list and testing list.
+declare -A vendor_name=([zen]="Zen")
 nu=$(nix build --no-link --print-out-paths "github:NixOS/nixpkgs/$new_nixpkgs#nix-update" 2>"$work/nix-update-build.log" | tail -1)
 [ -x "$nu/bin/nix-update" ] || stop "nix-update couldn't be built"
 for a in $(nix eval --impure --json --expr "builtins.attrNames (import $wt/checks/os-weekly/update-attrs.nix { })" | jq -r '.[]'); do
   v0=$(nix eval --impure --raw --expr "(import $wt/checks/os-weekly/update-attrs.nix { }).$a.version")
   if (cd "$wt" && "$nu/bin/nix-update" -f ./checks/os-weekly/update-attrs.nix "$a") > "$work/nix-update-$a.log" 2>&1; then
     v1=$(nix eval --impure --raw --expr "(import $wt/checks/os-weekly/update-attrs.nix { }).$a.version")
-    [ "$v0" = "$v1" ] || moved+=("$a: $v0 -> $v1")
+    if [ "$v0" != "$v1" ]; then
+      moved+=("$a: $v0 -> $v1")
+      # shellcheck disable=SC2153
+      status_moved+=("${vendor_name[$a]:-$a} $v1")
+      # shellcheck disable=SC2153
+      status_vendor+=("${vendor_name[$a]:-$a} $v1")
+    fi
   else
     # One vendor's hiccup doesn't hold back NixOS's fixes: keep its version.
     git -C "$wt" checkout -q -- packages/
@@ -300,15 +416,75 @@ pkg_versions() {  # rev attrs... -> "Noctalia 5.7.0 and the login screen 1.7.2"
   done
   printf '%s' "$out"
 }
+pkg_version_list() {  # rev attrs... -> one "name version" line per attribute
+  local rev=$1 a v; shift
+  for a in "$@"; do
+    v=$(nix eval --raw "github:NixOS/nixpkgs/$rev#$a.version" 2>/dev/null || echo "?")
+    printf '%s %s\n' "${rolling_name_of[$a]}" "$v"
+  done
+}
 group_checks() {  # the flake's checks for a group: rolling-<group> and rolling-<group>-*
   (cd "$wt" && nix eval --json '.#checks.x86_64-linux' --apply builtins.attrNames 2>/dev/null) \
     | jq -r --arg g "$1" '.[] | select(. == "rolling-\($g)" or startswith("rolling-\($g)-"))'
 }
+# HANDOFF-24 T3: a held-back group is only tried again when NixOS has a
+# newer candidate than the one that failed. The failed revision is kept
+# ($state/held-<group>.json), so pressing Check for updates twice doesn't
+# rerun the same failing VM test.
+newer_candidate() { # failed_rev candidate -> true when the candidate is newer
+  # GitHub's compare: "ahead"/"diverged" is the candidate with the failed
+  # revision's commits plus more. Can't tell (the API didn't answer): stay
+  # held — a retry needs proof the candidate is newer, and the weekly runs
+  # retry once it can be told. (The same-candidate case never gets here.)
+  local status
+  status=$(curl -fsS --max-time 30 "https://api.github.com/repos/NixOS/nixpkgs/compare/$1...$2" 2>/dev/null | jq -r '.status // ""')
+  case $status in
+    ahead|diverged) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+declare -A group_skip=()  # g -> "same"/"older": keep the hold; unset: try it
+for g in "${rolling_groups[@]}"; do
+  old=$(lock_rev "$wt" "nixpkgs-$g")
+  [ "$old" = "$unstable_rev" ] && continue
+  hf=$state/held-$g.json
+  [ -f "$hf" ] || continue
+  failed_rev=$(jq -r '.revision // ""' "$hf" 2>/dev/null)
+  if [ "$failed_rev" = "$unstable_rev" ]; then
+    group_skip[$g]=same
+  elif newer_candidate "$failed_rev" "$unstable_rev"; then
+    group_skip[$g]=retry
+    echo "$g: NixOS has a newer candidate than the one that failed; trying it again"
+  else
+    group_skip[$g]=older
+  fi
+done
+# HANDOFF-24 T1: something moved (or a rolling group is behind): the Library
+# row says what's being tested while the builds and checks run.
+status_testing=()
+[ "${before[nixpkgs]}" != "$new_nixpkgs" ] && status_testing+=("NixOS $(printf '%s' "$release" | pretty)")
+for v in ${status_vendor[@]+"${status_vendor[@]}"}; do status_testing+=("$v"); done
+for g in "${rolling_groups[@]}"; do
+  old=$(lock_rev "$wt" "nixpkgs-$g")
+  [ "$old" = "$unstable_rev" ] && continue
+  case ${group_skip[$g]-} in
+    same|older) continue ;;
+  esac
+  while IFS= read -r line; do
+    [ -n "$line" ] && status_testing+=("$line")
+  done < <(pkg_version_list "$unstable_rev" ${rolling_attrs[$g]})
+done
+if [ ${#moved[@]} -gt 0 ] || [ ${#status_testing[@]} -gt 0 ]; then
+  status_state=testing
+  status_write
+fi
 for g in "${rolling_groups[@]}"; do
   in=nixpkgs-$g
   old=$(lock_rev "$wt" "$in")
+  hf=$state/held-$g.json
   if [ "$old" = "$unstable_rev" ]; then
     echo "$g: already on unstable ${unstable_rev:0:7}"
+    rm -f "$hf"
     continue
   fi
   step "${rolling_name[$g]}: unstable ${old:0:7} -> ${unstable_rev:0:7}"
@@ -318,9 +494,21 @@ for g in "${rolling_groups[@]}"; do
   now=$(pkg_versions "$unstable_rev" ${rolling_attrs[$g]})
   echo "$was -> $now"
   cp "$wt/flake.lock" "$work/flake.lock.before-$g"
-  held=""
-  if ! (cd "$wt" && nix flake lock --override-input "$in" "github:NixOS/nixpkgs/$unstable_rev") > "$work/rolling-$g.log" 2>&1; then
-    held="the lock couldn't be moved ($(reason "$work/rolling-$g.log"))"
+  held="" what=""
+  # HANDOFF-24 T3: the candidate that failed before isn't tested again (the
+  # same one, or an older one): the group stays held and the row says why.
+  case ${group_skip[$g]-} in
+    same|older)
+      held=$(jq -r '.why // "held back"' "$hf" 2>/dev/null)
+      what=$(jq -r '.what // ""' "$hf" 2>/dev/null)
+      [ -n "$what" ] || what=$now
+      echo "${rolling_name[$g]}: NixOS has no newer candidate than the one that failed; staying held back"
+      ;;
+  esac
+  if [ -z "$held" ]; then
+    if ! (cd "$wt" && nix flake lock --override-input "$in" "github:NixOS/nixpkgs/$unstable_rev") > "$work/rolling-$g.log" 2>&1; then
+      held="the lock couldn't be moved ($(reason "$work/rolling-$g.log"))"
+    fi
   fi
   # NixOS's cache, never a local build (--max-jobs 0): a fetch that fails
   # counts as a failure.
@@ -332,13 +520,17 @@ for g in "${rolling_groups[@]}"; do
   fi
   if [ -z "$held" ]; then
     for c in $(group_checks "$g"); do
-      if [ "$fail_rolling" = "$g" ] && [[ $c != *-modules ]]; then
-        echo "FAIL: $c failed on purpose (--fail-rolling $g)" > "$work/check-$c.log"
-        held="$c: $(check_reason "$work/check-$c.log")"
-        break
-      fi
       if (cd "$wt" && nice -n 19 nix build -L --no-link ".#checks.x86_64-linux.$c") > "$work/check-$c.log" 2>&1; then
         echo "check $c: passed"
+        # HANDOFF-24: --fail-rolling fails a group's checks on purpose after
+        # they've run, so a test shows the group is held back — and, with the
+        # failed revision recorded below, that a second click doesn't rerun
+        # the same (VM) test.
+        if [ "$fail_rolling" = "$g" ] && [[ $c != *-modules ]]; then
+          echo "FAIL: $c failed on purpose (--fail-rolling $g)" >> "$work/check-$c.log"
+          held="$c: $(check_reason "$work/check-$c.log")"
+          break
+        fi
       elif [[ $c == *-modules ]]; then
         # T4: unstable's NixOS module changed; never run a new package
         # under an old module. Kyle decides.
@@ -354,10 +546,34 @@ for g in "${rolling_groups[@]}"; do
     is=is; [[ $now == *" and "* ]] && is=are
     notes+=("$now $is out but didn't pass Gimbal's checks, so ${rolling_name[$g]} stays on unstable ${old:0:7} ($was): $held")
     echo "held back: $held"
+    # HANDOFF-24 T3: keep the revision that failed (and what it was), so a
+    # second click doesn't rerun the same test.
+    jq -n --arg group "$g" --arg revision "$unstable_rev" --arg what "${what:-$now}" --arg why "$held" \
+      '{group:$group, revision:$revision, what:$what, why:$why}' > "$hf"
+    [ -n "$what" ] || what=$now
+    status_held+=("$what	$held")
   else
     moved+=("$in: ${old:0:7} -> ${unstable_rev:0:7} ($was -> $now)")
+    # shellcheck disable=SC2153
+    status_moved+=("$now")
+    rm -f "$hf"
   fi
 done
+
+if [ "$break_it" = 1 ]; then
+  step "Breaking the build on purpose (--break)"
+  echo 'throw "the weekly update was asked to break the build"' >> "$wt/packages/zen.nix"
+  notes+=("This run broke the build on purpose (--break), to check it stops.")
+fi
+
+# Nothing new: stop here, before the slow "behind upstream" report step, so a
+# click that finds nothing to do finishes in seconds (HANDOFF-24, Kyle's
+# "it stops in seconds when nothing moved"). The step only matters for a run
+# that has something to publish.
+if git -C "$wt" diff --quiet; then
+  step "Nothing new"
+  finish; exit 0
+fi
 
 step "Core desktop packages behind their developer's release"
 docker_out=$(cd "$wt" && nice -n 19 nix build --no-link --print-out-paths '.#checks.x86_64-linux.rolling-docker' 2>"$work/behind-docker.log" | tail -1)
@@ -366,16 +582,6 @@ nix eval --impure --json --expr "import $wt/checks/os-weekly/watch-versions.nix 
        ${docker_out:+--docker "$docker_out/docker/versions.txt"} --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
   || notes+=("The \"behind upstream\" list couldn't be made; see behind.log.")
 
-if [ "$break_it" = 1 ]; then
-  step "Breaking the build on purpose (--break)"
-  echo 'throw "the weekly update was asked to break the build"' >> "$wt/packages/zen.nix"
-  notes+=("This run broke the build on purpose (--break), to check it stops.")
-fi
-
-if git -C "$wt" diff --quiet; then
-  step "Nothing new"
-  finish; exit 0
-fi
 git -C "$wt" diff --stat
 
 # ---------------------------------------------------------------- build
@@ -493,7 +699,6 @@ old_v=$(versions "$work/old") new_v=$(versions "$wt")
 [ -n "$old_v" ] || { old_v="{}"; notes+=("The versions before couldn't be read; see versions.log."); }
 [ -n "$new_v" ] || { new_v="{}"; notes+=("The new versions couldn't be read; see versions.log."); }
 release_old=$(grep -oE 'name = "nixos-[^"]+"' "$work/old/lib/nixpkgs-packages.nix" | head -1 | cut -d'"' -f2)
-pretty() { sed -E 's/^nixos-//; s/beta([0-9]+)\..*/ beta \1/; s/^([0-9]+\.[0-9]+)\.([0-9]+)\..*/\1.\2/'; }
 rel_new=$(printf '%s' "$release" | pretty) rel_old=$(printf '%s' "$release_old" | pretty)
 changes=$(jq -rn --argjson a "$old_v" --argjson b "$new_v" '
   [ ($b | keys_unsorted[]) as $k | select($a[$k] != null and $a[$k] != $b[$k])

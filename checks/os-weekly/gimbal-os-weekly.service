@@ -1,7 +1,10 @@
-# The weekly Gimbal OS update (checks/os-weekly/run.sh), on Kyle's desktop
-# only. install.sh fills in @RUN@ and puts this in ~/.config/systemd/user/.
+# The Gimbal OS publishing job (checks/os-weekly/run.sh), on computers that
+# run it (today: Kyle's desktop). install.sh fills in @RUN@ and puts this in
+# ~/.config/systemd/user/. Two start it and nothing else (Kyle, Dec 13, 2026):
+# Gimbal Manager's Check for updates (`systemctl --user start --no-block
+# gimbal-os-weekly.service`) or the weekly timer below.
 [Unit]
-Description=Gimbal OS weekly update (moves NixOS's packages and Zen; publishes when every check passes)
+Description=Gimbal OS update check (moves NixOS's packages and Zen; publishes when every check passes)
 
 [Service]
 Type=oneshot
