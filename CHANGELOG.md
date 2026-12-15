@@ -3,7 +3,29 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 15, 2026 · Add your own tools for agents (Gimbal Manager 0.59.0)
+
+- **AI & Agents → Tools has Add a tool….** Search the public list of tool
+  servers, or paste the install command, address or settings from a tool's
+  page. Gimbal shows what it will install and run before anything happens.
+- **Each tool is installed once, at a fixed version.** It doesn't change
+  until you choose Check for a newer version on its row. Remove takes it
+  away with its folder.
+- **Tools run in a sandbox.** A tool gets its own folder and the internet,
+  but not your files, your passwords and keys, other programs on this
+  computer or your home network. If a tool tries to reach one of those,
+  its row and the agent both say it was blocked and where to allow it.
+- **You choose what a tool may reach.** Settings and access… gives it
+  folders (read-only or with changes), the desktop, or the home network.
+  Your passwords and key files stay hidden even inside a folder you give
+  it. Running a tool without the sandbox asks for the administrator's
+  password and holds only for the version you approved.
+- **Docker tools work too,** run by Gimbal with a fixed image and no extra
+  rights.
+
 ## Dec 15, 2026 · Pin any app at its version (Gimbal Manager 0.58.0)
+
+Gimbal OS 28543b8.
 
 - **Every app in the Library has an Update automatically switch.** This
   includes apps from NixOS, Gimbal's recipes (Docker, Tailscale, Steam, R
