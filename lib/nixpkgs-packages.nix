@@ -30,14 +30,14 @@
 nixpkgsRev: latestRev:
 let
   release = {
-    name = "nixos-26.11.1731.4d32be5ef474";
-    rev = "4d32be5ef474bfdd57d7074c70e61e1f029b62af";
-    sha256 = "db8ee1e38ad5e36b06fbc4bcf98f4618994efe7007791123187006137a014d5f";
+    name = "nixos-26.11.2553.58ac2f0e900f";
+    rev = "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978";
+    sha256 = "539b0897c92f6ea7b3f7abe8a03a610fba171cfb499ab49159578ff9e2b6609b";
   };
   latestRelease = {
-    name = "nixos-27.05pre1137158.f13cc2263db2";
-    rev = "f13cc2263db2091fb4650f8029eb334455cbde33";
-    sha256 = "4e0c0aabdd38e47ee00c8c79f38a0a8831e8036d4537b43607dfcf15456c1769";
+    name = "nixos-27.05pre1139489.a349d4b3ce42";
+    rev = "a349d4b3ce421fa2a68b233bf13609665ebf0884";
+    sha256 = "dd7aa95a38c88d4fd5ce1848cacb2672b11cfa7f2136273e4ecc908814c6ffc5";
   };
   # The same packages search keeps, as attr -> version.
   keep = ''

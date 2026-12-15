@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 15, 2026 · Weekly updates
+
+- **NixOS 26.11.2553** (was 26.11.1731): the latest bug and security fixes
+  for the whole system.
+- New versions: **Login screen 1.7.2** (was 1.7.1), **Mesa 26.3.2** (was
+  26.3.1), **Noctalia 5.7.0** (was 5.6.0), **Tailscale 1.106.4** (was
+  1.106.3).
+
 ## Dec 15, 2026 · Check for updates looks for new versions right away (Gimbal Manager 0.57.0)
+
+Gimbal OS e9e18f0.
 
 - **Check for updates checks everything at that moment.** On a computer
   that builds and tests Gimbal OS's updates, the click also starts that
