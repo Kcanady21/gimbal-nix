@@ -3,7 +3,29 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 15, 2026 · Pin any app at its version (Gimbal Manager 0.58.0)
+
+- **Every app in the Library has an Update automatically switch.** This
+  includes apps from NixOS, Gimbal's recipes (Docker, Tailscale, Steam, R
+  and others) and the packages an install command added, not only
+  Flatpaks, .deb files and AppImages. Gimbal OS's own pieces (the desktop,
+  the login screen, the kernel and drivers) still update with the system.
+- **Turning the switch off pins the app.** It stays at its current version
+  through the weekly updates, Update all, Check for updates and Gimbal OS
+  updates. Its row says so: "Pinned at 2.4.2. It won't get updates,
+  including security fixes, until you update it."
+- **A pinned app has its own Check for update.** It tells you whether a
+  newer version exists without installing it. If there is one, **Update**
+  installs just that app, and it stays pinned at the new version.
+- **Pinning changes nothing right away.** Nothing is rebuilt or downloaded,
+  and no password is asked. Turning the switch back on lets the app update
+  again from the next update.
+- **Turning off Update apps automatically pins every app,** after asking
+  you once.
+
 ## Dec 15, 2026 · Weekly updates
+
+Gimbal OS f7d345e.
 
 - **NixOS 26.11.2553** (was 26.11.1731): the latest bug and security fixes
   for the whole system.
