@@ -40,24 +40,59 @@
 # update builds it again and gimbald takes it out. Stable apps are never
 # held.
 #
+# M45 (pinning any Library app): gimbald writes `apps-pinned.json` beside
+# apps.json: `{ "<attr or recipe id>": { "rev", "narHash", "version" } }`.
+# A pinned NixOS app, recipe or install command takes its package from that
+# revision (fetched by narHash, so pure), even when Gimbal OS or the rolling
+# branch moves; a pin beats a hold. Pinning causes no rebuild: the entry
+# names the package set the app already came from. `appsPinnedFile` is
+# passed the same way as `appsFile`/`appsHeldFile`.
+#
 # This module also installs the index Gimbal Manager reads to offer the
 # NixOS version (share/gimbal/nixpkgs-apps.json) and the whole package list
 # its search uses (share/gimbal/nixpkgs-packages.json, lib/nixpkgs-packages.nix),
 # and makes Gimbal Manager the app that opens .deb files, AppImages and
 # .flatpakref files.
-{ config, lib, pkgs, rPkgs, gimbalR, appsPkgs, appsRev, appsFile ? null, appsHeldFile ? null, ... }:
+{ config, lib, pkgs, rPkgs, gimbalR, appsPkgs, appsRev, appsFile ? null, appsHeldFile ? null, appsPinnedFile ? null, inputRevs ? { }, rollingFor ? { }, ... }:
 let
   apps =
     if appsFile != null && builtins.pathExists appsFile
     then builtins.fromJSON (builtins.readFile appsFile)
     else { version = 1; debs = [ ]; nixpkgs = [ ]; recipes = [ ]; translated = [ ]; };
 
+  # M45: pinned apps name the package set they were built from. Entries
+  # without a revision (.deb, AppImage, Flatpak and Maya markers) don't
+  # affect a NixOS package.
+  pinnedRaw =
+    if appsPinnedFile != null && builtins.pathExists appsPinnedFile
+    then builtins.fromJSON (builtins.readFile appsPinnedFile)
+    else { };
+  pinned = lib.filterAttrs
+    (_: p: p ? rev && p ? narHash && p.rev != "" && p.narHash != "")
+    pinnedRaw;
+  pinnedTrees = lib.listToAttrs (map
+    (id: lib.nameValuePair id (builtins.fetchTree {
+      type = "github";
+      owner = "NixOS";
+      repo = "nixpkgs";
+      inherit (pinned.${id}) rev narHash;
+    }))
+    (lib.attrNames pinned));
+  pinnedSets = lib.listToAttrs (map
+    (id: lib.nameValuePair id (import pinnedTrees.${id} {
+      system = pkgs.stdenv.hostPlatform.system;
+      config = config.nixpkgs.config;
+    }))
+    (lib.attrNames pinned));
+
   # M41: which package set an app's entry takes its package from.
   noChoice = [ "R" ];
   isLatest = id: e: (e.channel or "stable") == "latest" && !(builtins.elem id noChoice);
   held =
     if appsHeldFile != null && builtins.pathExists appsHeldFile
-    then lib.filterAttrs (_: h: h ? rev && h ? narHash) (builtins.fromJSON (builtins.readFile appsHeldFile))
+    then lib.filterAttrs
+      (id: h: h ? rev && h ? narHash && !(pinned ? ${id}))
+      (builtins.fromJSON (builtins.readFile appsHeldFile))
     else { };
   # One package set per held revision, however many apps stay on it.
   heldSets = lib.listToAttrs (map
@@ -65,8 +100,10 @@ let
       (builtins.fetchTree { type = "github"; owner = "NixOS"; repo = "nixpkgs"; inherit (h) rev narHash; })
       { system = pkgs.stdenv.hostPlatform.system; config = config.nixpkgs.config; }))
     (lib.attrValues held));
+  # A pin beats a hold and the latest/stable channel (M45, A2).
   setFor = id: e:
-    if !(isLatest id e) then pkgs
+    if pinnedSets ? ${id} then pinnedSets.${id}
+    else if !(isLatest id e) then pkgs
     else if held ? ${id} then heldSets.${held.${id}.rev}
     else appsPkgs;
   attrIn = set: a: lib.attrByPath (lib.splitString "." a) null set;
@@ -129,19 +166,38 @@ let
   unknownRecipes = lib.filter (r: !(recipes ? ${r.id})) chosenRecipes;
   knownRecipes = lib.filter (r: recipes ? ${r.id} && (r.users or [ ]) != [ ]) chosenRecipes;
 
-  # Install-command translation (P6c2): Debian names -> nixpkgs.
+  # Install-command translation (P6c2): Debian names -> nixpkgs. M45: a
+  # pinned install command takes every package it added (programs,
+  # libraries and the assistant's picks) from its pinned set, as one unit.
   debPrograms = import ./lib/deb-programs.nix pkgs;
   debLibraries = import ./lib/deb-depends.nix pkgs;
   translatedNames = lib.concatMap (t: t.debs or [ ]) (apps.translated or [ ]);
   unknownDebs = lib.filter (n: !(debPrograms ? ${n} || debLibraries ? ${n})) translatedNames;
-  translatedPrograms = lib.concatMap (n: debPrograms.${n} or [ ]) translatedNames;
-  translatedLibraries = lib.concatMap
-    (n: if debPrograms ? ${n} then [ ] else debLibraries.${n} or [ ]) translatedNames;
+  translatedEntries = map (t:
+    let
+      pinnedSet = if pinnedSets ? ${t.id} then pinnedSets.${t.id} else null;
+      set = if pinnedSet != null then pinnedSet else pkgs;
+      progs = if pinnedSet != null then import ./lib/deb-programs.nix set else debPrograms;
+      libs = if pinnedSet != null then import ./lib/deb-depends.nix set else debLibraries;
+      debNames = t.debs or [ ];
+      packageAttrs = t.packages or [ ];
+      libraryAttrs = t.libraries or [ ];
+    in {
+      programs = lib.concatMap (n: progs.${n} or [ ]) debNames;
+      libraries = lib.concatMap
+        (n: if progs ? ${n} then [ ] else libs.${n} or [ ]) debNames;
+      picks = map (a: attrIn set a) packageAttrs;
+      pickLibs = map (a: attrIn set a) libraryAttrs;
+      missing = lib.filter (a: attrIn set a == null) (packageAttrs ++ libraryAttrs);
+      inherit debNames;
+    }) (apps.translated or [ ]);
+  translatedPrograms = lib.concatMap (e: e.programs) translatedEntries;
+  translatedLibraries = lib.concatMap (e: e.libraries) translatedEntries;
   # The assistant's picks, by attribute.
   attrOf = a: lib.attrByPath (lib.splitString "." a) null pkgs;
-  pickedPackages = lib.concatMap (t: t.packages or [ ]) (apps.translated or [ ]);
-  pickedLibraries = lib.concatMap (t: t.libraries or [ ]) (apps.translated or [ ]);
-  missingPicks = lib.filter (a: attrOf a == null) (pickedPackages ++ pickedLibraries);
+  pickedPackages = lib.concatMap (e: e.picks) translatedEntries;
+  pickedLibraries = lib.concatMap (e: e.pickLibs) translatedEntries;
+  missingPicks = lib.concatMap (e: e.missing) translatedEntries;
   # The index's view: what each name installs, and whether it's a library
   # (nix-ld) or already part of every Gimbal OS (`base`, an empty list).
   # Names whose packages don't evaluate are left out.
@@ -188,16 +244,17 @@ let
     let found = builtins.tryEval (attrIn set attr); in
     if found.success then found.value else null;
   fieldOf = p: f: d: let r = builtins.tryEval (f p); in if r.success then r.value else d;
-  versions = attr:
+  versionsIn = stableSet: latestSet: attr:
     let
-      p = lookup pkgs attr;
-      l = lookup appsPkgs attr;
+      p = lookup stableSet attr;
+      l = lookup latestSet attr;
     in
     {
       version = fieldOf p (x: x.version or "") "";
       latestVersion = if l == null then "" else fieldOf l (x: x.version or "") "";
       pname = fieldOf p (x: lib.getName x) "";
     };
+  versions = attr: versionsIn pkgs appsPkgs attr;
   entry = e:
     let
       p = lookup pkgs e.attr;
@@ -211,8 +268,22 @@ let
     } // versions e.attr
       // lib.optionalAttrs (e ? vars) { inherit (e) vars; }
       // lib.optionalAttrs (e ? distro) { inherit (e) distro; };
-  # Recipes whose module takes a package (M41) carry its versions too.
-  indexRecipes = lib.mapAttrs (_: r: r // lib.optionalAttrs (r ? package) (versions r.package)) recipes;
+  # Recipes whose module takes a package (M41) carry its versions too; Docker,
+  # Tailscale and R carry their own package's versions for M45's per-app
+  # check (without `package`, so they still offer no version choice).
+  recipeVersions = id: r:
+    let
+      spec =
+        if r ? package then { attr = r.package; stable = pkgs; latest = appsPkgs; }
+        else if id == "docker" && rollingFor ? docker then
+          { attr = "docker"; stable = rollingFor.docker; latest = rollingFor.docker; }
+        else if id == "tailscale" && rollingFor ? tailscale then
+          { attr = "tailscale"; stable = rollingFor.tailscale; latest = rollingFor.tailscale; }
+        else if id == "r" then
+          { attr = "R"; stable = rPkgs; latest = rPkgs; }
+        else null;
+    in if spec == null then { } else versionsIn spec.stable spec.latest spec.attr;
+  indexRecipes = lib.mapAttrs (id: r: r // recipeVersions id r) recipes;
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
@@ -229,7 +300,29 @@ let
     debUpdates = import ./lib/deb-updates.nix;
     # Apps whose own apt updates go through Gimbal's apt bridge (M30).
     inherit aptBridge;
+    # M45: the locked package sets this index's versions came from.
+    inputs = inputRevs;
   });
+  # M41: each recipe with a package takes it from its chosen set.
+  # M45: a pinned recipe's package comes from its pinned set: Docker and
+  # Tailscale take the pinned set's package (their modules stay Gimbal
+  # OS's); R's gimbal-r is built against the pinned snapshot; Maya's and
+  # Camofox's own packages are built from the pinned set.
+  recipePkgsBase = map (r: lib.nameValuePair r.id (setFor r.id r))
+    (lib.filter (r: recipes.${r.id} ? package) knownRecipes);
+  recipeOn = id: lib.any (r: r.id == id && (r.users or [ ]) != [ ]) knownRecipes;
+  pinnedSpecialRecipes = lib.filter
+    (id: pinnedSets ? ${id} && recipes ? ${id} && !(recipes.${id} ? package) && recipeOn id)
+    (lib.attrNames recipes);
+  pinnedRecipePkgs = map (id:
+    if id == "r" then lib.nameValuePair "r" {
+      gimbalR = rPkgs.callPackage ./packages/gimbal-r {
+        nixpkgsSource = pinnedTrees.${id};
+        nixpkgsRev = pinned.${id}.rev;
+      };
+    } else lib.nameValuePair id pinnedSets.${id}
+  ) pinnedSpecialRecipes;
+  recipePkgs = lib.listToAttrs (recipePkgsBase ++ pinnedRecipePkgs);
 in
 {
   imports = [ ./recipes ];
@@ -288,17 +381,15 @@ in
   });
 
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
-  # M41: each recipe with a package takes it from its chosen set.
-  gimbal.recipePkgs = lib.listToAttrs (map (r: lib.nameValuePair r.id (setFor r.id r))
-    (lib.filter (r: recipes.${r.id} ? package) knownRecipes));
+  gimbal.recipePkgs = recipePkgs;
 
   environment.systemPackages =
     map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
     ++ map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
     ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)
-    ++ translatedPrograms
-    ++ lib.filter (p: p != null) (map attrOf pickedPackages)
+    ++ lib.filter (p: p != null) translatedPrograms
+    ++ lib.filter (p: p != null) pickedPackages
     ++ [ index packageList ];
   environment.pathsToLink = [ "/share/gimbal" ];
 
@@ -314,8 +405,8 @@ in
 
   # Libraries an install command asked for, for its prebuilt programs
   # (nix-ld is on for installed systems, laptop.nix).
-  programs.nix-ld.libraries = translatedLibraries
-    ++ lib.filter (p: p != null) (map attrOf pickedLibraries);
+  programs.nix-ld.libraries = lib.filter (p: p != null) translatedLibraries
+    ++ lib.filter (p: p != null) pickedLibraries;
 
   # Always defined (home-manager reads it): with nothing chosen it allows
   # nothing, as before.

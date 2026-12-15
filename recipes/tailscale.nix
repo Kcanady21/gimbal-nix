@@ -10,6 +10,9 @@
 { config, lib, rollingFor, ... }:
 let
   users = config.gimbal.recipes.tailscale.users;
+  # M45: a pinned Tailscale recipe takes the pinned set's package; the
+  # module stays Gimbal OS's.
+  p = config.gimbal.recipePkgs.tailscale or rollingFor.tailscale;
 in
 {
   options.gimbal.recipes.tailscale.users = lib.mkOption {
@@ -21,7 +24,7 @@ in
   config = lib.mkIf (users != [ ]) {
     services.tailscale = {
       enable = true;
-      package = rollingFor.tailscale.tailscale;
+      package = p.tailscale;
       extraSetFlags = [ "--operator=${builtins.head users}" ];
     };
   };

@@ -10,6 +10,9 @@
 { config, lib, rollingFor, ... }:
 let
   users = config.gimbal.recipes.docker.users;
+  # M45: a pinned Docker recipe takes its package from the pinned set;
+  # the NixOS module stays Gimbal OS's.
+  p = config.gimbal.recipePkgs.docker or rollingFor.docker;
 in
 {
   options.gimbal.recipes.docker.users = lib.mkOption {
@@ -21,7 +24,7 @@ in
   config = lib.mkIf (users != [ ]) {
     virtualisation.docker = {
       enable = true;
-      package = rollingFor.docker.docker;
+      package = p.docker;
     };
     users.groups.docker.members = users;
   };

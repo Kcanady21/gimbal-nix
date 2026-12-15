@@ -158,6 +158,7 @@
         kernelSkipFile = ./kernel-skip.json;
         appsFile = null;
         appsHeldFile = null;
+        appsPinnedFile = null;
         drivesFile = null;
         keyboardFile = null;
         powerFile = null;
@@ -181,6 +182,15 @@
             config = config.nixpkgs.config;
           };
           _module.args.appsRev = nixpkgs-unstable.rev;
+          # M45: the locked package sets the index names, so a per-app
+          # check can point Update at the newest Gimbal OS's set.
+          _module.args.inputRevs = {
+            nixpkgs = { rev = nixpkgs.rev; narHash = nixpkgs.narHash; };
+            nixpkgs-unstable = { rev = nixpkgs-unstable.rev; narHash = nixpkgs-unstable.narHash; };
+            nixpkgs-docker = { rev = nixpkgs-docker.rev; narHash = nixpkgs-docker.narHash; };
+            nixpkgs-tailscale = { rev = nixpkgs-tailscale.rev; narHash = nixpkgs-tailscale.narHash; };
+            nixpkgs-r = { rev = nixpkgs-r.rev; narHash = nixpkgs-r.narHash; };
+          };
         })
         dockerModule
         ./encryption.nix
@@ -310,6 +320,8 @@
           specialArgs.appsFile = (builtins.dirOf machine) + "/apps.json";
           # gimbald's apps held back on their last rolling revision (M41).
           specialArgs.appsHeldFile = (builtins.dirOf machine) + "/apps-held.json";
+          # gimbald's pinned apps (M45), beside apps.json.
+          specialArgs.appsPinnedFile = (builtins.dirOf machine) + "/apps-pinned.json";
           # Also gimbald's: Settings → Drives (drives.nix).
           specialArgs.drivesFile = (builtins.dirOf machine) + "/drives.json";
           # And Settings → Keyboard's main layout (keyboard.nix).
@@ -336,6 +348,7 @@
         specialArgs.kernelSkipFile = ./kernel-skip.json;
         specialArgs.appsFile = null;
         specialArgs.appsHeldFile = null;
+        specialArgs.appsPinnedFile = null;
         specialArgs.drivesFile = null;
         specialArgs.keyboardFile = null;
         specialArgs.powerFile = null;
@@ -367,6 +380,7 @@
           # Nothing to import on the USB stick.
           appsFile = null;
           appsHeldFile = null;
+          appsPinnedFile = null;
           drivesFile = null;
           keyboardFile = null;
           powerFile = null;
@@ -384,6 +398,17 @@
       };
 
       packages.${system} = {
+        # M45: the Store's index for the newest Gimbal OS, so Gimbal Manager
+        # can check a pinned NixOS app or recipe against its package set:
+        #   nix build github:Kcanady21/gimbal-nix/<rev>#nixpkgs-index
+        nixpkgs-index =
+          let
+            index = self.lib.mkInstalledSystem ./cache/reference.nix;
+          in
+          nixpkgs.legacyPackages.${system}.lib.findFirst
+            (p: p.name == "nixpkgs-apps.json")
+            (throw "the reference system has no nixpkgs-apps.json")
+            index.config.environment.systemPackages;
         installer-iso = self.nixosConfigurations.gimbal-installer.config.system.build.isoImage;
         # R as the R recipe installs it (HANDOFF-16): nix build .#gimbal-r
         gimbal-r = gimbalR;
@@ -509,6 +534,23 @@
           plain = self.lib.mkInstalledSystem ./cache/reference.nix;
           camofox = self.packages.${system}.camofox;
           searxngPackage = nixpkgs.legacyPackages.${system}.searxng;
+        };
+
+        # M45: a pinned app keeps its package set when the sets move, and a
+        # pin beats a hold; unpinned apps move. Evaluation only.
+        #   nix build .#checks.x86_64-linux.apps-pinned
+        apps-pinned = import ./checks/apps-pinned.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          installed = self.lib.mkInstalledSystem ./checks/apps-pinned/machine.nix;
+        };
+
+        # M45 A3: Docker and Tailscale pinned across an input move, in a VM.
+        #   nix build .#checks.x86_64-linux.apps-pinned-vm
+        apps-pinned-vm = import ./checks/apps-pinned-vm.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          inherit rollingFor dockerModule;
         };
 
         # The snapshot tool's unit tests (they run in its build).

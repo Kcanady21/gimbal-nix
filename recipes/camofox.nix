@@ -5,8 +5,10 @@
 { config, lib, pkgs, ... }:
 let
   users = config.gimbal.recipes.camofox.users;
-  camofox = pkgs.callPackage ../packages/camofox {
-    camoufox = pkgs.callPackage ../packages/camofox/camoufox.nix { };
+  # M45: a pinned Camofox recipe builds its packages from the pinned set.
+  p = config.gimbal.recipePkgs.camofox or pkgs;
+  camofox = p.callPackage ../packages/camofox {
+    camoufox = p.callPackage ../packages/camofox/camoufox.nix { };
   };
 in
 {

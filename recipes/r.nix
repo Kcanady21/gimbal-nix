@@ -13,6 +13,9 @@
 { config, lib, gimbalR, ... }:
 let
   users = config.gimbal.recipes.r.users;
+  # M45: a pinned R recipe builds gimbal-r against its pinned snapshot.
+  r = config.gimbal.recipePkgs.r or { };
+  gimbalR' = r.gimbalR or gimbalR;
 in
 {
   options.gimbal.recipes.r.users = lib.mkOption {
@@ -22,7 +25,7 @@ in
   };
 
   config = lib.mkIf (users != [ ]) {
-    environment.systemPackages = [ gimbalR ];
+    environment.systemPackages = [ gimbalR' ];
 
     # After a Gimbal OS update moves R's snapshot, each person's R profile
     # is rebuilt from the new one at their next login, in the background
@@ -35,7 +38,7 @@ in
       unitConfig.ConditionUser = map (u: "|${u}") users;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${gimbalR}/bin/gimbal-r update --if-stale";
+        ExecStart = "${gimbalR'}/bin/gimbal-r update --if-stale";
         Nice = 19;
         IOSchedulingClass = "idle";
       };

@@ -26,7 +26,9 @@ let
   users = config.gimbal.recipes.maya.users;
   # pam_limits counts memlock in KiB: 100 GiB.
   memlockKiB = 100 * 1024 * 1024;
-  gimbalMaya = pkgs.callPackage ../packages/gimbal-maya { };
+  # M45: a pinned Maya recipe builds gimbal-maya from the pinned set.
+  p = config.gimbal.recipePkgs.maya or pkgs;
+  gimbalMaya = p.callPackage ../packages/gimbal-maya { };
 in
 {
   options.gimbal.recipes.maya.users = lib.mkOption {

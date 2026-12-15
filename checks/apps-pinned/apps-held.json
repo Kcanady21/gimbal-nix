@@ -1,0 +1,7 @@
+{
+  "orca-slicer": {
+    "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+    "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
+    "why": "error: builder for '/nix/store/x-orca-slicer-2.5.3.drv' failed with exit code 1 (made up for this check)"
+  }
+}

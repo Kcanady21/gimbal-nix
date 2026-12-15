@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "debs": [],
+  "nixpkgs": [
+    { "attr": "opencode", "name": "OpenCode", "version": "2.4.4", "insteadOf": "", "channel": "latest" },
+    { "attr": "discord", "name": "Discord", "version": "1.0.171", "insteadOf": "", "channel": "latest" },
+    { "attr": "orca-slicer", "name": "OrcaSlicer", "version": "2.5.3", "insteadOf": "", "channel": "latest" },
+    { "attr": "zoxide", "name": "zoxide", "version": "0.10.0", "insteadOf": "" }
+  ],
+  "recipes": [
+    { "id": "docker", "name": "Docker", "users": [ "gimbal" ], "insteadOf": "" },
+    { "id": "tailscale", "name": "Tailscale", "users": [ "gimbal" ], "insteadOf": "" }
+  ],
+  "translated": [
+    { "id": "command-test", "name": "Test", "insteadOf": "", "debs": [ "ripgrep" ], "packages": [], "libraries": [] }
+  ]
+}
