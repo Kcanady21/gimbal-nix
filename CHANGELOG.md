@@ -3,7 +3,20 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 16, 2026 · Custom screen resolutions (Gimbal Manager 0.61.0)
+
+- **Settings → Displays can add a resolution your screen doesn't list.**
+  Open More options → Custom resolutions → Add…, type the width, height
+  and refresh rate, then pick it under Resolution and Apply. Handy for
+  matching another computer's screen, like a laptop you stream to.
+- **It's only for that screen on this computer.** Each screen keeps its own
+  list, and you can remove one any time.
+- **Safe to try.** If the screen can't show it, it goes back to the
+  previous settings after 15 seconds, as with any display change.
+
 ## Dec 16, 2026 · Read web pages on this computer with Firecrawl (Gimbal Manager 0.60.0)
+
+Gimbal OS 5d135ea.
 
 - **AI & Agents → Tools has Firecrawl on this computer.** On computers with
   32 GB of memory or more, Install sets it up: it reads web pages into clean
