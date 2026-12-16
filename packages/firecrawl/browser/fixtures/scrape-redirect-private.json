@@ -1,0 +1,7 @@
+{
+ "content": "Forbidden redirect target: redirect target is an internal address\n",
+ "pageStatusCode": 403,
+ "contentType": "text/plain; charset=utf-8",
+ "url": "https://httpbin.org/redirect-to?url=http%3A%2F%2F127.0.0.1%2F",
+ "pageError": "Forbidden"
+}

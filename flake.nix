@@ -89,6 +89,18 @@
         tailscale = nixpkgs-tailscale.legacyPackages.${system};
         docker = nixpkgs-docker.legacyPackages.${system};
       };
+      # AI8c: Firecrawl's stack for `nix build` and the checks; the recipe
+      # (recipes/firecrawl.nix) builds the same from the system's packages.
+      firecrawlFor.${system} =
+        let
+          p = nixpkgs.legacyPackages.${system};
+          camoufox = p.callPackage ./packages/camofox/camoufox.nix { };
+        in
+        p.callPackage ./packages/firecrawl {
+          inherit camoufox;
+          camofox = p.callPackage ./packages/camofox { inherit camoufox; };
+          docker = rollingFor.docker.docker;
+        };
       # Docker's NixOS module comes with its package (Kyle, Dec 12, 2026:
       # unstable's module had already moved away from 26.11's when Docker
       # started following unstable). It imports its helper file from the same
@@ -421,6 +433,11 @@
         camofox = nixpkgs.legacyPackages.${system}.callPackage ./packages/camofox {
           camoufox = nixpkgs.legacyPackages.${system}.callPackage ./packages/camofox/camoufox.nix { };
         };
+        # AI8c: Firecrawl on this computer, with Camoufox as its browser:
+        #   nix build .#firecrawl-browser   (the stand-in; its tests run in the build)
+        #   nix build .#firecrawl-stack     (compose file, images, start/stop)
+        firecrawl-browser = firecrawlFor.${system}.browser;
+        firecrawl-stack = firecrawlFor.${system}.stack;
         # cache/build-cache.sh builds these.
         gimbal-apps = nixpkgs.legacyPackages.${system}.linkFarm "gimbal-apps"
           (nixpkgs.lib.mapAttrsToList (name: path: { inherit name path; }) (gimbalApps // gimbalCacheOnly));
@@ -526,7 +543,8 @@
           inherit rollingFor dockerModule;
         };
 
-        # AI8: SearXNG and Camofox recipes, their gated user units and packages.
+        # AI8: SearXNG and Camofox recipes, their gated user units and packages;
+        # AI8c: the Firecrawl recipe, its compose file's rules, the stand-in.
         #   nix build .#checks.x86_64-linux.ai-tools-recipes
         ai-tools-recipes = import ./checks/ai-tools-recipes.nix {
           pkgs = nixpkgs.legacyPackages.${system};
@@ -534,6 +552,7 @@
           plain = self.lib.mkInstalledSystem ./cache/reference.nix;
           camofox = self.packages.${system}.camofox;
           searxngPackage = nixpkgs.legacyPackages.${system}.searxng;
+          firecrawl = firecrawlFor.${system};
         };
 
         # M45: a pinned app keeps its package set when the sets move, and a

@@ -18,6 +18,7 @@
   imports = [
     ./camofox.nix
     ./docker.nix
+    ./firecrawl.nix
     ./lact.nix
     ./maya.nix
     ./mullvad-vpn.nix

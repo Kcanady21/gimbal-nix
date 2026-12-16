@@ -1,0 +1,7 @@
+{
+  "name": "Firecrawl (AI8c)",
+  "version": "2.11.967",
+  "github": "firecrawl/firecrawl",
+  "pinned": "2026-12-16",
+  "how": "packages/firecrawl/images.nix: the API image's digest for the new tag, nuq-postgres's for the last change to apps/nuq-postgres, then the four sha256 values; check the stand-in's fixtures against the new playwright-service"
+}

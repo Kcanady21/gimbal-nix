@@ -2,7 +2,7 @@
 """HANDOFF-21 T5: "Core desktop packages behind their developer's release",
 a section of the weekly report (checks/os-weekly/run.sh).
 
-    behind.py VERSIONS.json [--docker VERSIONS.txt] [--today YYYY-MM-DD]
+    behind.py VERSIONS.json [--docker VERSIONS.txt] [--pins PIN.json ...] [--today YYYY-MM-DD]
 
 VERSIONS.json is watch-versions.nix's output: watch.nix's list with each
 package's version on 26.11 (stable), unstable and in Gimbal OS. For each
@@ -13,6 +13,10 @@ keeps them (watch.nix: GitHub or GitLab releases, or a changelog page).
 
 --docker: the rolling-docker check's docker/versions.txt, the containerd
 and runc Docker actually brings (its package pins its own).
+
+--pins: tools Gimbal pins outside nixpkgs (AI8c: packages/firecrawl/pin.json,
+{name, version, github, pinned, how}); each is compared with its GitHub
+repository's newest tag. Moving a pin is a gimbal-nix change by hand.
 
 Prints Markdown. Never fails the weekly update: what can't be read says so.
 """
@@ -100,6 +104,48 @@ def github_releases(repo):
             pass
     data = json.loads(fetch(f"https://api.github.com/{path}", "application/vnd.github+json"))
     return [(r.get("tag_name", ""), r.get("body") or "") for r in data]
+
+
+def github_newest_tag(repo):
+    """The newest tag's name, through `gh api` when it's there."""
+    path = f"repos/{repo}/tags?per_page=1"
+    gh = shutil.which("gh")
+    if gh:
+        try:
+            out = subprocess.run([gh, "api", path], capture_output=True, text=True, timeout=60)
+            if out.returncode == 0:
+                data = json.loads(out.stdout)
+                return data[0]["name"] if data else None
+        except Exception:
+            pass
+    data = json.loads(fetch(f"https://api.github.com/{path}", "application/vnd.github+json"))
+    return data[0]["name"] if data else None
+
+
+def pinned_section(paths):
+    """Markdown lines for the pinned tools (AI8c)."""
+    lines = ["## Pinned tools behind their developer's release", "",
+             "Tools Gimbal pins outside nixpkgs. Moving a pin is a gimbal-nix change by hand.", "",
+             "| Tool | Gimbal | Upstream | Pinned on | Status |", "| --- | --- | --- | --- | --- |"]
+    for path in paths:
+        try:
+            pin = json.load(open(path))
+        except Exception:
+            lines.append(f"| {path} | ? | ? | ? | couldn't read the pin |")
+            continue
+        try:
+            newest = github_newest_tag(pin["github"])
+        except Exception:
+            newest = None
+        have = pin.get("version")
+        if newest is None:
+            status = "upstream unknown"
+        elif cmp(have, newest) == -1:
+            status = f"behind; to move it: {pin.get('how', '')}"
+        else:
+            status = "up to date"
+        lines.append(f"| {pin.get('name', path)} | {have} | {(newest or '?').lstrip('v')} | {pin.get('pinned', '?')} | {status} |")
+    return lines
 
 
 def gitlab_releases(where):
@@ -200,6 +246,11 @@ def main():
     docker_file, today = None, date.today()
     if "--docker" in args:
         i = args.index("--docker"); docker_file = args[i + 1]; del args[i:i + 2]
+    pins = []
+    if "--pins" in args:
+        i = args.index("--pins"); del args[i]
+        while i < len(args) and not args[i].startswith("--"):
+            pins.append(args.pop(i))
     if "--today" in args:
         i = args.index("--today"); today = date.fromisoformat(args[i + 1]); del args[i:i + 2]
     watch = json.load(open(args[0]))
@@ -272,6 +323,10 @@ def main():
         print("| --- | --- | --- | --- | --- | --- | --- |")
         for r in rows[g]:
             print(r)
+    if pins:
+        print()
+        for line in pinned_section(pins):
+            print(line)
 
 
 if __name__ == "__main__":

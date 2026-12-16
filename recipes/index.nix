@@ -258,4 +258,20 @@
     covers = [ ];
     distro = "ubuntu";
   };
+
+  # AI8c (AI-D21): Firecrawl for reading pages, on computers with 32 GB of
+  # memory or more (Gimbal Manager only offers it there). Runs in Docker.
+  firecrawl = {
+    name = "Firecrawl";
+    summary = "Reads web pages into clean text for your AI tools, on this computer only. Needs 32 GB of memory.";
+    changes = [
+      "Set up Docker and add you to its group, which can act as an administrator (Firecrawl runs in Docker)"
+      "Run Firecrawl in Docker as you, on this computer only"
+      "Let your AI tools read pages with Camoufox, a browser built to look like a normal visitor"
+    ];
+    links = [ "github.com/firecrawl/firecrawl" ];
+    packages = [ ];
+    covers = [ ];
+    distro = "ubuntu";
+  };
 }

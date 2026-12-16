@@ -1,9 +1,11 @@
 # AI8: the SearXNG and Camofox recipes evaluate, have their gated user
-# units, and both packages are built. This check does not rebuild Kyle's
+# units, and both packages are built. AI8c: the Firecrawl recipe too, its
+# compose file's rules, and the Camoufox stand-in (its tests run in its build). This check does not rebuild Kyle's
 # system.
-{ pkgs, installed, plain, camofox, searxngPackage }:
+{ pkgs, installed, plain, camofox, searxngPackage, firecrawl }:
 let
   inherit (pkgs) lib;
+  compose = firecrawl.compose.value;
   cfg = installed.config;
   off = plain.config;
   unit = name: cfg.systemd.user.services.${name} or { };
@@ -29,11 +31,48 @@ let
     "with no users, neither unit exists" =
       !(off.systemd.user.services ? gimbal-searxng)
       && !(off.systemd.user.services ? gimbal-camofox);
+    "firecrawl's unit runs the start script and stops the stack" =
+      lib.hasInfix "gimbal-firecrawl-start" (unit "gimbal-firecrawl").serviceConfig.ExecStart or ""
+      && lib.hasInfix "gimbal-firecrawl-stop" (unit "gimbal-firecrawl").serviceConfig.ExecStop or "";
+    "firecrawl's unit is gated by its marker" =
+      (unit "gimbal-firecrawl").unitConfig.ConditionPathExists
+        == "%h/.config/gimbal-ai/tools/firecrawl.on";
+    "firecrawl's unit is only for its users" =
+      (unit "gimbal-firecrawl").unitConfig.ConditionUser == [ "|gimbal" ];
+    "firecrawl's users are in the docker group" =
+      cfg.virtualisation.docker.enable
+      && lib.elem "gimbal" cfg.users.groups.docker.members;
+    "firecrawl's compose file publishes no ports" =
+      lib.all (s: !(s ? ports)) (lib.attrValues compose.services);
+    "firecrawl's backing services and the gate are on the internal network only" =
+      compose.networks.inside.internal or false
+      && lib.all (n: compose.services.${n}.networks == [ "inside" ])
+        [ "redis" "rabbitmq" "nuq-postgres" "gate" ]
+      && compose.services.api.networks == [ "inside" "out" ]
+      && compose.services.browser.networks == [ "inside" "out" ];
+    "firecrawl never pulls and uses only Gimbal's loaded images" =
+      lib.all (s: s.pull_policy == "never" && lib.hasPrefix "gimbal-firecrawl/" s.image)
+        (lib.attrValues compose.services);
+    "firecrawl's pulled images are pinned by digest" =
+      lib.all (i: lib.hasPrefix "sha256:" i.imageDigest)
+        (with firecrawl.images; [ api postgres redis rabbitmq ]);
+    "every firecrawl container drops all capabilities" =
+      lib.all (s: s.cap_drop == [ "ALL" ]) (lib.attrValues compose.services);
+    "firecrawl's api reads pages through the camoufox stand-in" =
+      compose.services.api.environment.PLAYWRIGHT_MICROSERVICE_URL == "http://browser:3000/scrape"
+      && !(compose.services.api ? extra_hosts)
+      && !(compose.services.api.environment ? SEARXNG_ENDPOINT);
+    "the gate runs as the person, on their runtime folder" =
+      compose.services.gate.user == "\${GIMBAL_UID:?}:\${GIMBAL_GID:?}"
+      && compose.services.gate.volumes == [ "\${GIMBAL_SOCKET_DIR:?}:/run/gate" ];
+    "with no users, firecrawl's unit doesn't exist" =
+      !(off.systemd.user.services ? gimbal-firecrawl);
     "the index has both recipes" =
       let index = import ../recipes/index.nix; in
       index ? searxng && index ? camofox
       && index.searxng.package == "searxng"
-      && index.camofox.name == "Camofox";
+      && index.camofox.name == "Camofox"
+      && index ? firecrawl && index.firecrawl.name == "Firecrawl";
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) facts);
 in
@@ -44,6 +83,7 @@ pkgs.runCommand "ai-tools-recipes-check" {
   set -euo pipefail
   exec > "$out"
   test -x ${camofox}/bin/camofox-browser
+  test -x ${firecrawl.browser}/bin/gimbal-firecrawl-browser
   test -x ${searxngPackage}/bin/searxng-run
 
   # The SearXNG recipe's wrapper writes a private settings file once, with

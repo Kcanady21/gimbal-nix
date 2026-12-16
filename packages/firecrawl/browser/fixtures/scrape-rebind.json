@@ -1,0 +1,5 @@
+{
+ "content": "",
+ "pageStatusCode": 403,
+ "pageError": "Blocked insecure target URL \"http://localtest.me/\": resolves to a private/internal address"
+}

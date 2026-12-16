@@ -592,7 +592,8 @@ step "Core desktop packages behind their developer's release"
 docker_out=$(cd "$wt" && nice -n 19 nix build --no-link --print-out-paths '.#checks.x86_64-linux.rolling-docker' 2>"$work/behind-docker.log" | tail -1)
 nix eval --impure --json --expr "import $wt/checks/os-weekly/watch-versions.nix \"path:$wt\"" > "$work/watch.json" 2>"$work/behind.log" \
   && python3 -I "$wt/checks/os-weekly/behind.py" "$work/watch.json" \
-       ${docker_out:+--docker "$docker_out/docker/versions.txt"} --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
+       ${docker_out:+--docker "$docker_out/docker/versions.txt"} --pins "$wt/packages/firecrawl/pin.json" \
+       --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
   || notes+=("The \"behind upstream\" list couldn't be made; see behind.log.")
 
 if [ "$quiet" = yes ] && git -C "$wt" diff --quiet; then

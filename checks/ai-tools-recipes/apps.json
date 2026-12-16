@@ -4,7 +4,8 @@
   "nixpkgs": [],
   "recipes": [
     { "id": "searxng", "name": "SearXNG", "users": [ "gimbal" ], "insteadOf": "", "channel": "stable" },
-    { "id": "camofox", "name": "Camofox", "users": [ "gimbal" ], "insteadOf": "" }
+    { "id": "camofox", "name": "Camofox", "users": [ "gimbal" ], "insteadOf": "" },
+    { "id": "firecrawl", "name": "Firecrawl", "users": [ "gimbal" ], "insteadOf": "" }
   ],
   "translated": []
 }
