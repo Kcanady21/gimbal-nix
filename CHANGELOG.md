@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 16, 2026 · Read web pages on this computer with Firecrawl (Gimbal Manager 0.60.0)
+
+- **AI & Agents → Tools has Firecrawl on this computer.** On computers with
+  32 GB of memory or more, Install sets it up: it reads web pages into clean
+  text for your agents, on this computer, with no account and no limit. It
+  uses about 2 GB of memory while AI is on.
+- **It browses like a normal visitor.** Firecrawl uses Camoufox, the same
+  browser as Camofox, so sites that turn away automated browsers let more
+  pages through. Gimbal never solves "are you a robot?" puzzles.
+- **Only you can use it.** It runs in Docker as you, reachable only through a
+  private connection on this computer, and it can't open pages on this
+  computer or your home network.
+- **Docker comes with it.** If Docker isn't set up yet, Install sets it up and
+  says so; sign out and back in once afterwards so Firecrawl can start.
+- **Already run Firecrawl somewhere else?** Use my own… takes its address,
+  such as a home server, and its key if it has one.
+- **Your online Firecrawl key stays with Firecrawl's own service.** It's no
+  longer sent to a Firecrawl running somewhere else.
+
 ## Dec 15, 2026 · Add your own tools for agents (Gimbal Manager 0.59.0)
+
+Gimbal OS 5a70c0d.
 
 - **AI & Agents → Tools has Add a tool….** Search the public list of tool
   servers, or paste the install command, address or settings from a tool's
