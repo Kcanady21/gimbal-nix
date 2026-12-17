@@ -3,7 +3,30 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 17, 2026 · Ask Gimbal's assistant (Gimbal Manager 0.62.0)
+
+- **The AI tab has an Ask page.** Type a question about your computer and
+  get an answer, with a short line for each thing the assistant did, like
+  reading a settings file or searching the web. Stop ends it any time.
+- **It asks before it changes a file.** You see the exact change and answer
+  Once, Always, Not now or Never; Always and Never can cover a whole folder.
+  Every change keeps the old file, and the assistant's log in AI & Agents →
+  Assistant has Undo.
+- **You choose what it can read.** Folders you allow, folders it never
+  reads, or all your files. Passwords, keys and other secrets are never
+  read, whatever you choose.
+- **It can run on this computer.** Pick one of your Local AI models as the
+  assistant, and nothing you ask leaves this computer. Claude, ChatGPT,
+  Claude Code and OpenCode still work too, and each of the assistant's
+  tools has its own switch.
+- **Turned off, it's gone.** With the assistant switched off in AI & Agents,
+  the Ask page doesn't show.
+- After updating, restart the AI service once:
+  `systemctl --user restart gimbal-ai`.
+
 ## Dec 16, 2026 · Custom screen resolutions (Gimbal Manager 0.61.0)
+
+Gimbal OS 0cb8132.
 
 - **Settings → Displays can add a resolution your screen doesn't list.**
   Open More options → Custom resolutions → Add…, type the width, height
