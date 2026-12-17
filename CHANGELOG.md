@@ -3,7 +3,29 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 17, 2026 · Fixes for the assistant and Local AI (Gimbal Manager 0.63.0)
+
+- **Ask shows with a Local AI model.** Picking a Local AI model as the
+  assistant now brings up the Ask page straight away, and each provider
+  keeps its own model when you switch between them.
+- **Pick your server's models from a list.** For a local or other server,
+  type its address and press Connect: its models fill a drop-down. Claude
+  and ChatGPT list theirs once their key is saved.
+- **Load and Unload answer at once.** The button shows it's working the
+  moment you click, with how long it has been and what it's waiting for.
+  After Unload, the model no longer says Loaded.
+- **Deleting a Project Maya model says everything that goes**: the model,
+  Maya's prepared copy, the picture reader, its log and its settings.
+  Files Maya downloaded that no model uses can be deleted from the Maya
+  row.
+- **Engines can be removed.** Local AI → Engines has Remove… for engines
+  Gimbal installed. Your models stay unless you choose to delete Maya's.
+- After updating, restart the AI service once:
+  `systemctl --user restart gimbal-ai`.
+
 ## Dec 17, 2026 · Ask Gimbal's assistant (Gimbal Manager 0.62.0)
+
+Gimbal OS aa5dad8.
 
 - **The AI tab has an Ask page.** Type a question about your computer and
   get an answer, with a short line for each thing the assistant did, like
