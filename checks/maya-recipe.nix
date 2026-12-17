@@ -24,7 +24,10 @@
 #    run the clone's own serve/models.py (a fake one here, which records
 #    what it's asked) through gimbal-maya's bridge, in the environment; a
 #    running Maya is stopped for a delete only once it's idle, and only when
-#    the model to delete is the one it runs.
+#    the model to delete is the one it runs. AI8e: the plan and the delete
+#    also take the model's log and its refusal-direction file (kept while
+#    another model uses it); `leftovers` and `delete-leftover` use Maya's
+#    own leftovers() and delete_leftover().
 # 6. Local AI's director (gimbal-manager AI4): `start NAME` makes NAME the
 #    next start through the bridge's select (Maya's own own_defaults() and
 #    the newest config), refuses an unknown model or a Maya running another
@@ -481,6 +484,20 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
       p.unlink()
       asked(root, "delete %s files=%s" % (p.name, files))
       return {"deleted": p.name, "freed": plan["bytes"], "files": files, "drafter_users": []}
+  def ablate_file(cfg):
+      a = cfg.get("args") or []
+      f = a[a.index("--ablate") + 1] if "--ablate" in a else None
+      return Path(f) if f and Path(f).is_file() else None
+  def leftovers(root):
+      m = Path.home() / "Models"
+      items = [{"path": str(e), "name": e.name, "bytes": 5, "folder": True, "pack": False, "hub": False,
+                "modified": 0} for e in sorted(m.glob("old-*"))]
+      return {"folders": [str(m)], "items": items, "bytes": 5 * len(items)}
+  def delete_leftover(root, path):
+      if not any(i["path"] == str(path) for i in leftovers(root)["items"]):
+          raise ValueError(f"{path} is not a file no model uses here (gone, or a model runs from it now)")
+      shutil.rmtree(path)
+      return {"deleted": str(path), "freed": 5}
   PY
   cat > $clone/serve/model_api.py <<'PY'
   from pathlib import Path
@@ -497,7 +514,10 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   jq -n --arg p $m/a/pack --arg d $m/directions/a.gguf --arg k $m/drafter.bin \
     '{model_name: "model-a", pack: $p, port: 8080, keep: $k, args: ["--pack", $p, "--ablate", $d, "--port", "8080"]}' \
     > $clone/maya-a.json
-  jq -n --arg p $m/b/pack '{model_name: "model-b", pack: $p, port: 8080, args: ["--pack", $p]}' > $clone/maya-b.json
+  jq -n --arg p $m/b/pack --arg d $m/directions/a.gguf \
+    '{model_name: "model-b", pack: $p, port: 8080, args: ["--pack", $p, "--ablate", $d]}' > $clone/maya-b.json
+  printf 'log a' > $clone/maya-a.log
+  printf 'log b' > $clone/maya-b.log
 
   echo "-- models: each config from Maya's own describe()"
   j=$($GM models)
@@ -510,7 +530,9 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   [ ! -e $clone/asked ]
 
   echo "-- delete-plan: Maya's own plan, by its API name or without maya-"
-  jq -e --arg m $m '.ok and .items[0].path == "\($m)/a" and .shared[0].users == ["maya-b.json"]' <<< "$($GM delete-plan maya-a)"
+  jq -e --arg m $m --arg c $clone '.ok and .items[0].path == "\($m)/a" and .shared[0].users == ["maya-b.json"]
+    and .items[1] == {path: "\($c)/maya-a.log", what: "log", bytes: 5, linked: 0}
+    and (.items | length) == 2 and .bytes == 12' <<< "$($GM delete-plan maya-a)"
   jq -e '.ok' <<< "$($GM delete-plan b)" > /dev/null
   [ "$(cat $clone/asked)" = "$(printf 'plan maya-a.json\nplan maya-b.json')" ]
   msg=$($GM delete-plan nope 2>&1) && exit 1
@@ -535,19 +557,34 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
 
   echo "-- deleting a model Maya isn't running: no stop, Maya's own delete"
   j=$($GM delete a)
-  jq -e '.deleted == "maya-a.json" and .freed == 7 and .files == true' <<< "$j"
-  [ ! -e $m/a ] && [ ! -e $clone/maya-a.json ]
-  [ -d $m/b ] && [ -f $m/drafter.bin ] && [ -f $m/directions/a.gguf ]
+  jq -e --arg c $clone '.deleted == "maya-a.json" and .freed == 12 and .files == true
+    and .extras == ["\($c)/maya-a.log"]' <<< "$j"
+  [ ! -e $m/a ] && [ ! -e $clone/maya-a.json ] && [ ! -e $clone/maya-a.log ]
+  # (the direction file stays: model b uses it too)
+  [ -d $m/b ] && [ -f $m/drafter.bin ] && [ -f $m/directions/a.gguf ] && [ -f $clone/maya-b.log ]
   [ ! -e $HOME/systemctl-calls ]
   grep -qx "delete maya-a.json files=True" $clone/asked
-  grep -qP "\tdeleted a \(7 bytes freed\)$" $maya_log
+  grep -qP "\tdeleted a \(12 bytes freed\)$" $maya_log
+
+  echo "-- the last model using the direction file: its plan takes it"
+  jq -e --arg m $m '[.items[].what] == ["folder", "log", "refusal-direction"]
+    and .items[2].path == "\($m)/directions/a.gguf"' <<< "$($GM delete-plan maya-b)"
 
   echo "-- the running model, once Maya is idle: stopped first, then deleted"
   echo '{"busy": false, "queued": 0}' > $fm/status.json
   GIMBAL_MAYA_RUNNING=yes $GM delete maya-b > /dev/null
   grep -qx -- "--user stop gimbal-maya.service" $HOME/systemctl-calls
-  [ ! -e $m/b ] && [ ! -e $clone/maya-b.json ]
+  [ ! -e $m/b ] && [ ! -e $clone/maya-b.json ] && [ ! -e $clone/maya-b.log ] && [ ! -e $m/directions/a.gguf ]
   grep -qP "\tstopped to delete maya-b$" $maya_log
+
+  echo "-- leftovers: Maya's own list, and one deleted through Maya's own check"
+  mkdir -p $m/old-x
+  jq -e --arg m $m '.items[0].path == "\($m)/old-x" and .bytes == 5' <<< "$($GM leftovers)"
+  jq -e '.freed == 5' <<< "$($GM delete-leftover $m/old-x)"
+  [ ! -e $m/old-x ]
+  msg=$($GM delete-leftover $m/drafter.bin 2>&1) && exit 1
+  grep -qF "wasn't deleted" <<< "$msg"
+  [ -f $m/drafter.bin ]
   [ "$($GM models | jq -c '.models')" = "[]" ]
   echo "== Local AI's director (AI4): start NAME and stop --when-idle"
   export GIMBAL_MAYA_URL=http://127.0.0.1:9
@@ -616,6 +653,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   grep -qF "gimbal-maya status [--json]" <<< "$($GM --help)"
   grep -qF "gimbal-maya delete-plan NAME" <<< "$($GM --help)"
   grep -qF "gimbal-maya delete NAME" <<< "$($GM --help)"
+  grep -qF "gimbal-maya leftovers" <<< "$($GM --help)"
+  grep -qF "gimbal-maya delete-leftover PATH" <<< "$($GM --help)"
 
   touch $out
 ''

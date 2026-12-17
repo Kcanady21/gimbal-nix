@@ -4,8 +4,13 @@
 # serve/models.py (whatever Maya release is installed) and answers in JSON:
 #
 #   models VERSION RUNNING CONFIG   every installed model's config
-#   delete-plan NAME                Maya's own delete_plan() for it
-#   delete NAME                     Maya's own delete(..., files=True)
+#   delete-plan NAME                Maya's own delete_plan() for it, plus
+#                                   what its delete() leaves (extras())
+#   delete NAME                     Maya's own delete(..., files=True),
+#                                   then those extras
+#   leftovers                       Maya's own leftovers(): downloads no
+#                                   model here runs from
+#   delete-leftover PATH            Maya's own delete_leftover() for one
 #   select NAME                     NAME starts next, as Maya's own switch
 #                                   chooses it (gimbal-maya start NAME)
 #
@@ -68,6 +73,48 @@ def total(folder):
     return size
 
 
+def within(parent, p):
+    try:
+        Path(p).resolve().relative_to(Path(parent).resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def extras(p, items):
+    """What Maya's own delete() leaves of the model at config `p` (Gimbal's
+    addition, gimbal-manager AI8e F5): the config's log in the clone, and
+    its refusal-direction file (Maya's own ablate_file()) when no other
+    installed config uses that file. Never anything inside `items`, the
+    plan's own."""
+    out = []
+    log = root / (p.name.removesuffix(".json") + ".log")
+    if log.is_file() and not any(within(i["path"], log) for i in items):
+        out.append({"path": str(log), "what": "log", "bytes": log.stat().st_size, "linked": 0})
+    ablate_file = getattr(M, "ablate_file", None)
+    if ablate_file is None:
+        return out
+    try:
+        d = ablate_file(M.read(p))
+    except Exception:  # noqa: BLE001 - a config Maya can't read keeps it
+        d = None
+    if d is None or not Path(d).is_file():
+        return out
+    d = Path(d).resolve()
+    for q in M.config_paths(root):
+        if q.resolve() == p.resolve():
+            continue
+        try:
+            o = ablate_file(M.read(q))
+        except Exception:  # noqa: BLE001 - unreadable: treat as using it
+            return out
+        if o is not None and Path(o).resolve() == d:
+            return out
+    if not any(within(i["path"], d) for i in items):
+        out.append({"path": str(d), "what": "refusal-direction", "bytes": d.stat().st_size, "linked": 0})
+    return out
+
+
 def models(version, running, running_config):
     run = find(running_config) if running_config else None
     out = []
@@ -108,13 +155,35 @@ def main():
     if cmd == "models":
         models(*(sys.argv[2:5] + [""] * (3 - len(sys.argv[2:5]))))
         return
+    if cmd == "leftovers":
+        f = getattr(M, "leftovers", None)
+        if f is None:
+            fail("unknown command leftovers: this Maya release has no list of unused files", 2)
+        print(json.dumps(f(root)))
+        return
+    if cmd == "delete-leftover":
+        f = getattr(M, "delete_leftover", None)
+        if f is None:
+            fail("unknown command delete-leftover: this Maya release can't delete unused files", 2)
+        if len(sys.argv) < 3:
+            fail("delete-leftover: which file or folder?", 2)
+        try:
+            print(json.dumps(f(root, sys.argv[2])))
+        except (ValueError, OSError) as e:
+            fail(str(e))
+        return
     if len(sys.argv) < 3:
         fail(f"{cmd}: which model?", 2)
     p = find(sys.argv[2])
     if p is None:
         fail(f"no installed model is called {sys.argv[2]}", 4)
     if cmd == "delete-plan":
-        print(json.dumps(M.delete_plan(root, p)))
+        plan = M.delete_plan(root, p)
+        if plan.get("ok"):
+            more = extras(p, plan.get("items") or [])
+            plan["items"] = (plan.get("items") or []) + more
+            plan["bytes"] = (plan.get("bytes") or 0) + sum(i["bytes"] for i in more)
+        print(json.dumps(plan))
     elif cmd == "select":
         # What Maya's own switch does (serve/server.py switch_model), with
         # Maya not running: a config it can't start is refused with Maya's
@@ -132,10 +201,25 @@ def main():
         os.utime(p)
         print(json.dumps({"selected": public_name(p)}))
     elif cmd == "delete":
+        # What Maya's delete() leaves, read before the config goes.
+        plan = M.delete_plan(root, p)
+        more = extras(p, plan.get("items") or []) if plan.get("ok") else []
         try:
-            print(json.dumps(M.delete(root, p, files=True)))
+            out = M.delete(root, p, files=True)
         except (ValueError, OSError) as e:
             fail(str(e))
+        gone = []
+        for it in more:
+            try:
+                Path(it["path"]).unlink()
+                out["freed"] = (out.get("freed") or 0) + it["bytes"]
+                gone.append(it["path"])
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                print(f"gimbal-maya: {it['path']} stays ({e.strerror or e})", file=sys.stderr)
+        out["extras"] = gone
+        print(json.dumps(out))
     else:
         fail(f"unknown command {cmd}", 2)
 

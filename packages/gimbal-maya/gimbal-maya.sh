@@ -39,7 +39,12 @@
 #                                     keep: Maya's own delete_plan(), JSON
 #   gimbal-maya delete NAME           delete NAME's config and files with
 #                                     Maya's own delete() (a running Maya is
-#                                     stopped first, only once it's idle)
+#                                     stopped first, only once it's idle),
+#                                     then its log and refusal-direction
+#                                     file if no other model uses it
+#   gimbal-maya leftovers             downloads no model here runs from,
+#                                     JSON (Maya's own leftovers())
+#   gimbal-maya delete-leftover PATH  delete one of them (Maya's own check)
 #
 # Settings: ~/.config/gimbal-maya/settings.json. Log: ~/.local/state/gimbal-maya/log.
 set -euo pipefail
@@ -1000,6 +1005,21 @@ cmd_delete() {
   printf '%s\n' "$result"
 }
 
+cmd_leftovers() {
+  [ -f "$clone/serve/models.py" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+  models_py leftovers
+}
+
+cmd_delete_leftover() {
+  [ -n "${1:-}" ] || die "delete-leftover: which file or folder? (gimbal-maya delete-leftover PATH)"
+  [ -f "$clone/serve/models.py" ] || die "Maya isn't set up yet: run gimbal-maya setup."
+  local result
+  result=$(models_py delete-leftover "$1" 2>&1) || die "$1 wasn't deleted: $(printf '%s\n' "$result" | tail -n 1 | sed 's/^gimbal-maya: //')"
+  result=$(printf '%s\n' "$result" | tail -n 1)
+  note "deleted the unused $1 ($(jq -r '.freed // 0' <<< "$result") bytes freed)"
+  printf '%s\n' "$result"
+}
+
 case "${1:-}" in
   setup) shift; cmd_setup "$@" ;;
   check) shift; cmd_check "$@" ;;
@@ -1016,6 +1036,8 @@ case "${1:-}" in
   models) shift; cmd_models ;;
   delete-plan) shift; cmd_delete_plan "$@" ;;
   delete) shift; cmd_delete "$@" ;;
-  ""|-h|--help|help) sed -n '2,46p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
+  leftovers) shift; cmd_leftovers ;;
+  delete-leftover) shift; cmd_delete_leftover "$@" ;;
+  ""|-h|--help|help) sed -n '2,52p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command $1 (gimbal-maya --help)" ;;
 esac
