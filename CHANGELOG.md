@@ -3,7 +3,31 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 17, 2026 · Use Local AI from other apps and devices (Gimbal Manager 0.64.0)
+
+- **Connect your apps without editing files.** Local AI → Use from other apps and
+  devices has Connect… for OpenCode, Claude Code and Hermes. Gimbal shows
+  exactly what it will add, keeps a dated copy of the app's settings first,
+  and Disconnect takes it back out. OpenCode then lists every Local AI model
+  under "Local AI (Gimbal)", and the apps get Gimbal's tools too.
+- **Update when your models change.** When you add or remove a model, the
+  app's row says its list is out of date and offers Update….
+- **Use this computer's models from your phone or laptop.** Turn on Use from
+  my other devices: it works through Tailscale, only for devices signed in to
+  your own Tailscale account, never the internet. Copy the address or show it
+  as a QR code. It needs HTTPS certificates turned on for your tailnet.
+- **Let others in with a key, if you want.** Also let others use it with a
+  key lets anyone in your tailnet with the key use it, as well as your own
+  devices. New key stops the old one working.
+- **Choose which tools other devices get.** Share tools found on this
+  computer is on by default; turn it off to give other devices only Gimbal's
+  own web tools.
+- After updating, restart the AI service once:
+  `systemctl --user restart gimbal-ai`.
+
 ## Dec 17, 2026 · Fixes for the assistant and Local AI (Gimbal Manager 0.63.0)
+
+Gimbal OS 126e185.
 
 - **Ask shows with a Local AI model.** Picking a Local AI model as the
   assistant now brings up the Ask page straight away, and each provider
