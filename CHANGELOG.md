@@ -3,7 +3,27 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 18, 2026 · The recommended Maya model in one click (Gimbal Manager 0.66.0)
+
+- **One click for Project Maya's model.** On a computer with a big
+  graphics card, Local AI recommends Qwen4 35B-A3B on Project Maya. Install
+  now asks only where Maya keeps its models. Maya picks the version that
+  fits your computer and starts downloading it, with no setup window or
+  questions.
+- **Maya's setup shows in Downloads.** You see Maya's latest step, a
+  progress bar while it downloads, and Pause, Resume and Stop. It keeps
+  going with the window closed, and also when the AI service restarts.
+  Stop keeps what Maya downloaded, so installing again carries on.
+- If Maya is already running, Install asks you to stop it first, because
+  Maya's setup rebuilds the engine it runs on.
+- Right after Install, the recommendation says Downloading straight away
+  (it used to show Install again until the download finished).
+- After updating, restart the AI service once:
+  `systemctl --user restart gimbal-ai`.
+
 ## Dec 17, 2026 · A model picked for your computer, and Install a model (Gimbal Manager 0.65.0)
+
+Gimbal OS dbeed79.
 
 - **A model picked for this computer.** Local AI shows Recommended for this
   computer: the model that suits your memory and graphics cards, how big the
