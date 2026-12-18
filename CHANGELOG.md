@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 18, 2026 · The Library keeps up with installs from the terminal (Gimbal Manager 0.67.0)
+
+- **The Library follows apps installed elsewhere.** Apps you install or
+  remove with `gimbal install` and `gimbal remove` in a terminal, or from
+  another Gimbal Manager window, now show in the open Library about a
+  second after they finish. There's no need to reopen the window. An
+  install that fails never shows.
+- The Store's results follow too: an app installed elsewhere says
+  Installed.
+- Pins and holds set in another window show on the Library's rows and
+  aren't undone by this one.
+
 ## Dec 18, 2026 · The recommended Maya model in one click (Gimbal Manager 0.66.0)
+
+Gimbal OS 0eefb9a.
 
 - **One click for Project Maya's model.** On a computer with a big
   graphics card, Local AI recommends Qwen4 35B-A3B on Project Maya. Install
