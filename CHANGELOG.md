@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 18, 2026 · Speech for apps that use Local AI (Gimbal Manager 0.68.0)
+
+- **Speech, off until you turn it on.** Local AI has a new Speech section
+  with two switches: Speech to text and Read text aloud. Nothing is
+  installed or running until you turn one on.
+- **Speech to text.** Apps that use Local AI, such as Open WebUI, can send
+  a recording and get the words back. Turning it on installs whisper.cpp
+  and downloads a Whisper model sized for your computer. On a graphics
+  card a 30-second recording takes about half a second.
+- **Read text aloud.** Apps can send text and get natural-sounding speech
+  back, with Kokoro's voices (Piper's on slower computers).
+- **Test it.** Once a switch is ready, Record five seconds to see the
+  words, or type a sentence and hear it.
+- Speech models show under their own Speech heading in Models, where
+  Remove deletes them. Nothing is sent off this computer.
+
 ## Dec 18, 2026 · The Library keeps up with installs from the terminal (Gimbal Manager 0.67.0)
+
+Gimbal OS 4c00867.
 
 - **The Library follows apps installed elsewhere.** Apps you install or
   remove with `gimbal install` and `gimbal remove` in a terminal, or from
