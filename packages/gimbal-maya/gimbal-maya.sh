@@ -6,10 +6,18 @@
 # a compiler where Maya expects them). Gimbal never holds Maya at a version
 # of its own: Maya follows its developer's published releases (HANDOFF-20).
 #
-#   gimbal-maya setup --models DIR    choose where the models go, then
+#   gimbal-maya setup --models DIR [--model NAME] [--qwen4moe-quant Q] [--yes]
+#                                     choose where the models go, then
 #                                     Maya's own setup in a terminal (it
 #                                     asks the model, GPUs and context, and
-#                                     shows the download before it starts)
+#                                     shows the download before it starts).
+#                                     --model and --qwen4moe-quant go to
+#                                     Maya as they are. --yes (HANDOFF-25):
+#                                     Maya's suggested answers, the download
+#                                     without asking, no terminal; progress
+#                                     as lines on stdout; exit 0 set up,
+#                                     1 stopped, 3 no model, 5 a setup is
+#                                     already running (plain setup too)
 #   gimbal-maya check --models DIR    whether DIR can hold the models (the
 #                                     reason when it can't; Gimbal Manager)
 #   gimbal-maya move --models DIR     move the models to another folder or
@@ -82,8 +90,15 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/gimbal-maya"
 log="${state}/log"
 unit="gimbal-maya.service"
 
-say() { printf '%s\n' "$*" >&2; }
-die() { say "gimbal-maya: $*"; exit 1; }
+# Where say writes: stderr, or stdout for `setup --yes` (its lines are
+# what Gimbal Manager shows; a stop's reason goes to both).
+say_fd=2
+say() { printf '%s\n' "$*" >&"$say_fd"; }
+die() {
+  [ "$say_fd" = 2 ] || printf 'gimbal-maya: %s\n' "$*" >&2
+  say "gimbal-maya: $*"
+  exit 1
+}
 note() {
   mkdir -p "$state"
   printf '%s\t%s\n' "$(date -Iseconds)" "$*" >> "$log"
@@ -367,28 +382,78 @@ cmd_check() {
   [ -z "$why" ] || die "$why"
 }
 
+# A value for setup's --model or --qwen4moe-quant: given, not an option, and
+# only the characters Maya's names use. Maya itself checks the name (and
+# lists the ones it knows); Gimbal keeps no list of its own.
+setup_value() {
+  local opt=$1 v=$2 re=$3
+  case "$v" in
+    ""|-*) die "setup: $opt needs a name (gimbal-maya setup --models DIR $opt NAME)" ;;
+  esac
+  [[ "$v" =~ $re ]] || die "setup: $opt $(printf '%q' "$v") isn't a name Maya uses."
+  printf '%s\n' "$v"
+}
+
+# Maya's output as whole lines: each \r (a line that rewrites itself, such
+# as a download's progress) starts a new one, trailing spaces and empty
+# lines dropped, every line passed on at once. Maya's last "[X]" line (why
+# it stopped) is kept in FILE.
+as_lines() {
+  gawk -v RS='[\r\n]+' -v last="$1" '
+    { sub(/[ \t]+$/, "") }
+    length($0) { print; fflush(); if ($0 ~ /^[ \t]*\[X\]/) x = $0 }
+    END { if (x != "") print x > last }'
+}
+
 cmd_setup() {
-  local dir="" here=0
+  local dir="" here=0 model="" quant="" yes=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --models) dir=${2:-}; shift 2 ;;
       --models=*) dir=${1#--models=}; shift ;;
+      --model) model=$(setup_value --model "${2-}" '^[A-Za-z0-9._/-]+$'); shift; shift ;;
+      --model=*) model=$(setup_value --model "${1#--model=}" '^[A-Za-z0-9._/-]+$'); shift ;;
+      --qwen4moe-quant) quant=$(setup_value --qwen4moe-quant "${2-}" '^[A-Za-z0-9._-]+$'); shift; shift ;;
+      --qwen4moe-quant=*) quant=$(setup_value --qwen4moe-quant "${1#--qwen4moe-quant=}" '^[A-Za-z0-9._-]+$'); shift ;;
+      --yes) yes=1; shift ;;
       --here) here=1; shift ;;
-      *) die "setup: unknown option $1 (gimbal-maya setup --models DIR)" ;;
+      *) die "setup: unknown option $1 (gimbal-maya setup --models DIR [--model NAME] [--qwen4moe-quant Q] [--yes])" ;;
     esac
   done
+  # --yes: nobody answers, so no terminal; every line goes to stdout.
+  [ "$yes" = 0 ] || say_fd=1
   [ -n "$dir" ] || dir=$(setting models)
   [ -n "$dir" ] || dir="~/Maya-models"
   dir=$(absolute "$dir")
   local why
   why=$(check_models_folder "$dir")
   [ -z "$why" ] || die "$why"
+  # One setup at a time: two would download into one folder at once.
+  mkdir -p "$state"
+  exec 9>"$state/setup.lock"
+  if ! flock -n 9; then
+    say "Maya's setup is already running."
+    exit 5
+  fi
   # Remembered before Maya's questions, so the choice holds even if the
   # setup is stopped half way.
   set_setting models "$dir"
-  note "setup models=$dir"
-  if [ "$here" = 0 ] && [ ! -t 0 ]; then
-    in_terminal "Set up Maya" "$SELF" setup --models "$dir" --here
+  note "setup models=$dir${model:+ model=$model}${quant:+ quant=$quant}$( [ "$yes" = 0 ] || echo ' yes')"
+  if [ "$yes" = 0 ] && [ "$here" = 0 ] && [ ! -t 0 ]; then
+    # The setup in the terminal takes the lock again.
+    exec 9>&-
+    local again=("$SELF" setup --models "$dir")
+    if [ -n "$model" ]; then again+=(--model "$model"); fi
+    if [ -n "$quant" ]; then again+=(--qwen4moe-quant "$quant"); fi
+    in_terminal "Set up Maya" "${again[@]}" --here
+  fi
+  local margs=(--setup --no-start --models-dir "$dir")
+  if [ -n "$model" ]; then margs+=(--model "$model"); fi
+  if [ -n "$quant" ]; then margs+=(--qwen4moe-quant "$quant"); fi
+  if [ "$yes" = 1 ]; then margs+=(--yes --download-model --plain); fi
+  if [ "$yes" = 1 ]; then
+    setup_yes "$dir" "$model" "${margs[@]}"
+    return
   fi
   local status=0
   {
@@ -403,7 +468,7 @@ cmd_setup() {
     say "Maya's models go in $dir ($(free_gb "$dir") GB free there)."
     say "Maya's setup asks which model to use and shows its size before anything is downloaded."
     say ""
-    maya --setup --no-start --models-dir "$dir"
+    maya "${margs[@]}"
   } || status=$?
   if [ "$status" = 0 ] && [ -n "$(configs)" ]; then
     note "setup finished"
@@ -420,6 +485,44 @@ cmd_setup() {
   fi
   wait_enter
   return "$status"
+}
+
+# setup --yes (HANDOFF-25): Maya's setup with its suggested answers and no
+# input, its lines on stdout as they come, and the result as the last line.
+# Exit 0: a model's config was written by this setup; 3: Maya finished
+# without one; 1: it stopped (Maya's own reason when it gave one).
+setup_yes() {
+  local dir=$1 model=$2
+  shift 2
+  # (Fixed names: the lock keeps them to one setup, and a stop half way
+  # leaves nothing that piles up.)
+  local status=0 stamp="$state/.setup-start" last="$state/.setup-last" reason
+  touch -- "$stamp"
+  : > "$last"
+  {
+    ensure_clone
+    set_setting version "$(clone_version)"
+    make_big_folder "$dir"
+    say "Setting up ${model:-the model Maya suggests} with Maya's suggested answers. The models go in $dir ($(free_gb "$dir") GB free there)."
+    export PYTHONUNBUFFERED=1
+    maya "$@" < /dev/null 2>&1 | as_lines "$last"
+    status=${PIPESTATUS[0]}
+  } || :
+  reason=$(sed 's/^[ \t]*\[X\][ \t]*//' "$last" 2>/dev/null || :)
+  local made
+  made=$(find "$clone" -maxdepth 1 -name 'maya-*.json' ! -name '*.shared-settings.json' -newer "$stamp" 2>/dev/null | head -n 1)
+  if [ "$status" = 0 ] && [ -n "$made" ]; then
+    note "setup finished ($(basename "$made" .json))"
+    say "Maya is set up."
+    return 0
+  elif [ "$status" = 0 ]; then
+    note "setup finished without a model"
+    say "Maya's setup finished, but no model is in place."
+    return 3
+  fi
+  note "setup stopped ($status)"
+  say "Maya's setup stopped: ${reason:-exit $status}."
+  return 1
 }
 
 running() {
@@ -591,6 +694,7 @@ cmd_status() {
   if [ "$json" = 1 ]; then
     jq -n --arg installed "$st_installed" --arg latest "$latest_tag" --argjson newer "$st_newer" \
       --argjson running "$up" --arg error "$latest_error" --arg summary "$latest_summary" '{
+        features: ["setup-yes"],
         installed: (if $installed == "" then null else $installed end),
         latest: (if $latest == "" then null else $latest end),
         newer: $newer, running: $running,
@@ -1038,6 +1142,6 @@ case "${1:-}" in
   delete) shift; cmd_delete "$@" ;;
   leftovers) shift; cmd_leftovers ;;
   delete-leftover) shift; cmd_delete_leftover "$@" ;;
-  ""|-h|--help|help) sed -n '2,52p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help|help) sed -n '2,60p' "$0" | sed -n '/^#/p' | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command $1 (gimbal-maya --help)" ;;
 esac

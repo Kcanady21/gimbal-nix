@@ -24,8 +24,9 @@
 , jq, btrfs-progs, util-linux, diffutils, xdg-utils }:
 let
   # Gimbal's own revision of the command and environment, not Maya's
-  # version (HANDOFF-17 was 1; HANDOFF-20, following Maya's releases, is 2).
-  version = "2";
+  # version (HANDOFF-17 was 1; HANDOFF-20, following Maya's releases, 2;
+  # HANDOFF-25, setup --model/--yes without a terminal, 3).
+  version = "3";
   repo = "https://github.com/mw00/project-maya.git";
   r = rocmPackages;
 

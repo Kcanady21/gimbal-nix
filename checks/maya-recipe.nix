@@ -32,6 +32,12 @@
 #    next start through the bridge's select (Maya's own own_defaults() and
 #    the newest config), refuses an unknown model or a Maya running another
 #    one; `stop --when-idle` stops only once Maya is idle, else exits 4.
+# 7. HANDOFF-25: `setup --model NAME [--qwen4moe-quant Q] --yes` hands
+#    Maya --yes --download-model --plain, opens no terminal (a plain setup
+#    still does), prints Maya's lines one by one (a self-rewriting \r line
+#    becomes lines), ends 0 set up / 3 no model / 1 stopped with Maya's
+#    reason, refuses odd names, runs one setup at a time (exit 5), and
+#    `status --json` says `features: ["setup-yes"]` in every answer.
 { pkgs, installed, plain }:
 let
   inherit (pkgs) lib;
@@ -655,6 +661,148 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   grep -qF "gimbal-maya delete NAME" <<< "$($GM --help)"
   grep -qF "gimbal-maya leftovers" <<< "$($GM --help)"
   grep -qF "gimbal-maya delete-leftover PATH" <<< "$($GM --help)"
+
+  echo "== HANDOFF-25: setup with --model and --yes, without a terminal"
+  # A fresh home, nothing set up; Maya not running.
+  export HOME=$TMPDIR/home25
+  export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state
+  mkdir -p $HOME
+  export GIMBAL_MAYA_RUNNING=no GIMBAL_MAYA_URL=http://127.0.0.1:9
+  latest v1.2.12
+  clone=$XDG_DATA_HOME/gimbal-maya/project-maya
+  maya_log=$XDG_STATE_HOME/gimbal-maya/log
+  flock=${pkgs.util-linux}/bin/flock
+  echo "-- status --json: features before any setup, and when GitHub can't be reached"
+  jq -e '.features == ["setup-yes"] and .installed == null' <<< "$($GM status --json)"
+  jq -e '.features == ["setup-yes"] and .error != null' <<< "$(GIMBAL_MAYA_RELEASES_URL=file://$TMPDIR/missing.json $GM status --json)"
+
+  # A terminal app that only says it was started.
+  mkdir -p $TMPDIR/bin25
+  cat > $TMPDIR/bin25/ghostty <<'SH'
+  #!/bin/sh
+  printf '%s\n' "$*" >> "$HOME/terminal-calls"
+  SH
+  chmod +x $TMPDIR/bin25/ghostty
+  # Maya's setup as a stand-in: records the command; for a setup, prints a
+  # step, a progress line that rewrites itself and a line on stderr, can
+  # write a config (TALK_CONFIG=1), say why it stopped (TALK_FAIL=1), wait
+  # (TALK_HOLD seconds) and exit with TALK_RC.
+  cat > $TMPDIR/talk-env <<'SH'
+  #!/bin/sh
+  [ "$1" = "-c" ] || exit 0
+  printf '%s\n' "$2" >> "$HOME/env-calls"
+  case "$2" in *--setup*) ;; *) exit 0 ;; esac
+  [ -z "$TALK_HOLD" ] || sleep "$TALK_HOLD"
+  printf '== step 1 ==\n'
+  printf '\r  10%%   \r  55%%   \r  100%%   \n'
+  echo "a line on stderr" >&2
+  [ -z "$TALK_FAIL" ] || printf '\n  [X]  not enough free space here\n       free some space\n'
+  [ "$TALK_CONFIG" != 1 ] || echo '{"port": 8080}' > "$XDG_DATA_HOME/gimbal-maya/project-maya/maya-qwen4-35b-a3b.json"
+  rc=$TALK_RC
+  exit "$((rc + 0))"
+  SH
+  chmod +x $TMPDIR/talk-env
+  export GIMBAL_MAYA_ENV=$TMPDIR/talk-env
+
+  echo "-- a plain setup from outside a terminal still opens one (with --model passed on)"
+  PATH=$TMPDIR/bin25:$PATH $GM setup --models '~/Maya-models' < /dev/null
+  grep -qxF -- "--title=Set up Maya -e $GM setup --models $HOME/Maya-models --here" $HOME/terminal-calls
+  PATH=$TMPDIR/bin25:$PATH $GM setup --models '~/Maya-models' --model qwen4 < /dev/null
+  grep -qxF -- "--title=Set up Maya -e $GM setup --models $HOME/Maya-models --model qwen4 --here" $HOME/terminal-calls
+  [ ! -e $HOME/env-calls ]
+
+  echo "-- --yes: no terminal, Maya's own --yes --download-model --plain, the lines as they come"
+  calls=$(wc -l < $HOME/terminal-calls)
+  rc=0; o=$(PATH=$TMPDIR/bin25:$PATH TALK_CONFIG=1 $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null) || rc=$?
+  echo "$o"
+  [ "$rc" = 0 ]
+  [ "$(wc -l < $HOME/terminal-calls)" = "$calls" ]
+  [ "$(tail -n 1 $HOME/env-calls)" = "cd $clone && exec ./maya.sh --backend hip --setup --no-start --models-dir $HOME/Maya-models --model qwen4 --yes --download-model --plain" ]
+  [ "$(git -C $clone describe --tags --exact-match)" = v1.2.12 ]
+  fails grep -q $'\r' <<< "$o"
+  grep -qx "== step 1 ==" <<< "$o"
+  grep -qx "  10%" <<< "$o"
+  grep -qx "  55%" <<< "$o"
+  grep -qx "  100%" <<< "$o"
+  grep -qx "a line on stderr" <<< "$o"
+  fails grep -q "^$" <<< "$o"
+  fails grep -q "Press Enter" <<< "$o"
+  grep -qF "Setting up qwen4 with Maya's suggested answers. The models go in $HOME/Maya-models" <<< "$o"
+  [ "$(tail -n 1 <<< "$o")" = "Maya is set up." ]
+  grep -qP "\tsetup models=$HOME/Maya-models model=qwen4 yes$" $maya_log
+  grep -qP "\tsetup finished \(maya-qwen4-35b-a3b\)$" $maya_log
+  [ "$($GM where)" = "$HOME/Maya-models" ]
+  jq -e '.features == ["setup-yes"] and .installed == "v1.2.12"' <<< "$($GM status --json)"
+
+  echo "-- the quant comes right after the model; without --yes the line ends there"
+  TALK_CONFIG=1 $GM setup --models '~/Maya-models' --model qwen4 --qwen4moe-quant UD-Q4_K_XL --yes < /dev/null > /dev/null
+  [ "$(tail -n 1 $HOME/env-calls)" = "cd $clone && exec ./maya.sh --backend hip --setup --no-start --models-dir $HOME/Maya-models --model qwen4 --qwen4moe-quant UD-Q4_K_XL --yes --download-model --plain" ]
+  $GM setup --here --models '~/Maya-models' --model=qwen4 < /dev/null > /dev/null 2>&1
+  [ "$(tail -n 1 $HOME/env-calls)" = "cd $clone && exec ./maya.sh --backend hip --setup --no-start --models-dir $HOME/Maya-models --model qwen4" ]
+
+  echo "-- odd names are refused and nothing runs"
+  calls=$(wc -l < $HOME/env-calls)
+  msg=$($GM setup --models '~/Maya-models' --model "" --yes 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: --model needs a name" <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --model --yes 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: --model needs a name" <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --yes --model 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: --model needs a name" <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --model qwen4 --qwen4moe-quant 'a b' --yes 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: --qwen4moe-quant a\ b isn't a name Maya uses." <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --model 'qwen4;true' --yes 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: --model qwen4\;true isn't a name Maya uses." <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --qwen4moe-quant=UD/Q4 --yes 2>&1 < /dev/null) && exit 1
+  grep -qF "isn't a name Maya uses" <<< "$msg"
+  msg=$($GM setup --models '~/Maya-models' --yess 2>&1 < /dev/null) && exit 1
+  grep -qF "setup: unknown option --yess" <<< "$msg"
+  [ "$(wc -l < $HOME/env-calls)" = "$calls" ]
+
+  echo "-- exit codes: 3 when no model is in place (an older config doesn't count), 1 with Maya's reason"
+  rm -f $clone/maya-*.json
+  echo '{}' > $clone/maya-old.json
+  touch -d '1 hour ago' $clone/maya-old.json
+  rc=0; o=$($GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null) || rc=$?
+  [ "$rc" = 3 ]
+  [ "$(tail -n 1 <<< "$o")" = "Maya's setup finished, but no model is in place." ]
+  grep -qP "\tsetup finished without a model$" $maya_log
+  rc=0; o=$(TALK_RC=1 TALK_FAIL=1 $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null) || rc=$?
+  [ "$rc" = 1 ]
+  [ "$(tail -n 1 <<< "$o")" = "Maya's setup stopped: not enough free space here." ]
+  grep -qP "\tsetup stopped \(1\)$" $maya_log
+  rc=0; o=$(TALK_RC=2 $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null) || rc=$?
+  [ "$rc" = 1 ]
+  [ "$(tail -n 1 <<< "$o")" = "Maya's setup stopped: exit 2." ]
+  echo "-- a plain setup without a new model still ends 0, as before"
+  rm -f $clone/maya-*.json
+  $GM setup --here --models '~/Maya-models' < /dev/null > /dev/null 2>&1
+
+  echo "-- one setup at a time: exit 5, nothing run, no terminal"
+  lock=$XDG_STATE_HOME/gimbal-maya/setup.lock
+  ( $flock -x 9; sleep 3 ) 9> $lock &
+  holder=$!
+  for i in $(seq 1 100); do $flock -n $lock true || break; sleep 0.1; done
+  calls=$(wc -l < $HOME/env-calls)
+  tcalls=$(wc -l < $HOME/terminal-calls)
+  rc=0; o=$($GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null) || rc=$?
+  [ "$rc" = 5 ]
+  [ "$o" = "Maya's setup is already running." ]
+  rc=0; PATH=$TMPDIR/bin25:$PATH $GM setup --models '~/Maya-models' < /dev/null 2> /dev/null || rc=$?
+  [ "$rc" = 5 ]
+  [ "$(wc -l < $HOME/env-calls)" = "$calls" ]
+  [ "$(wc -l < $HOME/terminal-calls)" = "$tcalls" ]
+  wait $holder
+  TALK_CONFIG=1 $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null > /dev/null
+  echo "-- a setup that's running holds the lock until it ends"
+  TALK_CONFIG=1 TALK_HOLD=3 $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null > /dev/null &
+  first=$!
+  for i in $(seq 1 100); do $flock -n $lock true || break; sleep 0.1; done
+  rc=0; $GM setup --models '~/Maya-models' --model qwen4 --yes < /dev/null > /dev/null || rc=$?
+  [ "$rc" = 5 ]
+  wait $first
+
+  echo "-- help"
+  grep -qF "gimbal-maya setup --models DIR [--model NAME] [--qwen4moe-quant Q] [--yes]" <<< "$($GM --help)"
 
   touch $out
 ''
