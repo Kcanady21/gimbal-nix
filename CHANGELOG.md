@@ -3,7 +3,29 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 17, 2026 · A model picked for your computer, and Install a model (Gimbal Manager 0.65.0)
+
+- **A model picked for this computer.** Local AI shows Recommended for this
+  computer: the model that suits your memory and graphics cards, how big the
+  download is, what to expect, and what Gimbal read of your computer. One
+  button installs it, on the drive you choose. Hide it if you don't want it;
+  Advanced has Show the suggestion again.
+- **Install any model from Hugging Face.** Install a model… takes a link or
+  a name like `owner/model`, lists each version with its size and whether it
+  fits your graphics card, and picks the best one that runs well here. For
+  models that need a sign-in, paste a read token once; it stays in your
+  keyring.
+- **Downloads keep going with the window closed.** Downloads shows progress,
+  speed and time left, with Pause, Resume and Cancel. When a model finishes
+  it appears in Models, and Gimbal finds a context size that fits.
+- Resume starts the file that was in progress again; files already finished
+  are kept.
+- After updating, restart the AI service once:
+  `systemctl --user restart gimbal-ai`.
+
 ## Dec 17, 2026 · Use Local AI from other apps and devices (Gimbal Manager 0.64.0)
+
+Gimbal OS 34b2114.
 
 - **Connect your apps without editing files.** Local AI → Use from other apps and
   devices has Connect… for OpenCode, Claude Code and Hermes. Gimbal shows
