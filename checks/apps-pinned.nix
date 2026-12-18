@@ -19,12 +19,15 @@ let
   index = builtins.fromJSON (builtins.readFile
     "${lib.findFirst (p: p.name == "nixpkgs-apps.json") (throw "FAIL: no index") cfg.environment.systemPackages}/share/gimbal/nixpkgs-apps.json");
   stableRev = index.inputs.nixpkgs;
-  unstableRev = index.inputs.nixpkgs-unstable;
+  # Each pinned app is compared with the package set at its own pinned
+  # revision (apps-pinned.json), never with the flake's current inputs:
+  # those move every week, the pins don't.
+  pins = builtins.fromJSON (builtins.readFile ./apps-pinned/apps-pinned.json);
   fetchSet = s: import
     (builtins.fetchTree { type = "github"; owner = "NixOS"; repo = "nixpkgs"; inherit (s) rev narHash; })
     { system = "x86_64-linux"; config = cfg.nixpkgs.config; };
-  stableSet = fetchSet stableRev;
-  unstableSet = fetchSet unstableRev;
+  pinSets = lib.listToAttrs (map (p: lib.nameValuePair p.rev (fetchSet p)) (lib.attrValues pins));
+  pinned = id: pinSets.${pins.${id}.rev};
   heldRev = (builtins.fromJSON (builtins.readFile ./apps-pinned/apps-held.json)).orca-slicer;
   heldSet = import
     (builtins.fetchTree { type = "github"; owner = "NixOS"; repo = "nixpkgs"; inherit (heldRev) rev narHash; })
@@ -33,21 +36,23 @@ let
   has = p: builtins.elem p.outPath outs;
   check = cond: msg: if cond then msg else throw "FAIL: ${msg}";
   results = [
-    (check (stable.opencode.outPath != latest.opencode.outPath)
-      "OpenCode's two versions differ (${stable.opencode.version}, ${latest.opencode.version}), so the check means something")
-    (check (has stableSet.opencode && !(has latest.opencode))
-      "pinned OpenCode is the stable set's ${stableSet.opencode.version}, not the rolling ${latest.opencode.version}")
+    (check ((pinned "opencode").opencode.outPath != latest.opencode.outPath)
+      "pinned OpenCode (${(pinned "opencode").opencode.version}) and the rolling one (${latest.opencode.version}) differ, so the check means something")
+    (check (has (pinned "opencode").opencode && !(has latest.opencode))
+      "pinned OpenCode is its pinned set's ${(pinned "opencode").opencode.version}, not the rolling ${latest.opencode.version}")
     (check (has latest.discord && !(has stable.discord))
       "unpinned latest Discord moves with the rolling set, ${latest.discord.version}")
     (check (has heldSet.orca-slicer && !(has stable.orca-slicer))
       "pinned held OrcaSlicer keeps the held set's store path (${heldSet.orca-slicer.version}; stable is ${stable.orca-slicer.version}; the paths differ: ${heldSet.orca-slicer.outPath} vs ${stable.orca-slicer.outPath})")
-    (check (cfg.virtualisation.docker.package.outPath == stableSet.docker.outPath)
-      "pinned Docker's package is the pinned set's ${stableSet.docker.version}")
-    (check (cfg.services.tailscale.package.outPath == stableSet.tailscale.outPath)
-      "pinned Tailscale's package is the pinned set's ${stableSet.tailscale.version}")
-    (check (has unstableSet.ripgrep && !(has stable.ripgrep))
-      "pinned install command's ripgrep is from its pinned set")
-    (check (stableSet.docker.outPath != rolling.docker.docker.outPath)
+    (check (cfg.virtualisation.docker.package.outPath == (pinned "docker").docker.outPath)
+      "pinned Docker's package is its pinned set's ${(pinned "docker").docker.version}")
+    (check (cfg.services.tailscale.package.outPath == (pinned "tailscale").tailscale.outPath)
+      "pinned Tailscale's package is its pinned set's ${(pinned "tailscale").tailscale.version}")
+    (check ((pinned "command-test").ripgrep.outPath != stable.ripgrep.outPath)
+      "the install command's pinned ripgrep and the current one differ, so the check means something")
+    (check (has (pinned "command-test").ripgrep && !(has stable.ripgrep))
+      "pinned install command's ripgrep is from its pinned set (${(pinned "command-test").ripgrep.version})")
+    (check ((pinned "docker").docker.outPath != rolling.docker.docker.outPath)
       "Docker's pinned set differs from the rolling one, so the check means something")
     (check (index.inputs ? nixpkgs && index.inputs.nixpkgs.rev == stableRev.rev && index.inputs ? nixpkgs-unstable)
       "the index carries the package sets' revisions")
