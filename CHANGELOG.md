@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 18, 2026 · Weekly updates
+
+- **NixOS 26.11.2936** (was 26.11.2553): the latest bug and security fixes
+  for the whole system.
+- New versions: **Linux 7.3.9** (was 7.3.8), **Login screen 1.7.3** (was
+  1.7.2), **Noctalia 5.8.0** (was 5.7.0), **Tailscale 1.106.5** (was
+  1.106.4), **Zen 1.27b** (was 1.26b).
+
 ## Dec 18, 2026 · Speech for apps that use Local AI (Gimbal Manager 0.68.0)
+
+Gimbal OS 9218146.
 
 - **Speech, off until you turn it on.** Local AI has a new Speech section
   with two switches: Speech to text and Read text aloud. Nothing is

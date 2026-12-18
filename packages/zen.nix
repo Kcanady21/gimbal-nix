@@ -13,7 +13,7 @@
 , alsa-lib, curl, dbus-glib, gtk3, libxtst, libva, pciutils, pipewire
 , adwaita-icon-theme, wrapFirefox, makeDesktopItem, ffmpeg_9-headless }:
 let
-  version = "1.26b";
+  version = "1.27b";
 
   # Video: Firefox-based browsers decode H.264 and AAC with the system's
   # FFmpeg, loaded at run time by soname (libavcodec.so.NN). nixpkgs'
@@ -30,7 +30,7 @@ let
 
     src = fetchurl {
       url = "https://github.com/zen-browser/desktop/releases/download/${version}/zen.linux-x86_64.tar.xz";
-      hash = "sha256-KZbEMMHT5pzA4Y1WLUK+rxB0mmtEyPkQThRc7h5/lR0=";
+      hash = "sha256-xxLc6thC+nJzvh1Nez4DkZ2fsoI1td2pvg3+eVVzcTM=";
     };
 
     nativeBuildInputs = [ wrapGAppsHook3 autoPatchelfHook patchelfUnstable ];
