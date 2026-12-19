@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · Apps installed from a command keep their own name (Gimbal Manager 0.70.0)
+
+- **Named after the project.** An app installed from an install command is
+  now listed under the project's name (Radicle, not "git-remote-rad"),
+  taken from its menu entry or its download link.
+- **Pick the name yourself.** The install review has a Name in the Library
+  field, filled in for you. Change it before you press Install.
+- **Rename in the Library.** Apps under "Installed by command" have a
+  Rename button and say which site they came from. Remove still deletes
+  exactly what was installed.
+- **Installing again updates the same entry.** Running the same install
+  command again updates its Library entry instead of adding a second one.
+
 ## Dec 19, 2026 · Mango 0.19.18
+
+Gimbal OS 17b93a5.
 
 - **Mango 0.19.18.** The window manager moves up to Mango 0.19.18. Typing
   tools such as input methods keep the cursor in the right place in apps
