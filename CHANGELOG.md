@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · An IPsec VPN stays connected while Gimbal OS updates
+
+- **An IPsec VPN that's on stays connected while Gimbal OS updates.**
+  Before, an update that changed the IPsec settings cut it off while the
+  panel still said Connected. New IPsec settings now apply as soon as no
+  IPsec VPN is on: right away, or when you switch yours off.
+
 ## Dec 19, 2026 · VPNs typed in with a gateway name connect on every network
+
+Gimbal OS fe74b26.
 
 - **IPsec VPNs typed in with a gateway name** (like `vpn.school.edu`)
   connect on every network. Before, they failed on networks whose DNS

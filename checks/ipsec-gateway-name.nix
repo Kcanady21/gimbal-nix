@@ -1,4 +1,6 @@
-# HANDOFF-15: IPsec VPNs typed in with a gateway name. Run with
+# HANDOFF-15: IPsec VPNs typed in with a gateway name. HANDOFF-26: an IPsec
+# VPN that's on stays connected through an update; new IPsec settings apply
+# once no IPsec VPN is on. Run with
 #   nix build .#checks.x86_64-linux.ipsec-gateway-name
 #
 # Two machines on one network:
@@ -74,8 +76,13 @@ pkgs.testers.nixosTest {
         };
       };
 
-      networking.firewall.allowedUDPPorts = [ 53 500 4500 ];
-      networking.firewall.allowedTCPPorts = [ 53 ];
+      # A test gateway, not a Gimbal machine: no firewall (it would drop the
+      # client's ESP packets and, with no route back, the tunnel's replies),
+      # and a route to the VPN addresses so pings through the tunnel come back.
+      networking.firewall.enable = false;
+      networking.interfaces.eth1.ipv4.routes = [
+        { address = "10.98.0.0"; prefixLength = 24; }
+      ];
     };
 
   nodes.client = { config, options, nodes, ... }: {
@@ -139,6 +146,17 @@ pkgs.testers.nixosTest {
       def cursor():
           return client.succeed("journalctl -u ipsec -n 0 --show-cursor | sed -n 's/^-- cursor: //p'").strip()
 
+      def pluto_pid():
+          return client.succeed("systemctl show -p MainPID --value ipsec").strip()
+
+      def tunnels():
+          return int(client.succeed("ip xfrm state | grep -c '^src' || true").strip())
+
+      def esp_packets():
+          # Packets counted on the kernel's IPsec tunnels so far.
+          out = client.succeed("ip -s xfrm state")
+          return sum(int(n) for n in re.findall(r"lifetime current:\s*\d+\(bytes\), (\d+)\(packets\)", out))
+
       def connected(name):
           client.wait_until_succeeds(
               f"nmcli -g GENERAL.STATE connection show {name} | grep -qx activated", timeout=60
@@ -173,34 +191,67 @@ pkgs.testers.nixosTest {
           # getent still resolves it: only pluto's own resolver refuses.
           client.succeed("getent hosts gw.vpn-school.net | grep -q '^${gwIp} '")
 
+      with subtest("HANDOFF-26 step 1: booting starts pluto once and applies nothing"):
+          starts = client.succeed("journalctl -u ipsec -b -o cat | grep -c 'Starting Pluto' || true").strip()
+          print(f"pluto starts this boot: {starts}")
+          assert starts == "1", f"pluto started {starts} times"
+          client.wait_for_unit("gimbal-ipsec-apply.service")
+          client.succeed("cmp /etc/gimbal/ipsec-wanted /run/gimbal-ipsec/applied")
+          client.fail("test -e /run/gimbal-ipsec/pending")
+
       with subtest("the old settings connect by IP"):
           client.succeed("nmcli --wait 40 connection up by-ip")
           connected("by-ip")
           gw.wait_until_succeeds("journalctl -u ipsec -o cat | grep -q 'ISAKMP SA established'")
-          print("IPsec tunnels in the kernel while connected: "
-                + client.succeed("ip xfrm state | grep -c '^src' || true").strip())
+          print(f"IPsec tunnels in the kernel while connected: {tunnels()}")
 
-      with subtest("updating with an IPsec VPN on"):
-          pid_before = client.succeed("systemctl show -p MainPID --value ipsec").strip()
+      with subtest("HANDOFF-26 step 2: an update with an IPsec VPN on keeps it"):
+          tunnels_before = tunnels()
+          pid_before = pluto_pid()
           c = cursor()
-          client.succeed("/run/current-system/specialisation/updated/bin/switch-to-configuration test")
-          client.wait_for_unit("ipsec.service")
-          pid_after = client.succeed("systemctl show -p MainPID --value ipsec").strip()
-          print(f"ipsec MainPID before {pid_before}, after {pid_after}")
-          assert pid_before != pid_after, "the update didn't restart ipsec.service"
+          out = client.succeed("/run/current-system/specialisation/updated/bin/switch-to-configuration test 2>&1")
+          print(out)
+          assert re.search(r"NOT restarting the following changed units:.*ipsec\.service", out), \
+              "the switch didn't leave ipsec.service alone"
+          client.wait_for_unit("gimbal-ipsec-apply.service")
+          print(client.succeed("journalctl -u gimbal-ipsec-apply -b -o cat"))
           client.sleep(20)
+          pid_after = pluto_pid()
+          print(f"ipsec MainPID before {pid_before}, after {pid_after}")
+          assert pid_before == pid_after, "the update restarted pluto"
           state = client.succeed("nmcli -g GENERAL.STATE connection show by-ip || true").strip()
-          print(f"by-ip 20 s after the update: '{state or 'not active'}'")
-          print(client.succeed("nmcli -f NAME,TYPE,STATE connection show --active"))
+          print(f"by-ip 20 s after the update: '{state}'")
+          assert state == "activated"
+          n = tunnels()
+          print(f"IPsec tunnels in the kernel 20 s after the update: {n}")
+          assert n == tunnels_before and n > 0, f"{n} tunnels after, {tunnels_before} before"
+          traffic = client.succeed("ipsec trafficstatus")
+          print(traffic)
+          assert traffic.strip(), "pluto carries no tunnel"
+          client.succeed("test -e /run/gimbal-ipsec/pending")
+          # Something still goes through the tunnel: the gateway's address is
+          # inside the VPN's 0.0.0.0/0, so a ping from the VPN address is
+          # encrypted, and the tunnel's packet counters go up.
+          before = esp_packets()
+          vpn_ip = client.succeed("ip -4 -o addr | grep -o 'inet 10\\.98\\.0\\.[0-9]*' | cut -d' ' -f2").strip()
+          client.succeed(f"ping -c 3 -W 2 -I {vpn_ip} ${gwIp}")
+          after = esp_packets()
+          print(f"tunnel packets before the ping {before}, after {after}")
+          assert after >= before + 6, "the ping didn't go through the tunnel"
           print(pluto_since(c))
-          # What NetworkManager shows against what the kernel carries: the
-          # restart deletes the tunnel and nothing brings it back, while
-          # NetworkManager still says "activated" (seen Dec 19). Recorded,
-          # not asserted: the fix for it is its own change.
-          tunnels = client.succeed("ip xfrm state | grep -c '^src' || true").strip()
-          print(f"IPsec tunnels in the kernel 20 s after the update: {tunnels}")
-          print(client.succeed("ipsec trafficstatus || true"))
-          client.succeed("nmcli --wait 20 connection down by-ip || true")
+
+      with subtest("HANDOFF-26 step 3: switching the VPN off applies the new settings"):
+          pid_before = pluto_pid()
+          c = cursor()
+          client.succeed("nmcli --wait 20 connection down by-ip")
+          client.wait_until_succeeds(f"[ \"$(systemctl show -p MainPID --value ipsec)\" != {pid_before} ] && systemctl is-active ipsec", timeout=30)
+          client.wait_until_fails("test -e /run/gimbal-ipsec/pending", timeout=30)
+          client.wait_until_succeeds("cmp /etc/gimbal/ipsec-wanted /run/gimbal-ipsec/applied", timeout=30)
+          print(f"ipsec MainPID before {pid_before}, after {pluto_pid()}")
+          log = pluto_since(c)
+          assert "DNSSEC support [disabled]" in log, "the new pluto isn't running with dnssec-enable=no"
+          print(client.succeed("journalctl -u gimbal-ipsec-apply -b -o cat"))
+          print(client.succeed("journalctl -u NetworkManager-dispatcher -b -o cat | tail -20 || true"))
 
       with subtest("the new settings are in place"):
           conf = client.succeed("cat /etc/ipsec.d/01-nixos.conf")
@@ -233,5 +284,40 @@ pkgs.testers.nixosTest {
           client.succeed("nmcli --wait 40 connection up by-ip")
           connected("by-ip")
           client.succeed("nmcli --wait 20 connection down by-ip")
+
+      with subtest("HANDOFF-26 step 4: an update with no IPsec VPN on applies at once"):
+          client.wait_until_fails("nmcli -t -f TYPE connection show --active | grep -qx vpn", timeout=30)
+          pid_before = pluto_pid()
+          out = client.succeed("/run/booted-system/bin/switch-to-configuration test 2>&1")
+          print(out)
+          client.wait_for_unit("ipsec.service")
+          pid_back = pluto_pid()
+          print(f"ipsec MainPID before {pid_before}, after switching back {pid_back}")
+          assert pid_back != pid_before, "switching back didn't restart pluto"
+          client.fail("grep -q dnssec-enable /etc/ipsec.d/01-nixos.conf")
+          client.fail("test -e /run/gimbal-ipsec/pending")
+          client.succeed("cmp /etc/gimbal/ipsec-wanted /run/gimbal-ipsec/applied")
+          client.succeed("/run/current-system/specialisation/updated/bin/switch-to-configuration test")
+          client.wait_for_unit("ipsec.service")
+          pid_again = pluto_pid()
+          print(f"ipsec MainPID after updating again {pid_again}")
+          assert pid_again != pid_back, "updating again didn't restart pluto"
+          client.succeed("grep -q dnssec-enable=no /etc/ipsec.d/01-nixos.conf")
+          client.succeed("ipsec status | grep -q 'dnssec-enable=no'")
+          client.fail("test -e /run/gimbal-ipsec/pending")
+
+      with subtest("recorded for a later brief: the gateway drops the tunnel"):
+          client.succeed("nmcli --wait 40 connection up by-ip")
+          connected("by-ip")
+          print(f"IPsec tunnels while connected: {tunnels()}")
+          c = cursor()
+          print(gw.succeed("ipsec down fitlike 2>&1 || ipsec whack --name fitlike --down 2>&1 || true"))
+          client.sleep(20)
+          state = client.succeed("nmcli -g GENERAL.STATE connection show by-ip || true").strip()
+          print(f"by-ip 20 s after the gateway dropped it: '{state or 'not active'}'")
+          print(f"IPsec tunnels in the kernel: {tunnels()}")
+          print(pluto_since(c))
+          print(client.succeed("journalctl -u NetworkManager -b -o cat | grep \"verb '\" | tail -10 || true"))
+          client.succeed("nmcli --wait 20 connection down by-ip || true")
     '';
 }
