@@ -582,6 +582,15 @@
           inherit rollingFor dockerModule;
         };
 
+        # HANDOFF-15: an IPsec VPN typed in with a gateway name connects on a
+        # network whose DNS passes no DNSSEC signatures, before and after an
+        # update with the VPN on. Run with
+        #   nix build .#checks.x86_64-linux.ipsec-gateway-name
+        ipsec-gateway-name = import ./checks/ipsec-gateway-name.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+        };
+
         # The snapshot tool's unit tests (they run in its build).
         gimbal-snapshots = nixpkgs.legacyPackages.${system}.callPackage ./snapshots { };
       };

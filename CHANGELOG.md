@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · VPNs typed in with a gateway name connect on every network
+
+- **IPsec VPNs typed in with a gateway name** (like `vpn.school.edu`)
+  connect on every network. Before, they failed on networks whose DNS
+  doesn't support DNSSEC, such as many home routers, and only the
+  gateway's IP address worked.
+- If an IPsec VPN is on while you update, it stops carrying traffic but
+  still shows Connected. Switch it off and on again after updating.
+
 ## Dec 19, 2026 · Apps installed from a command keep their own name (Gimbal Manager 0.70.0)
+
+Gimbal OS b8427d3.
 
 - **Named after the project.** An app installed from an install command is
   now listed under the project's name (Radicle, not "git-remote-rad"),
