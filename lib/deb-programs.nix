@@ -171,5 +171,9 @@ with pkgs;
   # a PPA); the install bridge asks for these instead, as Ubuntu's apt has.
   rustc = [ rustc ];
   cargo = [ cargo ];
+  # Debian's rustup (bookworm and later) and glslang's tools, which
+  # build-from-source installers ask for (PengVIn, M48).
+  rustup = [ rustup ];
+  glslang-tools = [ glslang ];
   chromium = [ chromium ];
 }

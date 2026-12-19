@@ -299,6 +299,13 @@ let
         else null;
     in if spec == null then { } else versionsIn spec.stable spec.latest spec.attr;
   indexRecipes = lib.mapAttrs (id: r: r // recipeVersions id r) recipes;
+  # M48 B1: lib/program-packages.nix, every attribute checked to exist, so
+  # a renamed package fails the build here, not in an installer's retry.
+  programPackages = lib.mapAttrs
+    (prog: attr:
+      if pkgs ? ${attr} then attr
+      else throw "lib/program-packages.nix: ${prog} = \"${attr}\", which nixpkgs doesn't have")
+    (import ./lib/program-packages.nix);
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
@@ -317,6 +324,8 @@ let
     inherit aptBridge;
     # M45: the locked package sets this index's versions came from.
     inputs = inputRevs;
+    # M48 B1: program names -> the attribute that has them, each checked.
+    programs = programPackages;
   });
   # M41: each recipe with a package takes it from its chosen set.
   # M45: a pinned recipe's package comes from its pinned set: Docker and
