@@ -3,7 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · Mango 0.19.18
+
+- **Mango 0.19.18.** The window manager moves up to Mango 0.19.18. Typing
+  tools such as input methods keep the cursor in the right place in apps
+  like kitty, and the window overview opens a little quicker (it now has
+  its own animation setting, `animation_duration_overview`).
+- Everything Gimbal adds works as before, including today's workspace
+  features.
+- Log out and back in after updating: Mango only changes at login.
+
 ## Dec 19, 2026 · Workspaces you can drag to, from the bar and the overview (Mango 0.19.17)
+
+Gimbal OS a805786.
 
 - **Mango 0.19.17.** The window manager moves up to Mango 0.19.17:
   smoother resize animations, a crash fix, and full-screen windows in
