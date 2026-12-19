@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · An update icon in the bar (Gimbal Manager 0.71.0)
+
+- **An icon in the bar while updates wait.** When Gimbal OS, an app or
+  firmware has an update, an icon sits in the bar's tray until it's
+  installed. Click it to open Library; its menu also has Remind me
+  tomorrow. It checks for a new Gimbal OS every hour, so a new version shows
+  the same day instead of after the night. Turn it off in Library with
+  "Show an icon in the bar when updates are ready".
+- **Library says why an update wasn't prepared.** If the computer was on
+  battery or a metered connection overnight, Library and the icon say so,
+  and that it tries again tonight.
+
 ## Dec 19, 2026 · An IPsec VPN stays connected while Gimbal OS updates
+
+Gimbal OS cbd1af8.
 
 - **An IPsec VPN that's on stays connected while Gimbal OS updates.**
   Before, an update that changed the IPsec settings cut it off while the
