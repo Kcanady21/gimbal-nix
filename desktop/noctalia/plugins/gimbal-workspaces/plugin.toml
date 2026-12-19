@@ -1,0 +1,37 @@
+# Gimbal's Workspaces tile (O4b): Noctalia's built-in Workspaces widget can't
+# take a dropped window or show a preview, and plugins can't change it, so
+# this one draws the same pills and adds both. It needs Gimbal Mango
+# (O4a: `mmsg watch drag`, `dragtarget`, `tagpreview`). Kyle puts it in his
+# bar himself; Gimbal's default bar (gimbal.toml) uses it for new installs.
+
+id = "kyle/gimbal-workspaces"
+name = "Gimbal Workspaces"
+version = "1.0.0"
+plugin_api = 43
+author = "kyle"
+license = "GPL-3.0-or-later"
+dependencies = ["mmsg"]
+tags = ["bar"]
+icon = "layout-grid"
+description = "Workspace numbers: click to switch, hover to see a workspace, drop a window on a number to send it there."
+
+[[widget]]
+id = "bar"
+entry = "widget.luau"
+
+  [[widget.setting]]
+  key = "preview"
+  type = "bool"
+  label_key = "settings.preview.label"
+  description_key = "settings.preview.description"
+  default = true
+
+  [[widget.setting]]
+  key = "preview_delay_ms"
+  type = "int"
+  label_key = "settings.preview_delay.label"
+  description_key = "settings.preview_delay.description"
+  default = 400
+  min = 0
+  max = 2000
+  step = 50

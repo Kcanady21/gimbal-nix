@@ -1,0 +1,16 @@
+{
+  "widget": {
+    "tooltip": "Workspace {n}",
+    "drop": "Let go to send the window to workspace {n}"
+  },
+  "settings": {
+    "preview": {
+      "label": "Show a picture of a workspace",
+      "description": "Rest the pointer on a number to see what that workspace looks like."
+    },
+    "preview_delay": {
+      "label": "Wait before showing it (ms)",
+      "description": "How long the pointer rests on a number before the picture appears."
+    }
+  }
+}
