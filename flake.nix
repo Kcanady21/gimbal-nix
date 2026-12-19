@@ -564,6 +564,16 @@
           installed = self.lib.mkInstalledSystem ./checks/apps-pinned/machine.nix;
         };
 
+        # M49: an app from a project's own flake (PengVIn at one commit), its
+        # menu entry, and a refused local path. Evaluation only.
+        #   nix build .#checks.x86_64-linux.apps-flakes
+        apps-flakes = import ./checks/apps-flakes.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          installed = self.lib.mkInstalledSystem ./checks/apps-flakes/machine.nix;
+          bad = self.lib.mkInstalledSystem ./checks/apps-flakes/bad/machine.nix;
+        };
+
         # M45 A3: Docker and Tailscale pinned across an input move, in a VM.
         #   nix build .#checks.x86_64-linux.apps-pinned-vm
         apps-pinned-vm = import ./checks/apps-pinned-vm.nix {

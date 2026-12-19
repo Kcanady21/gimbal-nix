@@ -22,7 +22,14 @@
 #   names in those two lists are accepted. An entry may also list nixpkgs
 #   attributes the assistant picked (`packages` on the system, `libraries`
 #   to nix-ld, P6c3); gimbald checked each one, and this module refuses any
-#   that doesn't exist. Unfree ones fail the build: they aren't allowed.
+#   that doesn't exist. Unfree ones fail the build: they aren't allowed;
+# - `flakes` (M49, gimbal-manager-prompts/M49-apps-from-a-flake.md): apps
+#   built from a project's own flake: `url` (github:, gitlab:, sourcehut:
+#   or git+https://), the commit `rev` that locks it, and the package
+#   `attr`; only `packages.<system>.<attr>` is used, never the flake's
+#   modules, overlays or nixConfig. Gimbal Manager built it as the user
+#   first, so the rebuild only links it in. `menu` (when the package has
+#   no menu entry) becomes a desktop entry made here from its fields.
 #
 # M41 (D19, "apps roll, the system doesn't"): a `nixpkgs` or recipe entry
 # may say `"channel": "latest"` (Gimbal Manager's "Most up to date") or
@@ -299,6 +306,39 @@ let
         else null;
     in if spec == null then { } else versionsIn spec.stable spec.latest spec.attr;
   indexRecipes = lib.mapAttrs (id: r: r // recipeVersions id r) recipes;
+  # M49: apps from a project's own flake, locked by their commit (a
+  # commit is locked for pure evaluation; Nix 2.35 takes no narHash in a
+  # git URL). The same checks as gimbald's, so a hand-edited entry can't
+  # name a local path or an unlocked branch.
+  flakeLocked = f:
+    if lib.hasPrefix "git+" f.url then "${f.url}?rev=${f.rev}" else "${f.url}/${f.rev}";
+  flakeFieldsOk = f:
+    builtins.match "[0-9a-f]{40}" (f.rev or "") != null
+    && lib.any (p: lib.hasPrefix p (f.url or "")) [ "github:" "gitlab:" "sourcehut:" "git+https://" ]
+    && builtins.match "[A-Za-z0-9_.+-]+" (f.attr or "") != null
+    && !(lib.hasInfix "?" f.url) && !(lib.hasInfix "#" f.url);
+  flakeApp = f:
+    let
+      ok = if flakeFieldsOk f then f
+        else throw "apps.json: flake app ${f.id or "?"} has a link, commit or package Gimbal doesn't take";
+      outputs = builtins.getFlake (flakeLocked ok);
+      system = pkgs.stdenv.hostPlatform.system;
+      pkg = (outputs.packages.${system} or { }).${f.attr}
+        or (throw "apps.json: flake app ${f.id}: its flake has no package ${f.attr} for ${system}");
+      menu = f.menu or null;
+      menuOk = menu != null
+        && builtins.match "[A-Za-z0-9_.+-]+" menu.program != null
+        && lib.all (a: builtins.match "[A-Za-z0-9_.,:=+@%/-]+" a != null) (menu.args or [ ]);
+      item = pkgs.makeDesktopItem ({
+        name = f.id;
+        desktopName = menu.name;
+        exec = lib.concatStringsSep " " ([ "${pkg}/bin/${menu.program}" ] ++ (menu.args or [ ]));
+        categories = [ "Utility" ];
+      } // lib.optionalAttrs ((menu.icon or "") != "") { icon = menu.icon; });
+    in
+    [ pkg ] ++ lib.optional (menu != null)
+      (if menuOk then item else throw "apps.json: flake app ${f.id}: its menu entry has a program or words Gimbal doesn't take");
+
   # M48 B1: lib/program-packages.nix, every attribute checked to exist, so
   # a renamed package fails the build here, not in an installer's retry.
   programPackages = lib.mapAttrs
@@ -408,7 +448,8 @@ in
   gimbal.recipePkgs = recipePkgs;
 
   environment.systemPackages =
-    map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
+    lib.concatMap flakeApp (apps.flakes or [ ])
+    ++ map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
     ++ map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
     ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)

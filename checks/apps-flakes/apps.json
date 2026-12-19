@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "flakes": [
+    {
+      "id": "flake-pengvin",
+      "name": "PengVIn",
+      "url": "git+https://iris.radicle.network/z2K8fticzSEZb5PF9YDFk2GHY3V3b.git",
+      "rev": "9293224623de3e6800214d2cdaad20cc475cdb5d",
+      "narHash": "sha256-8bL1LAQNq3B2I1f8jW4zVi+q2+T+by00DWG73eTKMdY=",
+      "lastModified": 1797625735,
+      "attr": "pengvin",
+      "menu": { "name": "PengVIn", "program": "pengvin", "args": [ "gui" ], "icon": "" },
+      "insteadOf": "rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b"
+    }
+  ]
+}
