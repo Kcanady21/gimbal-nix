@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · Installers that check first, and apps from a project's own recipe (Gimbal Manager 0.69.0)
+
+- **Installers that check for tools and stop.** Some install scripts look
+  for a tool, say "please install X" and quit. Gimbal Manager now reads
+  that, shows what the script said, finds the Gimbal OS package for each
+  tool and offers Try again with them. The packages it needed are kept
+  with the app.
+- **Any command can be checked.** Install commands without a web link,
+  such as ones that clone a project first, can now run in the safe trial
+  too.
+- **Apps from a project's own recipe.** When a project ships its own Nix
+  recipe (a flake), Gimbal Manager offers to build it as you, with
+  progress and Stop, before asking for your password. The review shows
+  where it comes from, how big it is, and that NixOS hasn't checked it.
+  Nothing changes if the build fails or you stop it.
+- **These apps update too.** The weekly check builds a newer version of
+  the project, and it's installed with your next Update now. The app's
+  page has Update and Follow branch….
+
 ## Dec 18, 2026 · Weekly updates
+
+Gimbal OS 094f370.
 
 - **NixOS 26.11.2936** (was 26.11.2553): the latest bug and security fixes
   for the whole system.
