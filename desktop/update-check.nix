@@ -20,6 +20,15 @@
 # started on an older system from the boot menu, one notification a boot
 # says so; "Open History" opens Settings → History, where Keep this system
 # makes it the default. It does nothing otherwise.
+#
+# The update icon (gimbal-manager-prompts/M38-update-indicator.md, U5):
+# `gimbal-manager --update-indicator`, for the whole session. An icon in the
+# bar's tray (the standard StatusNotifierItem protocol, so any tray shows it)
+# for as long as anything is waiting, gone once it's installed; it asks for
+# the newest Gimbal OS hourly. With no tray running it waits for one. The
+# Library's switch writes ~/.config/gimbal-manager/update-icon-off and stops
+# it; while that file is there it doesn't start. Only with a Gimbal Manager
+# that has the flag (0.71.0 on): an older one would open its window instead.
 { gimbalManager }:
 { config, lib, pkgs, ... }:
 let
@@ -70,6 +79,26 @@ in
         RestartSec = 20;
       };
     };
+    systemd.user.services.gimbal-update-indicator =
+      lib.mkIf (lib.versionAtLeast gimbalManager.version "0.71.0") {
+        description = "Gimbal: an update icon in the bar while updates wait";
+        path = runPath;
+        partOf = [ "graphical-session.target" ];
+        after = [ "graphical-session.target" ];
+        wantedBy = [ "graphical-session.target" ];
+        unitConfig = {
+          ConditionPathExists = "!%h/.config/gimbal-manager/update-icon-off";
+          StartLimitIntervalSec = 600;
+          StartLimitBurst = 10;
+        };
+        serviceConfig = {
+          Type = "exec";
+          ExecStart = "${gimbalManager}/bin/gimbal-manager --update-indicator";
+          Restart = "on-failure";
+          RestartSec = 20;
+          Nice = 10;
+        };
+      };
     systemd.user.timers.gimbal-update-notify = {
       description = "Start the Gimbal update notification hourly (it sends one a week)";
       wantedBy = [ "timers.target" ];
