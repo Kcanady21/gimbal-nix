@@ -3,7 +3,34 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 19, 2026 · Workspaces you can drag to, from the bar and the overview (Mango 0.19.17)
+
+- **Mango 0.19.17.** The window manager moves up to Mango 0.19.17:
+  smoother resize animations, a crash fix, and full-screen windows in
+  tiling layouts can be dragged. Everything Gimbal adds works as before;
+  for example, opening a window still leaves a maximized one maximized.
+- **Workspace overview on every monitor.** Super+Tab now opens the
+  workspace overview on all your monitors at once and closes them
+  together. The monitor you click on decides where you land; the others go
+  back to what they showed.
+- **Every window of a group.** Tabbed windows show side by side in the
+  workspace overview, each under its tab. Click one to bring it to the
+  front; drag any of them to move the group.
+- **Drag a window to another workspace.** While you move a window, press
+  Super+Tab (just Tab if you're holding Super): drop the window on any
+  workspace. Press Super+Tab again to go back to a normal drag.
+- **Workspaces in the bar.** The new Gimbal Workspaces widget looks like
+  Noctalia's own and adds two things: drop a window you're moving on a
+  number to send it to that workspace (you stay where you are), and rest
+  the pointer on a number to see a picture of that workspace. New installs
+  have it on the bar; on your own bar, enable Gimbal Workspaces in
+  Noctalia's Settings → Plugins and put it in place of Workspaces under
+  Settings → Bar.
+- Log out and back in after updating: Mango only changes at login.
+
 ## Dec 19, 2026 · Installers that check first, and apps from a project's own recipe (Gimbal Manager 0.69.0)
+
+Gimbal OS 7f9ef2a.
 
 - **Installers that check for tools and stop.** Some install scripts look
   for a tool, say "please install X" and quit. Gimbal Manager now reads
