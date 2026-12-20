@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests for gimbal_snapshots (run on every package build)."""
 
+import json
 import os
 import sys
 import tempfile
@@ -242,6 +243,257 @@ class SendPipe(unittest.TestCase):
             self.run_pair('sys.stderr.write("ERROR: send ioctl failed\\n"); sys.exit(1)')
         self.assertIn("send 1, receive 0", str(e.exception))
         self.assertIn("ERROR: send ioctl failed", str(e.exception))
+
+
+def fp_hex(value):
+    """Cargo's fingerprint file: hex of the u64's little-endian bytes."""
+    return value.to_bytes(8, "little").hex()
+
+
+class FakeTarget:
+    """A Cargo target folder: units in .fingerprint/ with their outputs."""
+
+    def __init__(self, root):
+        self.root = root
+        self.target = os.path.join(root, "proj", "target")
+        self.profile = os.path.join(self.target, "debug")
+        for part in (".fingerprint", "deps", "build", "examples", "incremental"):
+            os.makedirs(os.path.join(self.profile, part))
+        with open(os.path.join(self.target, "CACHEDIR.TAG"), "wb") as f:
+            f.write(g.CACHEDIR_SIGNATURE + b"\n# This file is a cache directory tag created by cargo.\n")
+        self.next_fp = 1
+
+    def unit(self, name, h, kind="lib", mtime=1000, profile=1, deps=(), size=100, crate=None):
+        """One unit; returns its fingerprint value for others' deps."""
+        crate = crate or name.replace("-", "_")
+        stem = "%s-%s" % (kind, crate)
+        d = os.path.join(self.profile, ".fingerprint", "%s-%s" % (name, h))
+        os.makedirs(d)
+        value = self.next_fp
+        self.next_fp += 1
+        with open(os.path.join(d, stem), "w") as f:
+            f.write(fp_hex(value))
+        with open(os.path.join(d, stem + ".json"), "w") as f:
+            json.dump({"rustc": 7, "features": "[]", "profile": profile, "compile_kind": 0,
+                       "rustflags": [], "deps": [[1, "x", False, v] for v in deps]}, f)
+        outs = [os.path.join(self.profile, "deps", "lib%s-%s.rlib" % (crate, h)),
+                os.path.join(self.profile, "deps", "%s-%s.d" % (crate, h))]
+        for p in outs:
+            with open(p, "wb") as f:
+                f.write(b"x" * size)
+        for p in [os.path.join(d, fn) for fn in os.listdir(d)] + outs:
+            os.utime(p, (mtime, mtime))
+        return value
+
+    def incremental(self, name, mtime):
+        d = os.path.join(self.profile, "incremental", name)
+        os.makedirs(os.path.join(d, "s-1"))
+        os.utime(os.path.join(d, "s-1"), (mtime, mtime))
+        os.utime(d, (mtime, mtime))
+        return d
+
+    def bytes_of(self, name, h):
+        """What one unit holds: its fingerprint folder and its outputs."""
+        total = g.path_bytes(os.path.join(self.profile, ".fingerprint", "%s-%s" % (name, h)))
+        for n in os.listdir(os.path.join(self.profile, "deps")):
+            if h in n:
+                total += g.path_bytes(os.path.join(self.profile, "deps", n))
+        return total
+
+    def has(self, name, h):
+        return os.path.isdir(os.path.join(self.profile, ".fingerprint", "%s-%s" % (name, h)))
+
+
+H1, H2, H3, H4 = "1111111111111111", "2222222222222222", "3333333333333333", "4444444444444444"
+
+
+def empty_proc(root):
+    proc = os.path.join(root, "proc")
+    os.makedirs(proc, exist_ok=True)
+    return proc
+
+
+class TrimCaches(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = self.tmp.name
+        self.t = FakeTarget(self.home)
+        self.proc = empty_proc(self.home + "-proc")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        import shutil
+        shutil.rmtree(self.home + "-proc", ignore_errors=True)
+
+    def trim(self, dry_run=False):
+        return g.trim_caches(self.home, dry_run=dry_run, proc=self.proc)
+
+    def test_three_copies_of_one_unit_keep_the_newest(self):
+        for h, t in ((H1, 1000), (H2, 3000), (H3, 2000)):
+            self.t.unit("gm-core", h, mtime=t)
+        expected = self.t.bytes_of("gm-core", H1) + self.t.bytes_of("gm-core", H3)
+        nbytes, skipped, lines = self.trim()
+        self.assertEqual(skipped, [])
+        self.assertEqual(nbytes, expected)
+        self.assertTrue(self.t.has("gm-core", H2))
+        self.assertFalse(self.t.has("gm-core", H1))
+        self.assertFalse(self.t.has("gm-core", H3))
+        self.assertEqual(sorted(os.listdir(os.path.join(self.t.profile, "deps"))),
+                         ["gm_core-%s.d" % H2, "libgm_core-%s.rlib" % H2])
+
+    def test_dry_run_removes_nothing(self):
+        self.t.unit("gm-core", H1, mtime=1000)
+        self.t.unit("gm-core", H2, mtime=2000)
+        nbytes, _, lines = self.trim(dry_run=True)
+        self.assertEqual(nbytes, self.t.bytes_of("gm-core", H1))
+        self.assertTrue(self.t.has("gm-core", H1))
+        self.assertIn("would clear", lines[0])
+
+    def test_a_lib_and_its_test_are_both_kept(self):
+        self.t.unit("gm-core", H1, kind="lib", mtime=1000)
+        self.t.unit("gm-core", H2, kind="test-lib", mtime=2000)
+        self.assertEqual(self.trim()[0], 0)
+        self.assertTrue(self.t.has("gm-core", H1) and self.t.has("gm-core", H2))
+
+    def test_check_and_build_copies_are_both_kept(self):
+        # clippy's check-mode unit and the real build differ in profile.
+        self.t.unit("gm-core", H1, profile=1, mtime=1000)
+        self.t.unit("gm-core", H2, profile=2, mtime=9000)
+        self.assertEqual(self.trim()[0], 0)
+
+    def test_an_older_copy_a_kept_unit_still_uses_stays(self):
+        # Two copies of syn in one build (different features): the newer
+        # one wins its group, but the kept app still depends on the older.
+        old_syn = self.t.unit("syn", H1, mtime=1000)
+        self.t.unit("syn", H2, mtime=2000)
+        self.t.unit("app", H3, mtime=3000, deps=[old_syn])
+        self.t.unit("syn", H4, mtime=500)
+        self.trim()
+        self.assertTrue(self.t.has("syn", H1))
+        self.assertTrue(self.t.has("syn", H2))
+        self.assertFalse(self.t.has("syn", H4))
+
+    def test_a_held_cargo_lock_skips_the_profile(self):
+        import fcntl
+        self.t.unit("gm-core", H1, mtime=1000)
+        self.t.unit("gm-core", H2, mtime=2000)
+        lock = os.path.join(self.t.profile, ".cargo-lock")
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            # flock locks belong to the open file: another open sees it held.
+            nbytes, skipped, lines = self.trim()
+        finally:
+            os.close(fd)
+        self.assertEqual((nbytes, skipped), (0, ["proj/target/debug"]))
+        self.assertIn("in use", lines[0])
+        self.assertTrue(self.t.has("gm-core", H1))
+        # Released: the next run trims.
+        expected = self.t.bytes_of("gm-core", H1)
+        self.assertEqual(self.trim()[0], expected)
+
+    def test_a_running_program_under_the_profile_skips_it(self):
+        self.t.unit("gm-core", H1, mtime=1000)
+        self.t.unit("gm-core", H2, mtime=2000)
+        pid = os.path.join(self.proc, "4242")
+        os.makedirs(os.path.join(pid, "fd"))
+        os.symlink(os.path.join(self.t.profile, "examples", "gm-sandbox"), os.path.join(pid, "exe"))
+        os.symlink("/somewhere/else", os.path.join(pid, "cwd"))
+        with open(os.path.join(pid, "comm"), "w") as f:
+            f.write("gm-sandbox\n")
+        nbytes, skipped, lines = self.trim()
+        self.assertEqual(skipped, ["proj/target/debug"])
+        self.assertIn("gm-sandbox", lines[0])
+        self.assertTrue(self.t.has("gm-core", H1))
+
+    def test_incremental_keeps_each_crates_latest_run(self):
+        keep_a = self.t.incremental("gm_core-aaa", 100000)
+        keep_b = self.t.incremental("gm_core-bbb", 100000 - 600)  # same run (test variant)
+        old = self.t.incremental("gm_core-ccc", 100000 - 7200)
+        other = self.t.incremental("gimbald-ddd", 5000)  # another crate's only folder
+        nbytes, _, lines = self.trim()
+        for d in (keep_a, keep_b, other):
+            self.assertTrue(os.path.isdir(d), d)
+        self.assertFalse(os.path.exists(old))
+        self.assertIn("1 old incremental", lines[0])
+
+    def test_other_folders_and_top_level_files_are_untouched(self):
+        self.t.unit("gm-core", H1, mtime=1000)
+        self.t.unit("gm-core", H2, mtime=2000)
+        keep = [os.path.join(self.t.profile, "gimbal-manager"),
+                os.path.join(self.t.profile, "libgm_core.rlib"),
+                os.path.join(self.t.target, "tmp", "x-%s" % H1),
+                os.path.join(self.t.target, "test-scratch", "libgm_core-%s.rlib" % H1),
+                os.path.join(self.home, "notcargo", "deps", "a-%s" % H1)]
+        for p in keep:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "w").close()
+        with open(os.path.join(self.home, "notcargo", "CACHEDIR.TAG"), "wb") as f:
+            f.write(g.CACHEDIR_SIGNATURE)
+        self.trim()
+        for p in keep + [os.path.join(self.t.target, "CACHEDIR.TAG")]:
+            self.assertTrue(os.path.exists(p), p)
+        self.assertEqual(g.find_cargo_targets(self.home, mounts=set()), [self.t.target])
+
+    def test_one_folder_only(self):
+        self.t.unit("gm-core", H1, mtime=1000)
+        self.t.unit("gm-core", H2, mtime=2000)
+        other = FakeTarget(os.path.join(self.home, "other"))
+        other.unit("gm-core", H1, mtime=1000)
+        other.unit("gm-core", H2, mtime=2000)
+        g.trim_caches(self.home, proc=self.proc, root=self.t.target)
+        self.assertFalse(self.t.has("gm-core", H1))
+        self.assertTrue(other.has("gm-core", H1))
+        g.trim_caches(self.home, proc=self.proc, root=os.path.join(self.home, "other"))
+        self.assertFalse(other.has("gm-core", H1))
+
+
+class ProcessesUsing(unittest.TestCase):
+    """HANDOFF-18 fix 2: a fake /proc tree."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.proc = os.path.join(self.tmp.name, "proc")
+        self.dir = "/home/kyle/proj/target/debug"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pid(self, n, comm, cwd="/home/kyle", exe="/run/current-system/sw/bin/bash", fds=(), maps=""):
+        d = os.path.join(self.proc, str(n))
+        os.makedirs(os.path.join(d, "fd"))
+        os.symlink(cwd, os.path.join(d, "cwd"))
+        os.symlink(exe, os.path.join(d, "exe"))
+        for i, target in enumerate(fds):
+            os.symlink(target, os.path.join(d, "fd", str(i)))
+        with open(os.path.join(d, "maps"), "w") as f:
+            f.write(maps)
+        with open(os.path.join(d, "comm"), "w") as f:
+            f.write(comm + "\n")
+
+    def test_nothing_under_the_folder(self):
+        self.pid(1, "bash")
+        self.assertEqual(g.processes_using(self.dir, self.proc), [])
+
+    def test_the_program_itself(self):
+        self.pid(1, "gm-sandbox", exe=self.dir + "/examples/gm-sandbox")
+        self.assertEqual(g.processes_using(self.dir, self.proc), ["gm-sandbox"])
+
+    def test_a_deleted_program_still_counts(self):
+        self.pid(1, "old", exe=self.dir + "/deps/app-1111111111111111 (deleted)")
+        self.assertEqual(g.processes_using(self.dir, self.proc), ["old"])
+
+    def test_a_mapped_library(self):
+        maps = ("7f00-7f10 r-xp 00000000 00:1f 123 /nix/store/x-glibc/lib/libc.so.6\n"
+                "7f20-7f30 r-xp 00000000 00:1f 456 %s/deps/libplugin-22.so\n" % self.dir)
+        self.pid(1, "host", maps=maps)
+        self.assertEqual(g.processes_using(self.dir, self.proc), ["host"])
+
+    def test_working_folder_and_open_files_as_before(self):
+        self.pid(1, "cargo", cwd=self.dir)
+        self.pid(2, "rustc", fds=[self.dir + "/deps/x.rmeta"])
+        self.pid(3, "vim", fds=["/home/kyle/proj/target/debugger.txt"])
+        self.assertEqual(g.processes_using(self.dir, self.proc), ["cargo", "rustc"])
 
 
 if __name__ == "__main__":

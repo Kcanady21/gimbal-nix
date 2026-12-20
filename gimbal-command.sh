@@ -57,6 +57,10 @@ Commands:
   snapshots free FOLDER
            Delete the snapshots that keep FOLDER's deleted files, after you
            confirm
+  snapshots trim-caches [--dry-run] [FOLDER]
+           Clear old build files from Rust (Cargo) build folders, keeping the
+           latest build; --dry-run only shows what would go. The daily check
+           does this too
   help     Show this help
 
 update, apply, back, install, remove, snapshots exclude FOLDER and
@@ -181,7 +185,8 @@ cmd_snapshots() {
       [[ $# -ge 2 ]] || die "Usage: gimbal snapshots free FOLDER"
       as_root "$tool" free "$2"
       ;;
-    *) die "unknown snapshots command \"$1\". Try: gimbal snapshots, gimbal snapshots exclude, gimbal snapshots free" ;;
+    trim-caches) shift; "$tool" trim-caches "$@" ;;
+    *) die "unknown snapshots command \"$1\". Try: gimbal snapshots, gimbal snapshots exclude, gimbal snapshots free, gimbal snapshots trim-caches" ;;
   esac
 }
 

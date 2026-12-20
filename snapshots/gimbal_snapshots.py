@@ -10,6 +10,10 @@ Root commands (systemd services, or `gimbal snapshots ...` through sudo):
   free DIR [--yes] delete the snapshots that keep DIR's deleted data; --yes
                    skips the typed answer (Gimbal Manager asked already)
 User commands:
+  trim-caches [--dry-run] [FOLDER]
+                   clear old build files from Cargo's target folders (all in
+                   your home, or those in FOLDER), keeping the latest build;
+                   the daily check runs it as the user
   show             what `gimbal snapshots` prints
   suggest          folders worth leaving out of snapshots
   status-line      the line `gimbal status` prints
@@ -481,29 +485,46 @@ def resolve_in_home(home, path):
     return real
 
 
-def processes_using(path):
-    """Names of programs with a file or working folder under `path`."""
+def _proc_path(link):
+    """A /proc link or maps path without the kernel's " (deleted)" mark."""
+    return link[:-len(" (deleted)")] if link.endswith(" (deleted)") else link
+
+
+def processes_using(path, proc="/proc"):
+    """Names of programs running from, or with a file or working folder
+    under, `path`: the working folder, open files, the program itself
+    (`exe`) and the files it has mapped (shared libraries, HANDOFF-18)."""
     users = set()
     prefix = path + "/"
-    for pid in os.listdir("/proc"):
+    for pid in os.listdir(proc):
         if not pid.isdigit():
             continue
+        base = os.path.join(proc, pid)
         links = []
+        for name in ("cwd", "exe"):
+            try:
+                links.append(_proc_path(os.readlink(os.path.join(base, name))))
+            except OSError:
+                pass
         try:
-            links.append(os.readlink("/proc/%s/cwd" % pid))
-        except OSError:
-            pass
-        try:
-            for fd in os.listdir("/proc/%s/fd" % pid):
+            for fd in os.listdir(os.path.join(base, "fd")):
                 try:
-                    links.append(os.readlink("/proc/%s/fd/%s" % (pid, fd)))
+                    links.append(_proc_path(os.readlink(os.path.join(base, "fd", fd))))
                 except OSError:
                     pass
         except OSError:
-            continue
+            pass
+        try:
+            with open(os.path.join(base, "maps"), errors="surrogateescape") as f:
+                for line in f:
+                    cols = line.rstrip("\n").split(None, 5)
+                    if len(cols) == 6 and cols[5].startswith("/"):
+                        links.append(_proc_path(cols[5]))
+        except OSError:
+            pass
         if any(link == path or link.startswith(prefix) for link in links):
             try:
-                with open("/proc/%s/comm" % pid) as f:
+                with open(os.path.join(base, "comm")) as f:
                     users.add(f.read().strip())
             except OSError:
                 users.add("process %s" % pid)
@@ -636,6 +657,318 @@ def excluded_folders(home):
                 continue
             stack.append(e.path)
     return sorted(out)
+
+
+# ------------------------------------------- trim-caches (HANDOFF-18)
+#
+# Cargo never deletes anything from target/. A new version or Cargo.lock
+# gives every changed unit a new hash, and the old copy stays. Each profile
+# folder (debug, release, ...) keeps, per build unit, only its newest copy
+# and every copy the kept ones still depend on; incremental/ keeps each
+# crate's folders from its latest run. A wrong guess only costs a rebuild.
+
+UNIT_HASH = re.compile(r"^(?P<name>.+)-(?P<hash>[0-9a-f]{16})$")
+INCREMENTAL_WINDOW = 3600
+TRIM_PARTS = (".fingerprint", "deps", "build", "examples")
+
+
+def mount_points():
+    points = set()
+    try:
+        with open("/proc/self/mountinfo") as f:
+            for line in f:
+                cols = line.split()
+                if len(cols) > 4:
+                    points.add(cols[4].replace("\\040", " "))
+    except OSError:
+        pass
+    return points
+
+
+def cargo_profiles(target):
+    """Profile folders of a Cargo target folder: debug, release, custom
+    profiles, and <triple>/<profile> for other targets."""
+    out = []
+    for first in sorted(os.listdir(target)):
+        p = os.path.join(target, first)
+        if not os.path.isdir(p) or os.path.islink(p):
+            continue
+        if os.path.isdir(os.path.join(p, ".fingerprint")):
+            out.append(p)
+            continue
+        try:
+            inner = sorted(os.listdir(p))
+        except OSError:
+            continue
+        for second in inner:
+            q = os.path.join(p, second)
+            if os.path.isdir(q) and not os.path.islink(q) and os.path.isdir(os.path.join(q, ".fingerprint")):
+                out.append(q)
+    return out
+
+
+def find_cargo_targets(home, mounts=None, include_root=False):
+    """Cargo target folders below home: a valid CACHEDIR.TAG and a profile
+    folder with .fingerprint/. Unlike find_cache_folders this goes into the
+    subvolumes the check made (they have their own st_dev), but never into
+    other mounts."""
+    mounts = mount_points() if mounts is None else mounts
+    found = []
+    stack = [home]
+    while stack:
+        d = stack.pop()
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            continue
+        if ((d != home or include_root) and any(e.name == "CACHEDIR.TAG" for e in entries)
+                and valid_cachedir_tag(d)):
+            if cargo_profiles(d):
+                found.append(d)
+            continue
+        for e in entries:
+            try:
+                if e.is_dir(follow_symlinks=False) and e.path not in mounts:
+                    stack.append(e.path)
+            except OSError:
+                continue
+    return sorted(found)
+
+
+def cargo_lock_held(profile):
+    """True while a Cargo build holds the profile's lock (a non-blocking
+    flock that fails); released at once."""
+    import fcntl
+    try:
+        fd = os.open(os.path.join(profile, ".cargo-lock"), os.O_RDONLY | os.O_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+    return False
+
+
+def read_units(profile):
+    """Every build unit in .fingerprint/: hash -> its name, the kinds of its
+    JSON files, newest mtime, settings, the fingerprints it depends on and
+    its own fingerprints."""
+    units = {}
+    fp = os.path.join(profile, ".fingerprint")
+    for entry in os.listdir(fp):
+        m = UNIT_HASH.match(entry)
+        d = os.path.join(fp, entry)
+        if not m or not os.path.isdir(d) or os.path.islink(d):
+            continue
+        unit = {"name": m.group("name"), "hash": m.group("hash"), "stems": set(), "mtime": 0.0,
+                "settings": set(), "deps": set(), "own": set()}
+        try:
+            files = os.listdir(d)
+        except OSError:
+            continue
+        for fn in files:
+            full = os.path.join(d, fn)
+            try:
+                unit["mtime"] = max(unit["mtime"], os.lstat(full).st_mtime)
+            except OSError:
+                continue
+            if fn.endswith(".json"):
+                stem = fn[:-5]
+                unit["stems"].add(stem)
+                data = read_json(full, {}) or {}
+                # Units that differ in these are different builds (check vs
+                # build, tests, other flags), never old copies of each other.
+                unit["settings"].add((stem, str(data.get("profile")), str(data.get("compile_kind")),
+                                      json.dumps(data.get("rustflags"), sort_keys=True)))
+                for dep in data.get("deps") or []:
+                    if isinstance(dep, list) and dep and isinstance(dep[-1], int):
+                        unit["deps"].add(dep[-1])
+        for stem in unit["stems"]:
+            try:
+                with open(os.path.join(d, stem)) as f:
+                    # Cargo writes the u64 as hex of its little-endian bytes.
+                    unit["own"].add(int.from_bytes(bytes.fromhex(f.read().strip()), "little"))
+            except (OSError, ValueError):
+                pass
+        if unit["stems"]:
+            units[unit["hash"]] = unit
+    return units
+
+
+def stale_units(units):
+    """Hashes of old copies: per (name, kinds, settings) the newest copy is
+    kept, and so is every unit a kept unit depends on."""
+    groups = {}
+    for h, u in units.items():
+        key = (u["name"], frozenset(u["settings"]))
+        best = groups.get(key)
+        if best is None or u["mtime"] > units[best]["mtime"]:
+            groups[key] = h
+    by_fingerprint = {}
+    for h, u in units.items():
+        for v in u["own"]:
+            by_fingerprint.setdefault(v, set()).add(h)
+    keep = set()
+    todo = list(groups.values())
+    while todo:
+        h = todo.pop()
+        if h in keep:
+            continue
+        keep.add(h)
+        for v in units[h]["deps"]:
+            todo.extend(by_fingerprint.get(v, ()))
+    return sorted(set(units) - keep)
+
+
+def incremental_stale(profile, window=INCREMENTAL_WINDOW):
+    """incremental/ folders older than an hour before their crate's newest."""
+    inc = os.path.join(profile, "incremental")
+    try:
+        names = os.listdir(inc)
+    except OSError:
+        return []
+    by_crate = {}
+    for n in names:
+        full = os.path.join(inc, n)
+        if "-" not in n or not os.path.isdir(full) or os.path.islink(full):
+            continue
+        newest = os.lstat(full).st_mtime
+        try:
+            for e in os.scandir(full):
+                newest = max(newest, e.stat(follow_symlinks=False).st_mtime)
+        except OSError:
+            pass
+        by_crate.setdefault(n.rsplit("-", 1)[0], []).append((newest, full))
+    out = []
+    for folders in by_crate.values():
+        top = max(t for t, _ in folders)
+        out.extend(p for t, p in folders if t < top - window)
+    return sorted(out)
+
+
+def path_bytes(path):
+    """Bytes a file or folder holds on its own (hard links shared out)."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return 0
+    if not os.path.isdir(path) or os.path.islink(path):
+        return st.st_size // max(1, st.st_nlink) if os.path.isfile(path) else 0
+    total = 0
+    for dirpath, _, filenames in os.walk(path):
+        for fn in filenames:
+            try:
+                s = os.lstat(os.path.join(dirpath, fn))
+            except OSError:
+                continue
+            if not os.path.islink(os.path.join(dirpath, fn)):
+                total += s.st_size // max(1, s.st_nlink)
+    return total
+
+
+def trim_plan(profile):
+    """(paths to remove, old copies, old incremental folders) for one profile."""
+    units = read_units(profile)
+    stale = set(stale_units(units))
+    paths = []
+    if stale:
+        pattern = re.compile(r"^.+-(?P<hash>[0-9a-f]{16})(\..*)?$")
+        for part in TRIM_PARTS:
+            d = os.path.join(profile, part)
+            try:
+                names = os.listdir(d)
+            except OSError:
+                continue
+            for n in names:
+                m = pattern.match(n)
+                if m and m.group("hash") in stale:
+                    paths.append(os.path.join(d, n))
+    inc = incremental_stale(profile)
+    return sorted(paths) + inc, len(stale), len(inc)
+
+
+def remove_path(path):
+    if os.path.isdir(path) and not os.path.islink(path):
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+
+
+def trim_caches(home, dry_run=False, proc="/proc", root=None):
+    """Trim every Cargo target folder under home (or under root, a folder in
+    it). Returns (bytes, skipped profiles relative to home, per-folder lines)."""
+    total, skipped, lines = 0, [], []
+    targets = (find_cargo_targets(root, include_root=True) if root else find_cargo_targets(home))
+    for target in targets:
+        for profile in cargo_profiles(target):
+            rel = os.path.relpath(profile, home)
+            if cargo_lock_held(profile):
+                skipped.append(rel)
+                lines.append("%s: in use (a build is running)" % rel)
+                continue
+            using = processes_using(profile, proc)
+            if using:
+                skipped.append(rel)
+                lines.append("%s: in use by %s" % (rel, ", ".join(using)))
+                continue
+            paths, copies, inc = trim_plan(profile)
+            nbytes = 0
+            for p in paths:
+                size = path_bytes(p)
+                if not dry_run:
+                    remove_path(p)
+                    # Count only what really went (a file the user can't
+                    # remove stays).
+                    size -= path_bytes(p) if os.path.lexists(p) else 0
+                nbytes += size
+            total += nbytes
+            if paths:
+                lines.append("%s: %s %s (%d old build copies, %d old incremental folders)"
+                             % (rel, "would clear" if dry_run else "cleared", human(nbytes), copies, inc))
+            else:
+                lines.append("%s: nothing old" % rel)
+    return total, skipped, lines
+
+
+def cmd_trim_caches(args):
+    dry_run = "--dry-run" in args
+    as_json = "--json" in args
+    rest = [a for a in args if a not in ("--dry-run", "--json")]
+    if len(rest) > 1 or any(a.startswith("-") for a in rest):
+        raise Refusal("Usage: gimbal-snapshots trim-caches [--dry-run] [FOLDER]")
+    if os.geteuid() == 0:
+        raise Refusal("Run gimbal-snapshots trim-caches as yourself, without sudo.")
+    home = os.path.realpath(os.path.expanduser("~"))
+    root = resolve_in_home(home, rest[0]) if rest else None
+    total, skipped, lines = trim_caches(home, dry_run=dry_run, root=root)
+    if as_json:
+        print(json.dumps({"bytes": total, "skipped": skipped}))
+        return 0
+    for line in lines:
+        print(line)
+    print("%s %s of old build files." % ("Would clear" if dry_run else "Cleared", human(total)))
+    return 0
+
+
+def trim_as_user(name, home, uid, gid):
+    """The check runs as root: trim as the user, whose files they are."""
+    env = {"HOME": home, "USER": name, "LOGNAME": name, "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+           "LANG": "C.UTF-8"}
+    p = subprocess.run([sys.executable, os.path.abspath(__file__), "trim-caches", "--json"],
+                       capture_output=True, text=True, env=env, cwd=home,
+                       user=uid, group=gid, extra_groups=[], check=False)
+    if p.returncode != 0:
+        raise RuntimeError("trim-caches failed (%d): %s" % (p.returncode, p.stderr.strip()[-300:]))
+    data = json.loads(p.stdout.strip().splitlines()[-1])
+    return int(data.get("bytes", 0)), list(data.get("skipped") or [])
 
 
 def cmd_exclude(args):
@@ -874,6 +1207,14 @@ def cmd_check(args):
                 skipped.append(os.path.relpath(d, home))
                 print("failed %s: %s" % (d, e), file=sys.stderr)
 
+    # 5b. Old build files (HANDOFF-18), as the user.
+    trimmed, trim_skipped = 0, []
+    if cfg.get("trimCaches", True):
+        try:
+            trimmed, trim_skipped = trim_as_user(name, home, uid, gid)
+        except (RuntimeError, OSError, ValueError) as e:
+            print("trimming build caches failed: %s" % e, file=sys.stderr)
+
     # 6. Write.
     prev = read_json(check_file(uid), {}) or {}
     all_findings = (prev.get("findings") or []) + findings
@@ -887,14 +1228,18 @@ def cmd_check(args):
         "lookAhead": list(lookahead.values()),
         "cachesConverted": converted,
         "cachesSkipped": skipped,
+        "cachesTrimmedBytes": trimmed,
+        "cachesTrimSkipped": trim_skipped,
         "compared": len(pairs),
         "compareSeconds": compare_seconds,
         "measured": consistent,
     })
     write_json(os.path.join(STATE_DIR, "check-state.json"), state, 0o600)
     cmd_space([])
-    print("checked %d snapshot pairs in %.1f s; %d findings; caches converted %d, skipped %d"
-          % (len(pairs), compare_seconds, len(findings), len(converted), len(skipped)))
+    print("checked %d snapshot pairs in %.1f s; %d findings; caches converted %d, skipped %d; "
+          "old build files cleared %s, %d in use"
+          % (len(pairs), compare_seconds, len(findings), len(converted), len(skipped),
+             human(trimmed), len(trim_skipped)))
     return 0
 
 
@@ -1057,6 +1402,8 @@ def cmd_show(args):
         print("\nBuild output left out automatically on the last check:")
         for c in data["cachesConverted"]:
             print("  " + c)
+    if data.get("cachesTrimmedBytes"):
+        print("\nOld build files cleared: %s" % human(data["cachesTrimmedBytes"]))
     return 0
 
 
@@ -1179,6 +1526,7 @@ COMMANDS = {
     "suggest": cmd_suggest,
     "status-line": cmd_status_line,
     "notify": cmd_notify,
+    "trim-caches": cmd_trim_caches,
 }
 
 

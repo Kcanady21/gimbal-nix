@@ -314,5 +314,44 @@ pkgs.testers.nixosTest {
         assert sh("stat -c %U:%a /var/lib/gimbal-snapshots/user-1000").strip() == "kyle:700"
         status, out = machine.execute("su bob -s /bin/sh -c 'cat /var/lib/gimbal-snapshots/user-1000/check.json' 2>&1")
         assert status != 0 and "Permission denied" in out, out
+
+    with subtest("10. the daily check clears old build files as the user (HANDOFF-18)"):
+        # proj/target is a subvolume since subtest 5. debug gets three
+        # copies of one unit; release is locked by a running "build".
+        as_kyle("mkdir -p ~/proj/target/release/.fingerprint && touch ~/proj/target/release/.cargo-lock")
+        as_kyle(r"""python3 - <<'EOF'
+    import json, os
+    p = os.path.expanduser("~/proj/target/debug")
+    for i, (h, t) in enumerate((("1111111111111111", 1000), ("2222222222222222", 3000), ("3333333333333333", 2000))):
+        d = os.path.join(p, ".fingerprint", "app-" + h)
+        os.makedirs(d)
+        open(os.path.join(d, "lib-app"), "w").write((i + 1).to_bytes(8, "little").hex())
+        json.dump({"profile": 1, "compile_kind": 0, "rustflags": [], "deps": []}, open(os.path.join(d, "lib-app.json"), "w"))
+        os.makedirs(os.path.join(p, "deps"), exist_ok=True)
+        f = os.path.join(p, "deps", "libapp-%s.rlib" % h)
+        open(f, "wb").write(b"x" * 1000000)
+        for x in (f, os.path.join(d, "lib-app"), os.path.join(d, "lib-app.json")):
+            os.utime(x, (t, t))
+    EOF""")
+        # A root-owned old copy: the user can't remove it, root could. It
+        # staying proves the check trimmed as the user.
+        sh("mkdir /home/kyle/proj/target/debug/.fingerprint/app-4444444444444444 && cd /home/kyle/proj/target/debug/.fingerprint/app-4444444444444444 && printf 0500000000000000 > lib-app && echo '{\"profile\": 1, \"compile_kind\": 0, \"rustflags\": [], \"deps\": []}' > lib-app.json && touch -d @500 lib-app lib-app.json")
+        machine.execute("su kyle -s /bin/sh -c 'exec flock /home/kyle/proj/target/release/.cargo-lock sleep 600' >/dev/null 2>&1 &")
+        machine.wait_until_succeeds("pgrep -u kyle -x sleep")
+        dry = as_kyle("gimbal-snapshots trim-caches --dry-run")
+        print(dry)
+        assert "proj/target/debug: would clear" in dry and "proj/target/release: in use" in dry, dry
+        assert sh("ls /home/kyle/proj/target/debug/deps | wc -l").strip() == "3"
+        status, out = machine.execute("gimbal-snapshots trim-caches 2>&1")
+        assert status != 0 and "without sudo" in out, out
+        data = check()
+        assert data["cachesTrimmedBytes"] >= 2000000, data
+        assert data["cachesTrimSkipped"] == ["proj/target/release"], data
+        left = sh("ls /home/kyle/proj/target/debug/deps /home/kyle/proj/target/debug/.fingerprint")
+        assert "libapp-2222222222222222.rlib" in left and "1111111111111111" not in left and "3333333333333333" not in left, left
+        assert "app-4444444444444444" in left, left
+        show = as_kyle("gimbal-snapshots show")
+        assert "Old build files cleared: 2" in show, show
+        sh("pkill -u kyle -x sleep || true")
   '';
 }

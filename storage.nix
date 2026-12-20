@@ -10,7 +10,7 @@ let
   # Read by gimbal-snapshots (snapshots/gimbal_snapshots.py).
   toolConfig = {
     user = config.gimbal.user;
-    inherit (cfg) autoExcludeCaches thresholds;
+    inherit (cfg) autoExcludeCaches trimCaches thresholds;
     # Big data that can be downloaded again: suggested for leaving out when
     # they exist and are large (S4, S10). Relative to the home folder.
     bigFolders = [
@@ -56,6 +56,19 @@ in
         The daily check turns folders marked with CACHEDIR.TAG (Cargo's
         target/, Python's .venv, ...) into their own subvolumes, so build
         output never fills the snapshots. Folders in use are skipped.
+      '';
+    };
+
+    trimCaches = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        The daily check clears old build files from Cargo's target folders
+        in the user's home, as the user (HANDOFF-18): per build unit only the
+        newest copy and what it still depends on stay, and incremental/
+        keeps each crate's latest run. Profiles in use are skipped. The only
+        cost of a wrong guess is a rebuild. Also by hand:
+        `gimbal-snapshots trim-caches [--dry-run]`.
       '';
     };
 
