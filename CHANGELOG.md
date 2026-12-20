@@ -3,7 +3,24 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 20, 2026 · Old build files are cleared every day
+
+Gimbal OS b3a25ba.
+
+- **Rust build folders keep only the latest build.** Each time you build a
+  project, Cargo keeps the old copies too, and they can grow to hundreds of
+  gigabytes. The daily snapshot check now clears them, keeping what your
+  latest builds (and clippy) still use, so the next build doesn't start over.
+  A folder with a build running, or a program running from it, is left
+  alone until the next day.
+- **Clear them yourself any time.** `gimbal snapshots trim-caches` clears
+  them now; add `--dry-run` to see how much it would free first, or name one
+  project folder. `gimbal snapshots` shows how much the last check cleared.
+  To turn the daily clearing off, set `gimbal.snapshots.trimCaches = false`.
+
 ## Dec 19, 2026 · An update icon in the bar (Gimbal Manager 0.71.0)
+
+Gimbal OS decaa47.
 
 - **An icon in the bar while updates wait.** When Gimbal OS, an app or
   firmware has an update, an icon sits in the bar's tray until it's
