@@ -311,6 +311,18 @@
       # systems and the installer compare this number before taking an update.
       lib.installerInterface = 1;
 
+      # One imported .deb or AppImage built as the person, before any
+      # password, for Gimbal Manager's trial launch (gimbal-manager-prompts/
+      # M50-the-screener.md, B3): the builders apps.nix uses, with this
+      # flake's own nixpkgs. `app` is the entry Gimbal Manager would install
+      # (id, file, sha256, version, depends, mode); the file is already in
+      # the store, added by the person.
+      lib.trialApp = { kind, app }:
+        let pkgs = import nixpkgs { inherit system; };
+        in if kind == "appimage"
+          then (pkgs.callPackage ./lib/appimage-app.nix { }) app
+          else (pkgs.callPackage ./lib/deb-app.nix { }) app;
+
       # The installer writes the hardware and host-specific module.
       # Accept either the original single-path call (so an existing install
       # without the new setting still evaluates) or the attrset form carrying
@@ -567,6 +579,12 @@
         # M49: an app from a project's own flake (PengVIn at one commit), its
         # menu entry, and a refused local path. Evaluation only.
         #   nix build .#checks.x86_64-linux.apps-flakes
+        # M50 B3: lib.trialApp evaluates for a .deb and an AppImage.
+        trial-app = import ./checks/trial-app.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          trialApp = self.lib.trialApp;
+        };
         apps-flakes = import ./checks/apps-flakes.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs) lib;
