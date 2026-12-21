@@ -75,6 +75,8 @@ appimageTools.wrapType2 {
         sed -i -E "s|^Icon=.*|Icon=${app.id}|" "$target"
       fi
     fi
+    # It starts in its room (M51).
+    ${(import ./room.nix { inherit lib stdenv; }).wrap { inherit (app) id; }}
   '';
 
   meta = {

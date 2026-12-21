@@ -585,6 +585,11 @@
           inherit (nixpkgs) lib;
           trialApp = self.lib.trialApp;
         };
+        # M51: what makes a downloaded app start in its room.
+        room-wrap = import ./checks/room-wrap.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+        };
         apps-flakes = import ./checks/apps-flakes.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs) lib;

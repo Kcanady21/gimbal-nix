@@ -317,6 +317,26 @@ let
     && lib.any (p: lib.hasPrefix p (f.url or "")) [ "github:" "gitlab:" "sourcehut:" "git+https://" ]
     && builtins.match "[A-Za-z0-9_.+-]+" (f.attr or "") != null
     && !(lib.hasInfix "?" f.url) && !(lib.hasInfix "#" f.url);
+  # A flake app's package as it is, but for its programs, which start in
+  # its room (M51), and what names them by full path: menu entries, D-Bus
+  # services and autostart entries. The project's own package isn't rebuilt.
+  roomedFlake = id: pkg: pkgs.runCommandLocal "${pkg.name or id}-room" {
+    passthru = { flakePackage = pkg; };
+    meta = lib.filterAttrs (n: _: builtins.elem n [ "description" "homepage" "mainProgram" ]) (pkg.meta or { });
+  } ''
+    mkdir -p "$out"
+    ${pkgs.lndir}/bin/lndir -silent ${pkg} "$out"
+    for d in "$out"/share/applications "$out"/share/dbus-1 "$out"/etc/xdg/autostart; do
+      [ -d "$d" ] || continue
+      find "$d" -type l | while read -r f; do
+        [ -f "$f" ] && grep -qF "${pkg}/bin/" "$f" || continue
+        cp --remove-destination "$(readlink -f "$f")" "$f"
+        chmod u+w "$f"
+        sed -i "s#${pkg}/bin/#$out/bin/#g" "$f"
+      done
+    done
+    ${(import ./lib/room.nix { inherit lib; inherit (pkgs) stdenv; }).wrap { inherit id; }}
+  '';
   flakeApp = f:
     let
       ok = if flakeFieldsOk f then f
@@ -325,6 +345,7 @@ let
       system = pkgs.stdenv.hostPlatform.system;
       pkg = (outputs.packages.${system} or { }).${f.attr}
         or (throw "apps.json: flake app ${f.id}: its flake has no package ${f.attr} for ${system}");
+      roomed = roomedFlake f.id pkg;
       menu = f.menu or null;
       menuOk = menu != null
         && builtins.match "[A-Za-z0-9_.+-]+" menu.program != null
@@ -332,11 +353,11 @@ let
       item = pkgs.makeDesktopItem ({
         name = f.id;
         desktopName = menu.name;
-        exec = lib.concatStringsSep " " ([ "${pkg}/bin/${menu.program}" ] ++ (menu.args or [ ]));
+        exec = lib.concatStringsSep " " ([ "${roomed}/bin/${menu.program}" ] ++ (menu.args or [ ]));
         categories = [ "Utility" ];
       } // lib.optionalAttrs ((menu.icon or "") != "") { icon = menu.icon; });
     in
-    [ pkg ] ++ lib.optional (menu != null)
+    [ roomed ] ++ lib.optional (menu != null)
       (if menuOk then item else throw "apps.json: flake app ${f.id}: its menu entry has a program or words Gimbal doesn't take");
 
   # M48 B1: lib/program-packages.nix, every attribute checked to exist, so

@@ -299,15 +299,24 @@ let
       fi
       cat > "$out/bin/$name" <<WRAP
     #!${stdenv.shell}
-    bridge=/run/current-system/sw/bin/gimbal-apt-bridge
-    if [ -x "\$bridge" ]; then
-      exec "\$bridge" run ${lib.escapeShellArg app.id} -- "$b/$name" "\$@"
-    fi
+    # The bridge is a part of the app's room (M51); an older Gimbal Manager
+    # has only the bridge.
+    for start in gimbal-room gimbal-apt-bridge; do
+      if [ -x "/run/current-system/sw/bin/\$start" ]; then
+        exec "/run/current-system/sw/bin/\$start" run ${lib.escapeShellArg app.id} -- "$b/$name" "\$@"
+      fi
+    done
     exec "$b/$name.direct" "\$@"
     WRAP
       chmod +x "$out/bin/$name"
     done
   '';
+
+  # Every program in $out/bin starts in the app's room (M51).
+  roomWrap = (import ./room.nix { inherit lib stdenv; }).wrap {
+    inherit (app) id;
+    bridge = lib.optionals (app ? aptBridge) (app.aptBridge.programs or [ app.id ]);
+  };
 
   patched = stdenv.mkDerivation {
     pname = app.id;
@@ -437,6 +446,7 @@ let
       ${desktopFix "launcher"}
       ${bridgeWrap}
       ${extraFixup}
+      ${roomWrap}
     '';
   };
 
@@ -491,6 +501,7 @@ let
       chmod -R u+w "$out/share"
       ${desktopFix "launcher"}
       ${bridgeWrap}
+      ${roomWrap}
       runHook postInstall
     '';
   };
