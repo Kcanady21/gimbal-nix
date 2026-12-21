@@ -5,6 +5,12 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 21, 2026 · Weekly updates
 
+- **Bug and security fixes** for the whole system from NixOS.
+
+## Dec 21, 2026 · Weekly updates
+
+Gimbal OS 79a5483.
+
 - **NixOS 26.11.3221** (was 26.11.2936): the latest bug and security fixes
   for the whole system.
 - New versions: **Linux 7.3.10** (was 7.3.9), **Zen 1.27.1b** (was 1.27b).
