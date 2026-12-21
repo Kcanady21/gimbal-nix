@@ -3,7 +3,15 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 21, 2026 · Weekly updates
+
+- **NixOS 26.11.3221** (was 26.11.2936): the latest bug and security fixes
+  for the whole system.
+- New versions: **Linux 7.3.10** (was 7.3.9), **Zen 1.27.1b** (was 1.27b).
+
 ## Dec 21, 2026 · Snapping to the top of the screen works under the bar again
+
+Gimbal OS ec69c03.
 
 - **Dragging a window to the top edge or a top corner snaps it again.** In
   the traditional layout, the top edge, the top corners and the top middle
