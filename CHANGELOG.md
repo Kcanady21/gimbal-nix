@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 21, 2026 · See what an app does before you install it (Gimbal Manager 0.72.0, Gimbal Files 0.4.0)
+
+- **Every install is tried first.** Install commands, .deb files, AppImages
+  and apps from a project's own recipe run for a minute on a hidden screen,
+  in a sandbox. The review then shows what the app connected to and a
+  picture of what it showed.
+- **A label at the top of the review:** Known publisher, Not yet known to
+  Gimbal, or Warning signs found, with each reason and what showed it, such
+  as looking for your SSH keys or setting itself to start when you log in.
+  With warning signs, Install asks a second time.
+- **You can turn the trial off** in the Library under "When you install an
+  app", or press Skip for one app.
+- **Projects you cloned yourself get the same check.** Right-click the
+  folder in Gimbal Files and choose Install with Gimbal Manager…, or run
+  `gimbal install FOLDER` in a terminal.
+- **Updates that look worse are held.** A weekly .deb or AppImage update
+  whose check comes out worse than the version you have isn't installed by
+  itself; the Library says why.
+
 ## Dec 21, 2026 · Weekly updates
+
+Gimbal OS 7d0d576.
 
 - **Bug and security fixes** for the whole system from NixOS.
 

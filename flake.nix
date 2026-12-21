@@ -43,7 +43,7 @@
   # Gimbal Files is built from source. Updating it: move the tag in the URL
   # below, run `nix flake update gimbal-files`, then deploy.
   inputs.gimbal-files = {
-    url = "github:Kcanady21/gimbal-files/v0.3.4";
+    url = "github:Kcanady21/gimbal-files/v0.4.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Gimbal Text is built from source too. Replace v0.1.0 with the first
@@ -74,7 +74,7 @@
   # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
   # move the tag below, run `nix flake update gimbal-manager`, then deploy.
   inputs.gimbal-manager = {
-    url = "github:Kcanady21/gimbal-manager/v0.71.0";
+    url = "github:Kcanady21/gimbal-manager/v0.72.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
