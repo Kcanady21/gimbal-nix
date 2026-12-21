@@ -3,6 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 21, 2026 · Snapping to the top of the screen works under the bar again
+
+- **Dragging a window to the top edge or a top corner snaps it again.** In
+  the traditional layout, the top edge, the top corners and the top middle
+  sit under the bar. Since Dec 19 a window let go there went back where it
+  started, unless the pointer happened to be in a gap of the bar. Now the
+  bar only takes a window when a workspace number in Gimbal Workspaces is
+  under the pointer; anywhere else the window snaps as usual. Takes effect
+  after logging out and in.
+
 ## Dec 20, 2026 · Old build files are cleared every day
 
 Gimbal OS b3a25ba.
