@@ -134,8 +134,13 @@ let
   allBridgePrograms = lib.concatLists (lib.mapAttrsToList (id: b: b.programs or [ id ]) aptBridge);
   appImageApp = pkgs.callPackage ./lib/appimage-app.nix { };
   appimages = apps.appimages or [ ];
+  tarApp = pkgs.callPackage ./lib/tar-app.nix { };
+  tars = apps.tars or [ ];
   debIds = map (d: d.id) (apps.debs or [ ]);
+  appimageIds = map (a: a.id) appimages;
+  flakeIds = map (f: f.id) (apps.flakes or [ ]);
   clashingAppimages = lib.filter (a: builtins.elem a.id debIds) appimages;
+  clashingTars = lib.filter (t: builtins.elem t.id (debIds ++ appimageIds ++ flakeIds)) tars;
   # ArtCraft Launcher's Settings › AI agents (and its apps' connection to
   # AI apps over MCP) is hidden behind ArtCraft's `AI-MCP` feature flag,
   # which its .debs leave off; the flag is read only from
@@ -153,10 +158,12 @@ let
   known = import ./lib/deb-nixpkgs.nix;
   commands = import ./lib/install-commands.nix;
   knownAppimages = import ./lib/appimage-nixpkgs.nix;
+  knownTars = import ./lib/tar-nixpkgs.nix;
+  knownTarsAttr = lib.filterAttrs (_: e: e ? attr) knownTars;
   knownFlathub = import ./lib/flathub-nixpkgs.nix;
   knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e)
     (lib.attrValues known ++ lib.attrValues commands ++ lib.attrValues knownAppimages
-      ++ lib.attrValues knownFlathub));
+      ++ lib.attrValues knownTarsAttr ++ lib.attrValues knownFlathub));
   # The package list search uses (F11), for this system's own nixpkgs.
   # Since M41 it also lists the rolling branch's version where it differs.
   packageList = pkgs.callPackage ./lib/nixpkgs-packages.nix { } config.system.nixos.revision appsRev;
@@ -371,11 +378,27 @@ let
       if pkgs ? ${attr} then attr
       else throw "lib/program-packages.nix: ${prog} = \"${attr}\", which nixpkgs doesn't have")
     (import ./lib/program-packages.nix);
+  zenVersion = fieldOf (pkgs.callPackage ./packages/zen.nix { }) (x: x.version or "") "";
+  tarEntry = e:
+    if e ? attr then entry e
+    else if e ? recipe && recipes ? ${e.recipe} then {
+      recipe = e.recipe;
+      name = e.name;
+      description = recipes.${e.recipe}.summary or "";
+    } // recipeVersions e.recipe recipes.${e.recipe}
+    else if e ? builtin && e.builtin == "zen" then {
+      builtin = "zen";
+      name = e.name;
+      description = "Zen Browser, a Firefox-based web browser (Gimbal OS's own build).";
+      version = zenVersion;
+    }
+    else null;
   index = pkgs.writeTextDir "share/gimbal/nixpkgs-apps.json" (builtins.toJSON {
     version = 1;
     apps = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) known);
     commands = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) commands);
     appimages = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownAppimages);
+    tars = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: tarEntry) knownTars);
     flathub = lib.filterAttrs (_: v: v != null) (lib.mapAttrs (_: entry) knownFlathub);
     recipes = indexRecipes;
     inherit needsSetup;
@@ -442,6 +465,10 @@ in
       message = "apps.json lists an AppImage with the same id as a .deb: ${lib.concatMapStringsSep ", " (a: a.id) clashingAppimages}.";
     }
     {
+      assertion = clashingTars == [ ];
+      message = "apps.json lists a tar app with the same id as another app: ${lib.concatMapStringsSep ", " (t: t.id) clashingTars}.";
+    }
+    {
       assertion = unknownRecipes == [ ];
       message = "apps.json lists recipes Gimbal doesn't have: ${lib.concatMapStringsSep ", " (r: r.id) unknownRecipes}.";
     }
@@ -476,6 +503,7 @@ in
     lib.concatMap flakeApp (apps.flakes or [ ])
     ++ map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
     ++ map appImageApp appimages
+    ++ map tarApp tars
     ++ map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
     ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)
     ++ lib.filter (p: p != null) translatedPrograms

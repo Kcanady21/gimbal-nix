@@ -321,6 +321,8 @@
         let pkgs = import nixpkgs { inherit system; };
         in if kind == "appimage"
           then (pkgs.callPackage ./lib/appimage-app.nix { }) app
+          else if kind == "tar"
+          then (pkgs.callPackage ./lib/tar-app.nix { }) app
           else (pkgs.callPackage ./lib/deb-app.nix { }) app;
 
       # The installer writes the hardware and host-specific module.

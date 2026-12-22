@@ -3,6 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Unreleased · Install apps from a tar file (M52)
+
+- **Apps downloaded as a tar file install like a .deb or an AppImage.** Click
+  **Install a tar file…** in Gimbal Manager, right-click a tar archive in
+  Gimbal Files and choose **Install with Gimbal Manager…**, or run
+  `gimbal install FILE.tar.gz`. Double-clicking a tar file still opens it as
+  a folder in Gimbal Files.
+- **Gimbal checks if it already knows the app** (such as Antigravity,
+  JetBrains Toolbox, Syncthing, or Zen Browser) and offers that version first,
+  showing both versions so you can tell when a tar file is newer.
+- **Ready-made x86-64 apps only.** Source code, cursor/icon themes, font
+  packs, libraries, programs for another processor, and archives with an
+  `install.sh` script are each turned away with a plain explanation.
+- **Electron apps** like Antigravity get their real name, version and icon
+  from inside `app.asar`, and `chrome-sandbox` is dropped during the Nix
+  build.
+- **Checked and kept in a room** like AppImages, with Remove, rollback, and
+  export & restore carrying the stored archive.
+
 ## Dec 21, 2026 · File windows open in apps from a project's own recipe
 
 Gimbal OS a8863b4.

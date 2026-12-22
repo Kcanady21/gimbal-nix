@@ -40,11 +40,29 @@ let
       sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
     };
   };
+  tar = trialApp {
+    kind = "tar";
+    app = {
+      id = "demo-tar";
+      name = "Demo Tar";
+      version = "3.0";
+      file = "demo-tar-3.0.tar.gz";
+      sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
+      program = "bin/demo-tar";
+      mode = "patch";
+      menu = {
+        name = "Demo Tar";
+        desktopName = "demo-tar.desktop";
+        electron = false;
+      };
+    };
+  };
   check = cond: msg: if cond then msg else throw "FAIL: ${msg}";
   results = [
     (check (lib.hasPrefix "demo-tool" deb.name) "a .deb builds as ${deb.name}")
     (check (fhs.name or "" != "") "the same .deb in FHS mode builds as ${fhs.name}")
     (check (lib.hasInfix "demo" (lib.toLower image.name)) "an AppImage builds as ${image.name}")
+    (check (lib.hasPrefix "demo-tar" tar.name) "a tar builds as ${tar.name}")
   ];
 in
 pkgs.writeText "trial-app.txt" (lib.concatMapStrings (l: "ok: ${l}\n") results)

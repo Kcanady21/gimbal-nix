@@ -19,6 +19,7 @@ let
   hand = lib.attrValues (import (gimbalNix + "/lib/deb-nixpkgs.nix"))
     ++ lib.attrValues (import (gimbalNix + "/lib/flathub-nixpkgs.nix"))
     ++ lib.attrValues (import (gimbalNix + "/lib/appimage-nixpkgs.nix"))
+    ++ builtins.filter (e: e ? attr) (lib.attrValues (import (gimbalNix + "/lib/tar-nixpkgs.nix")))
     ++ lib.attrValues (import (gimbalNix + "/lib/install-commands.nix"));
   knownByAttr = lib.listToAttrs (map (e: lib.nameValuePair e.attr e) hand);
   attrs = lib.unique (map (e: e.attr) hand ++ extraAttrs);
