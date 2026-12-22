@@ -3,7 +3,28 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 21, 2026 · Rooms for the apps you download (Gimbal Manager 0.73.0)
+
+- **Apps you download now run in a room.** That covers .deb files, AppImages
+  and apps from a project's own recipe, the ones you already have too. At
+  first a room only records: nothing is blocked, and the app's page shows
+  what it opened. After two weeks Gimbal offers to turn it on.
+- **With a room on**, the app can't reach your SSH keys, saved passwords or
+  browser logins. Gimbal tells you when it tried, and you can allow it.
+- **Nothing starts by itself without asking.** If an app with its room on
+  sets itself to start when you log in, or changes your terminal's start-up
+  files, Gimbal holds the change and asks you.
+- **Apps from an install command get a folder of their own** instead of
+  being copied into your home folder. Remove deletes all of it. Ones you
+  installed before stay as they are.
+- **Editors, terminals and Claude Desktop start with their room off**,
+  because `sudo` can't work inside one. You can turn it on for each.
+- **Settings → Privacy → Rooms** lists your choices and can pause every app
+  in a room at once.
+
 ## Dec 21, 2026 · See what an app does before you install it (Gimbal Manager 0.72.0, Gimbal Files 0.4.0)
+
+Gimbal OS 679038a.
 
 - **Every install is tried first.** Install commands, .deb files, AppImages
   and apps from a project's own recipe run for a minute on a hidden screen,
