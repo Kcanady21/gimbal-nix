@@ -23,11 +23,9 @@ new and the welcome show this file; each release adds its own section.
   export & restore carrying the stored archive. Tar apps check GitHub releases
   for newer versions when linked from GitHub (or after setting a link with
   **Set where to check…**), and never install updates on their own.
-- **Hardened archive handling (r1):** shipped `.desktop` files and ASAR icons
-  use standalone Python helpers, untrusted fields are safely escaped (spaces,
-  `$`, and backticks never run shell code), `git archive` and `__MACOSX`
-  layouts unwrap cleanly, source trees and themes with scripts are refused,
-  and oversized metadata headers are rejected before reading.
+  **Update** keeps the name, program and menu entry you chose.
+- **Safe to open.** Reading a tar never runs anything from it, and archives
+  made to fill up the memory or the disk are refused.
 
 ## Dec 21, 2026 · File windows open in apps from a project's own recipe
 

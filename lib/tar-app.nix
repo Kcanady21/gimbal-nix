@@ -194,6 +194,7 @@ let
         ${python3}/bin/python3 ${./tar-desktop.py} \
           "$desktopOut" \
           ${lib.escapeShellArg binName} \
+          ${lib.escapeShellArg (builtins.baseNameOf checked.program)} \
           ${lib.escapeShellArg (if iconPath != "" then checked.id else "")} \
           ${lib.escapeShellArg displayName}
       else

@@ -158,6 +158,23 @@ let
     menu = injectMenu;
   };
 
+  # The entry starts the program through `env` (M52 r2 G9).
+  envPatch = buildOne {
+    file = "env-1.0.tar";
+    id = "env-app";
+    name = "Env App";
+    version = "1.0";
+    program = "env-app";
+    mode = "patch";
+    menu = {
+      name = "Env App";
+      desktopName = "env-app.desktop";
+      desktop = "env-app.desktop";
+      icon = "icon.png";
+      electron = false;
+    };
+  };
+
   gaPatch = buildOne {
     file = "gitarchive-1.0.tar";
     id = "ga-tool";
@@ -198,11 +215,23 @@ pkgs.runCommand "tar-app-build-check" { } ''
   }
 
   check_pkg "shipped-patch" "${shippedPatch}" "shipped-app" "shipped-app.desktop" "Shipped App" "shipped-app" "shipped-app"
-  # Also assert TryExec and Path were dropped and Desktop Action Exec was rewritten.
-  ! grep -q '^TryExec=' "${shippedPatch}/share/applications/shipped-app.desktop"
-  ! grep -q '^Path=' "${shippedPatch}/share/applications/shipped-app.desktop"
-  grep -Fq 'Exec=shipped-app' "${shippedPatch}/share/applications/shipped-app.desktop"
-  ! grep -Fq '/opt/old/shipped-app' "${shippedPatch}/share/applications/shipped-app.desktop"
+  # TryExec and Path are dropped, and the Desktop Action's Exec is rewritten
+  # too. (`! grep` can't fail a script under `set -e`, so these are `if`s.)
+  absent() {
+    if grep -q -- "$2" "$1"; then
+      echo "FAIL: $1 still has $2:"; cat "$1"; exit 1
+    fi
+  }
+  shippedEntry="${shippedPatch}/share/applications/shipped-app.desktop"
+  absent "$shippedEntry" '^TryExec='
+  absent "$shippedEntry" '^Path='
+  absent "$shippedEntry" '/opt/old/'
+  grep -Fxq 'Exec=shipped-app --flag %F' "$shippedEntry"
+  grep -Fxq 'Exec=shipped-app --new-window' "$shippedEntry"
+
+  ${pkgs.python3}/bin/python3 ${../lib/tar-desktop.py} --test
+  check_pkg "env-patch" "${envPatch}" "env-app" "env-app.desktop" "Env App" "env DEMO=1 env-app %U" "env-app"
+  grep -Fxq 'Exec=env-app' "${envPatch}/share/applications/env-app.desktop"
 
   check_pkg "shipped-fhs" "${shippedFhs}" "shipped-app" "shipped-app.desktop" "Shipped App" "shipped-app" "shipped-app"
   check_pkg "gen-patch" "${genPatch}" "gen-tool" "gen-tool.desktop" "Gen Tool" "gen-tool %U" "gen-tool"
