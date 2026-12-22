@@ -585,6 +585,11 @@
           inherit (nixpkgs) lib;
           trialApp = self.lib.trialApp;
         };
+        # An app that looks for libdbus as it runs finds it (file dialogs).
+        find-dbus = import ./checks/find-dbus.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+        };
         # M51: what makes a downloaded app start in its room.
         room-wrap = import ./checks/room-wrap.nix {
           pkgs = nixpkgs.legacyPackages.${system};

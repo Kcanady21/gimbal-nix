@@ -320,7 +320,9 @@ let
   # A flake app's package as it is, but for its programs, which start in
   # its room (M51), and what names them by full path: menu entries, D-Bus
   # services and autostart entries. The project's own package isn't rebuilt.
-  roomedFlake = id: pkg: pkgs.runCommandLocal "${pkg.name or id}-room" {
+  # `dbusLib`: libdbus from the flake's own nixpkgs, for programs that look
+  # for it as they run (lib/find-dbus.nix); null when it has none.
+  roomedFlake = id: pkg: dbusLib: pkgs.runCommandLocal "${pkg.name or id}-room" {
     passthru = { flakePackage = pkg; };
     meta = lib.filterAttrs (n: _: builtins.elem n [ "description" "homepage" "mainProgram" ]) (pkg.meta or { });
   } ''
@@ -335,6 +337,7 @@ let
         sed -i "s#${pkg}/bin/#$out/bin/#g" "$f"
       done
     done
+    ${(import ./lib/find-dbus.nix { inherit lib; inherit (pkgs) stdenv patchelf; }).add { package = pkg; inherit dbusLib; }}
     ${(import ./lib/room.nix { inherit lib; inherit (pkgs) stdenv; }).wrap { inherit id; }}
   '';
   flakeApp = f:
@@ -345,7 +348,8 @@ let
       system = pkgs.stdenv.hostPlatform.system;
       pkg = (outputs.packages.${system} or { }).${f.attr}
         or (throw "apps.json: flake app ${f.id}: its flake has no package ${f.attr} for ${system}");
-      roomed = roomedFlake f.id pkg;
+      roomed = roomedFlake f.id pkg
+        (outputs.inputs.nixpkgs.legacyPackages.${system}.dbus.lib or null);
       menu = f.menu or null;
       menuOk = menu != null
         && builtins.match "[A-Za-z0-9_.+-]+" menu.program != null
