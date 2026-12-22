@@ -3,7 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 21, 2026 · File windows open in apps from a project's own recipe
+
+Gimbal OS a8863b4.
+
+- **Buttons that pick a file or folder work again** in apps built from their
+  project's own recipe, such as PengVIn. Some of these recipes forget a
+  library the file window needs, and the button did nothing. Gimbal OS now
+  adds it when the app looks for it. You don't need to reinstall the app.
+
 ## Dec 21, 2026 · Rooms for the apps you download (Gimbal Manager 0.73.0)
+
+Gimbal OS c14412b.
 
 - **Apps you download now run in a room.** That covers .deb files, AppImages
   and apps from a project's own recipe, the ones you already have too. At
