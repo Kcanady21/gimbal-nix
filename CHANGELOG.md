@@ -3,7 +3,7 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
-## Unreleased · Install apps from a tar file (M52)
+## Dec 22, 2026 · Install apps from a tar file (Gimbal Manager 0.74.0, Gimbal Files 0.5.0)
 
 - **Apps downloaded as a tar file install like a .deb or an AppImage.** Click
   **Install a tar file…** in Gimbal Manager, right-click a tar archive in
@@ -16,9 +16,9 @@ new and the welcome show this file; each release adds its own section.
 - **Ready-made x86-64 apps only.** Source code, cursor/icon themes, font
   packs, libraries, programs for another processor, and archives with an
   `install.sh` script are each turned away with a plain explanation.
-- **Electron apps** like Antigravity get their real name, version and icon
-  from inside `app.asar`, and `chrome-sandbox` is dropped during the Nix
-  build.
+- **The app's own name, version and icon** are read from the file, so apps
+  like Antigravity look right in the menu. If Gimbal can't tell which program
+  starts the app, it asks you.
 - **Checked and kept in a room** like AppImages, with Remove, rollback, and
   export & restore carrying the stored archive. Tar apps check GitHub releases
   for newer versions when linked from GitHub (or after setting a link with
@@ -26,6 +26,9 @@ new and the welcome show this file; each release adds its own section.
   **Update** keeps the name, program and menu entry you chose.
 - **Safe to open.** Reading a tar never runs anything from it, and archives
   made to fill up the memory or the disk are refused.
+- **Fewer false warnings for .deb files.** Many apps built with Electron ship
+  the same sandbox helper, and Gimbal called it a warning sign. It now
+  recognises the ones Electron published.
 
 ## Dec 21, 2026 · File windows open in apps from a project's own recipe
 
