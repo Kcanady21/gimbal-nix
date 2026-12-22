@@ -20,7 +20,14 @@ new and the welcome show this file; each release adds its own section.
   from inside `app.asar`, and `chrome-sandbox` is dropped during the Nix
   build.
 - **Checked and kept in a room** like AppImages, with Remove, rollback, and
-  export & restore carrying the stored archive.
+  export & restore carrying the stored archive. Tar apps check GitHub releases
+  for newer versions when linked from GitHub (or after setting a link with
+  **Set where to check…**), and never install updates on their own.
+- **Hardened archive handling (r1):** shipped `.desktop` files and ASAR icons
+  use standalone Python helpers, untrusted fields are safely escaped (spaces,
+  `$`, and backticks never run shell code), `git archive` and `__MACOSX`
+  layouts unwrap cleanly, source trees and themes with scripts are refused,
+  and oversized metadata headers are rejected before reading.
 
 ## Dec 21, 2026 · File windows open in apps from a project's own recipe
 

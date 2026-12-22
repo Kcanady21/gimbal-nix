@@ -587,6 +587,12 @@
           inherit (nixpkgs) lib;
           trialApp = self.lib.trialApp;
         };
+        # M52 r1 F11: real builds of small fixture tars in patch and fhs modes.
+        tar-app-build = import ./checks/tar-app-build.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          trialApp = self.lib.trialApp;
+        };
         # An app that looks for libdbus as it runs finds it (file dialogs).
         find-dbus = import ./checks/find-dbus.nix {
           pkgs = nixpkgs.legacyPackages.${system};
