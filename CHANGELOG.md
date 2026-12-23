@@ -3,7 +3,34 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 22, 2026 · Safer moves, saves and installs (Gimbal Manager 0.75.0, Gimbal Files 0.5.1, Gimbal Text 0.1.3)
+
+- **Resuming a move between drives keeps your edits.** If a move was
+  interrupted and you changed the file before choosing **Resume**, Gimbal
+  Files could finish the old version and remove yours. Now it starts that
+  file over, or stops and leaves both.
+- **Undo of a move with Replace** brings the replaced file back too, and
+  files with very long names now copy between drives.
+- **Gimbal Text asks before saving over another program's change.** Choose
+  **Reload** or **Keep Mine**. This works after a crash as well, for the tabs
+  it brings back.
+- **What you type during a save stays marked as unsaved**, for example while
+  the administrator password is asked for. **Reopen with Encoding** keeps
+  Windows line endings in UTF-16 files.
+- **Trying an app before you install it is sealed better.** An app or
+  installer being tried could reach programs outside its sandbox, and this
+  computer's own services. Now it can't, and connections to your own network
+  show in the review.
+- **Rooms that are on hold tighter.** An app can no longer swap the folders
+  around a protected place, or ask Gimbal or Flatpak to install something
+  without your password. You may see a few new empty folders, such as
+  `~/.config/fish`: they keep an app from making its own there.
+- **The assistant keeps your edits.** If you change a file while it waits for
+  your yes, it reads the file again instead of writing over it.
+
 ## Dec 22, 2026 · Install apps from a tar file (Gimbal Manager 0.74.0, Gimbal Files 0.5.0)
+
+Gimbal OS 4e729bb.
 
 - **Apps downloaded as a tar file install like a .deb or an AppImage.** Click
   **Install a tar file…** in Gimbal Manager, right-click a tar archive in

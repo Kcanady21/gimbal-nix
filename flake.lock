@@ -68,16 +68,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797975070,
-        "narHash": "sha256-4lTXVK/MeULvLbsB727wH9V2q187oBl7i1045og+oN4=",
+        "lastModified": 1797995820,
+        "narHash": "sha256-w3iMQJbNiUSwAgSDD6WQ+Ism2jKlf9N1n2GvmSdqghE=",
         "owner": "Kcanady21",
         "repo": "gimbal-files",
-        "rev": "ed594ff0731fa8d711877e57163c62530d3b1593",
+        "rev": "5ad1c1df21bf7a42297e7aa64e7127edff64f8a7",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.5.0",
+        "ref": "v0.5.1",
         "repo": "gimbal-files",
         "type": "github"
       }
@@ -110,16 +110,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797975070,
-        "narHash": "sha256-t9xmweVhgmramoSq2YugvV81/9Bw+m9hpVtQ5MF6XIM=",
+        "lastModified": 1797995820,
+        "narHash": "sha256-lMZVy/fjZBiJAH/Rl0bXJxAsY2WLSGBcn8tp7YUiMB8=",
         "owner": "Kcanady21",
         "repo": "gimbal-manager",
-        "rev": "2226e591b42ec444de978c3eab39739eb5e57ce3",
+        "rev": "0eaea0115db644d21ef673a7d453c486f6161dac",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.74.0",
+        "ref": "v0.75.0",
         "repo": "gimbal-manager",
         "type": "github"
       }
@@ -155,16 +155,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796916168,
-        "narHash": "sha256-ZCjJXAwRAbLeSHgkwQSCXu5cKW+BXeLw+Fdf0mR9BZw=",
+        "lastModified": 1797995820,
+        "narHash": "sha256-ChTPmi7mcwPAq1fdDajr73cNnE+fU3Pk6ottE4cpC/g=",
         "owner": "Kcanady21",
         "repo": "gimbal-text",
-        "rev": "1491d1de0f0b48a168a302012209e45d44bffb6e",
+        "rev": "5032db3b76982b768b5aa23aefcca57c187c4fe1",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.1.2",
+        "ref": "v0.1.3",
         "repo": "gimbal-text",
         "type": "github"
       }

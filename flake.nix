@@ -43,14 +43,14 @@
   # Gimbal Files is built from source. Updating it: move the tag in the URL
   # below, run `nix flake update gimbal-files`, then deploy.
   inputs.gimbal-files = {
-    url = "github:Kcanady21/gimbal-files/v0.5.0";
+    url = "github:Kcanady21/gimbal-files/v0.5.1";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Gimbal Text is built from source too. Replace v0.1.0 with the first
   # release tag that carries flake.nix, then run
   # `nix flake update gimbal-text` and deploy.
   inputs.gimbal-text = {
-    url = "github:Kcanady21/gimbal-text/v0.1.2";
+    url = "github:Kcanady21/gimbal-text/v0.1.3";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Handoff 07 L7: Framework 13 hardware profiles.
@@ -74,7 +74,7 @@
   # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
   # move the tag below, run `nix flake update gimbal-manager`, then deploy.
   inputs.gimbal-manager = {
-    url = "github:Kcanady21/gimbal-manager/v0.74.0";
+    url = "github:Kcanady21/gimbal-manager/v0.75.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
