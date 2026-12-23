@@ -13,6 +13,9 @@
 # - latest = URL: a link whose redirect names the version.
 # - fixed = URL: a link that never names the version. Gimbal Manager
 #   downloads it once a week, in the off hours, and keeps it only if newer.
+# - electron = URL: electron-updater's feed, a latest-linux.yml that names the
+#   version and each file with its SHA-512 (M54). An app whose own
+#   resources/app-update.yml gives a feed Gimbal can read needs no entry here.
 #
 # From the 29-app vendor test set (gimbal-nix-prompts/deb-test-set/
 # manifest.json); each entry was checked against the live source in the build
@@ -65,6 +68,14 @@
   rstudio.latest = "https://rstudio.org/download/latest/stable/desktop/jammy/rstudio-latest-amd64.deb";
   discord.latest = "https://discord.com/api/download?platform=linux&format=deb";
   cursor.latest = "https://api2.cursor.sh/updates/download/golden/linux-x64-deb/cursor/latest";
+
+  # Update feeds of Electron apps (M54).
+  # Vibe (Mistral): the feed in the app and the download link in Mistral's
+  # docs are both behind a Cloudflare check that refuses anything but a
+  # browser. This is the bucket that feed sends the download to. Mistral
+  # doesn't document it, so it may move: the check then says it didn't work.
+  # Checked Dec 23, 2026.
+  vibe.electron = "https://storage.googleapis.com/mistralai-ci-desktop-app/latest-linux.yml";
 
   # Links that never name the version: weekly, by downloading.
   proton-pass.fixed = "https://proton.me/download/PassDesktop/linux/x64/ProtonPass.deb";

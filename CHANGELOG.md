@@ -3,7 +3,24 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 23, 2026 · Updates for apps with their own updater (Gimbal Manager 0.76.0)
+
+- **More .deb apps get their updates.** Gimbal can now check apps that bring
+  their own updater, such as Mistral Vibe. Their updates show in the Library
+  like any other.
+- **Those apps' own Update button works.** It opens the new version in Gimbal
+  Manager, where you check it and install it. The app may also say it couldn't
+  install the update; use Gimbal Manager's window.
+- **"Check for updates" says what it couldn't check.** Apps Gimbal has no
+  update address for used to count as up to date. Now they're named.
+- **Mistral Vibe stays signed in.** It asked you to sign in at every start.
+  Sign in once more after this update.
+- **Apps that open at login start their newest version**, not the one that was
+  installed when you turned that on.
+
 ## Dec 23, 2026 · Weekly updates
+
+Gimbal OS 15f6481.
 
 - **Bug and security fixes** for the whole system from NixOS.
 

@@ -28,6 +28,12 @@ let
   extraEnv = lib.concatStringsSep " " (lib.mapAttrsToList
     (name: value: "--set-default ${lib.escapeShellArg name} ${lib.escapeShellArg value}")
     ((import ./deb-extra-env.nix { inherit pkgs gimbalR; }).${app.id} or { }));
+  # Options for its programs, by package name (lib/deb-extra-flags.nix).
+  # --add-flag, not --add-flags: the compiled wrappers take that one's text
+  # as it is, quotes included.
+  extraFlags = lib.concatMapStringsSep " "
+    (flag: "--add-flag ${lib.escapeShellArg flag}")
+    ((import ./deb-extra-flags.nix).${app.id} or [ ]);
   # Changes after wrapping, by package name (lib/deb-extra-fixup.nix).
   extraFixup = (import ./deb-extra-fixup.nix { inherit stdenv; }).${app.id} or "";
 
@@ -214,7 +220,8 @@ let
   '';
 in
 prebuilt {
-  inherit app src unpack layout extraEnv extraFixup;
+  inherit app src unpack layout extraFixup;
+  extraEnv = lib.concatStringsSep " " (lib.filter (s: s != "") [ extraEnv extraFlags ]);
   unpackNativeBuildInputs = [ dpkg ];
   extraBase = ubuntuBase;
   extraDeps = fromDepends;

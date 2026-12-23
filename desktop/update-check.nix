@@ -29,6 +29,15 @@
 # Library's switch writes ~/.config/gimbal-manager/update-icon-off and stops
 # it; while that file is there it doesn't start. Only with a Gimbal Manager
 # that has the flag (0.71.0 on): an older one would open its window instead.
+#
+# Entries apps write for themselves (gimbal-manager-prompts/M54-apps-with-
+# their-own-updater.md, Part D): `gimbal-room fix-entries`. An imported app
+# that turns on its own "Open at login" writes a login entry that names the
+# file it runs as. That file is one version's, so after an update the old
+# version started at login, outside its room and without the options Gimbal
+# gives it. The entry gets the app's command instead, which is always the
+# installed version. Run at login and whenever one of the two folders
+# changes; it writes only what needs changing, so it doesn't set itself off.
 { gimbalManager }:
 { config, lib, pkgs, ... }:
 let
@@ -98,6 +107,31 @@ in
           RestartSec = 20;
           Nice = 10;
         };
+      };
+    systemd.user.services.gimbal-app-entries =
+      lib.mkIf (lib.versionAtLeast gimbalManager.version "0.76.0") {
+        description = "Gimbal: login entries start the installed version of an app";
+        wantedBy = [ "default.target" ];
+        # An app that rewrites its entry again and again is left alone after
+        # a while, not fought over.
+        unitConfig = {
+          StartLimitIntervalSec = 60;
+          StartLimitBurst = 20;
+        };
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${gimbalManager}/bin/gimbal-room fix-entries";
+          Nice = 10;
+        };
+      };
+    systemd.user.paths.gimbal-app-entries =
+      lib.mkIf (lib.versionAtLeast gimbalManager.version "0.76.0") {
+        description = "Gimbal: watch for login entries apps write";
+        wantedBy = [ "default.target" ];
+        pathConfig.PathChanged = [
+          "%h/.config/autostart"
+          "%h/.local/share/applications"
+        ];
       };
     systemd.user.timers.gimbal-update-notify = {
       description = "Start the Gimbal update notification hourly (it sends one a week)";

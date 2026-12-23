@@ -593,6 +593,12 @@
           inherit (nixpkgs) lib;
           trialApp = self.lib.trialApp;
         };
+        # M54: an imported .deb's extra options reach its program.
+        deb-extra-flags = import ./checks/deb-extra-flags.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          trialApp = self.lib.trialApp;
+        };
         # An app that looks for libdbus as it runs finds it (file dialogs).
         find-dbus = import ./checks/find-dbus.nix {
           pkgs = nixpkgs.legacyPackages.${system};
