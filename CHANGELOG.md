@@ -3,7 +3,13 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 23, 2026 · Weekly updates
+
+- **Bug and security fixes** for the whole system from NixOS.
+
 ## Dec 22, 2026 · Safer moves, saves and installs (Gimbal Manager 0.75.0, Gimbal Files 0.5.1, Gimbal Text 0.1.3)
+
+Gimbal OS 1daf176.
 
 - **Resuming a move between drives keeps your edits.** If a move was
   interrupted and you changed the file before choosing **Resume**, Gimbal
