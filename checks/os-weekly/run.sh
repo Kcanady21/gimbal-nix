@@ -151,7 +151,7 @@ set -u
 title=$1 body=$2
 action=$(timeout 86400 notify-send --app-name="Gimbal OS publishing" \
   --urgency=normal --hint=desktop-entry:s:gimbal-manager \
-  --action=library=Open Library --wait "$title" "$body" 2>/dev/null)
+  "--action=library=Open Library" --wait "$title" "$body")
 if [ "$action" = library ]; then
   exec ${GIMBAL_MANAGER_BIN:-gimbal-manager} --library
 fi
