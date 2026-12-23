@@ -3,7 +3,20 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 23, 2026 · Room app support in Mango (S1)
+
+- **Mango can tell room apps apart from ordinary apps.** Once Gimbal Manager
+  tags apps started in a room, Mango blocks apps in an On room from typing
+  into other windows, capturing the screen, listing other windows or reading
+  the clipboard in the background unless you allow it.
+- **Ordinary copy and paste keep working.** Copying always works, and pasting
+  works whenever the app's window is in front, with nothing to allow.
+- **Takes effect after you log out and back in.** Released on its own, this
+  changes nothing for rooms until the matching Gimbal Manager update arrives.
+
 ## Dec 23, 2026 · Updates for apps with their own updater (Gimbal Manager 0.76.0)
+
+Gimbal OS 3e00096.
 
 - **More .deb apps get their updates.** Gimbal can now check apps that bring
   their own updater, such as Mistral Vibe. Their updates show in the Library
