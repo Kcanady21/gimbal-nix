@@ -3,7 +3,16 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Project Maya updates again
+
+- **Updating Project Maya from the Library works again.** Since Maya 1.2.35,
+  every try ended with "the update version changed since confirmation; check
+  for updates again", and checking again didn't help. The weekly automatic
+  update failed the same way.
+
 ## Dec 23, 2026 · Room app support in Mango (S1)
+
+Gimbal OS af13cb1.
 
 - **Mango can tell room apps apart from ordinary apps.** Once Gimbal Manager
   tags apps started in a room, Mango blocks apps in an On room from typing

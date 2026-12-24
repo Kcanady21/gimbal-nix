@@ -20,6 +20,9 @@
 #    over changes made by hand; a running Maya is asked to update itself,
 #    checked against a fake Maya server that records the requests (Maya's
 #    own POST /api/update; --if-idle only when /status says it's idle).
+#    Maya 1.2.35+ takes only the offer its last check made, handed back
+#    whole; the fake does the same (a new token per check), and an offer
+#    Maya can't make shows Maya's own reason.
 # 5. Local AI (gimbal-manager AI2): `models`, `delete-plan` and `delete`
 #    run the clone's own serve/models.py (a fake one here, which records
 #    what it's asked) through gimbal-maya's bridge, in the environment; a
@@ -301,6 +304,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
       p = os.path.join(d, name)
       return open(p).read() if os.path.exists(p) else None
   class H(BaseHTTPRequestHandler):
+      checks = 0
+      offer = None   # the last check's (Maya 1.2.35+), or none (older)
       def log_message(self, *a): pass
       def answer(self, code, body):
           b = (body or "{}").encode()
@@ -325,13 +330,24 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
               self.answer(200, s) if s is not None else self.answer(404, None)
           elif path == "/api/update":
               s = read("update-after.json") if os.path.exists(os.path.join(d, "posted")) else None
-              self.answer(200, s or read("update.json"))
+              u = json.loads(s or read("update.json"))
+              if u.get("offer"):
+                  H.checks += 1
+                  u["offer"]["token"] = "token-%d" % H.checks
+                  H.offer = u["offer"]
+              self.answer(200, json.dumps(u))
           else:
               self.answer(404, None)
       def do_POST(self):
           n = int(self.headers.get("Content-Length") or 0)
-          self.record(self.rfile.read(n).decode())
+          body = self.rfile.read(n).decode()
+          self.record(body)
           code = int(read("post-code") or 202)
+          offers = json.loads(read("update.json")).get("offer")
+          if self.path == "/api/update" and offers and json.loads(body) != H.offer:
+              self.answer(400, json.dumps({"error": {"message":
+                  "the update version changed since confirmation; check for updates again"}}))
+              return
           if code == 202:
               open(os.path.join(d, "posted"), "w").close()
           self.answer(code, read("post.json"))
@@ -368,6 +384,28 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   [ "$(git -C $clone rev-parse HEAD)" = "$head13" ]
   [ "$(jq -r .version $conf)" = v1.2.14 ]
   grep -qP "\tupdated v1.2.13 -> v1.2.14 \(by hand\)$" $maya_log
+
+  echo "-- Maya 1.2.35+: the offer its check made goes back whole, token too"
+  offer='{"version": "1.2.14", "tag": "v1.2.14", "repo": "mw00/project-maya", "source_kind": "official", "transport": "https", "verified": true, "verified_repo": "mw00/project-maya", "checked": 1798131268.5}'
+  for how in "" --if-idle; do
+    reset_fake
+    jq --argjson o "$offer" '. + {can_update: true, blocker: null, offer: $o}' $fm/update.json > $fm/u && mv $fm/u $fm/update.json
+    msg=$($GM update $how 2>&1) || { echo "$msg"; cat $fm/requests; exit 1; }
+    grep -qF "Maya is v1.2.14 and answering again." <<< "$msg"
+    post=$(reqs POST /api/update)
+    echo "$post"
+    [ "$(wc -l <<< "$post")" = 1 ]
+    jq -e --argjson o "$offer" '.body | fromjson | (.token | startswith("token-")) and (del(.token) == $o)' <<< "$post"
+  done
+
+  echo "-- Maya 1.2.35+ can't update itself: its reason, and nothing is asked"
+  reset_fake
+  jq '. + {can_update: false, blocker: "files in this folder were changed by hand (git status lists them)", by_hand: "git pull", offer: null}' $fm/update.json > $fm/u && mv $fm/u $fm/update.json
+  msg=$($GM update 2>&1) && exit 1
+  echo "$msg"
+  grep -qF "Maya didn't update: Maya can't update itself here: files in this folder were changed by hand" <<< "$msg"
+  grep -qF "stop it (gimbal-maya stop), then run gimbal-maya update" <<< "$msg"
+  [ -z "$(reqs POST /)" ]
 
   echo "-- the config's API key goes with every request"
   c=$clone/maya-hy4-flash-maya-xs.json
@@ -436,7 +474,8 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   echo "-- update --if-idle, Maya stopped: updates as update does"
   $GM update --if-idle
   [ "$(git -C $clone describe --tags --exact-match)" = v1.2.14 ]
-  [ "$(grep -cP "\tupdated v1.2.13 -> v1.2.14 \(automatic\)$" $maya_log)" = 2 ]
+  # (three: the 1.2.35+ offer, the idle Maya, and this one)
+  [ "$(grep -cP "\tupdated v1.2.13 -> v1.2.14 \(automatic\)$" $maya_log)" = 3 ]
   [ "$($GM update --if-idle 2>&1)" = "Maya is up to date (v1.2.14)." ]
 
   echo "== Local AI (AI2): models, delete-plan and delete through Maya's own code"

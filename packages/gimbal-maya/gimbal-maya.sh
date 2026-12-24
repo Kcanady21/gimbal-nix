@@ -556,14 +556,15 @@ api_key() {
   printf '%s' "$k"
 }
 
-# One request to Maya's server: METHOD PATH OUTFILE [SECONDS]. Prints the
-# HTTP status (000 when nothing answered). POST sends {} as JSON, the way
-# Maya's own page does (no Origin header); the API key goes in a header
-# read from a pipe, never on the command line.
+# One request to Maya's server: METHOD PATH OUTFILE [SECONDS] [BODY]. Prints
+# the HTTP status (000 when nothing answered). POST sends BODY as JSON ({}
+# without one), the way Maya's own page does (no Origin header); the API key
+# goes in a header read from a pipe, never on the command line.
 maya_req() {
-  local method=$1 path=$2 out=$3 secs=${4:-10} key
+  local method=$1 path=$2 out=$3 secs=${4:-10} body=${5:-} key
+  [ -n "$body" ] || body='{}'
   local args=(-sS --max-time "$secs" -o "$out" -w '%{http_code}' -A gimbal-maya)
-  [ "$method" = POST ] && args+=(-X POST -H 'Content-Type: application/json' --data-binary '{}')
+  [ "$method" = POST ] && args+=(-X POST -H 'Content-Type: application/json' --data-binary "$body")
   key=$(api_key)
   if [ -n "$key" ]; then
     curl "${args[@]}" -H @<(printf 'Authorization: Bearer %s\n' "$key") -- "$(maya_url)$path" 2>/dev/null || :
@@ -910,7 +911,7 @@ update_stopped() {
 # it's writing, then starts again on the new release. Gimbal never stops a
 # running Maya to update it.
 update_running() {
-  local tag=$1 v=$2 if_idle=$3 out code msg
+  local tag=$1 v=$2 if_idle=$3 out code msg offer
   out=$(mktemp)
   if [ "$if_idle" = 1 ]; then
     code=$(maya_req GET /status "$out" 5)
@@ -944,7 +945,19 @@ update_running() {
       say "Maya says it's up to date ($v)."
       return 0
     fi
-    code=$(maya_req POST /api/update "$out" 20)
+    # Maya 1.2.35 and newer update only to the release they just offered:
+    # the request hands that offer back whole (its one-time token too), as
+    # Maya's own page does. Without it Maya says "the update version changed
+    # since confirmation", every time. Older ones offer nothing and take {}.
+    offer=$(jq -c '.offer // {}' "$out")
+    if jq -e 'has("offer") and .offer == null' "$out" >/dev/null 2>&1; then
+      # Nothing offered though there's a newer release: Maya says why.
+      msg=$(jq -r '.blocker // .by_hand // "no reason given"' "$out")
+      jq -n --arg m "Maya can't update itself here: $msg" '{error: {message: $m}}' > "$out"
+      code=400
+    else
+      code=$(maya_req POST /api/update "$out" 20 "$offer")
+    fi
     case "$code" in
       202) ;;
       400)
