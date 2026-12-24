@@ -3,7 +3,21 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Dialogs open in front
+
+- **Windows opened by another window now appear on top.** A passkey prompt, a
+  file picker or another dialog could open behind everything else, so it looked
+  like nothing had happened. This was in the traditional layout.
+- **They stay in front of the window they belong to**, also when you click that
+  window or point at something in it that shows a tooltip.
+- **A new window no longer opens hidden behind a fullscreen app.**
+- A tooltip on a partly covered window no longer pulls that window to the
+  front. Clicking the window still does.
+- **Takes effect after you log out and back in.**
+
 ## Dec 24, 2026 · Weekly updates
+
+Gimbal OS 6c59946.
 
 - **NixOS 26.11.3468** (was 26.11.3221): the latest bug and security fixes
   for the whole system.
