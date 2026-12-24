@@ -3,7 +3,15 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Weekly updates
+
+- **NixOS 26.11.3468** (was 26.11.3221): the latest bug and security fixes
+  for the whole system.
+- New versions: **Linux 7.4** (was 7.3.10), **Zen 1.28b** (was 1.27.1b).
+
 ## Dec 24, 2026 · Safer rooms, and Maya updates again (Gimbal Manager 0.77.0)
+
+Gimbal OS 8771750.
 
 - **Apps in a room are kept out of your other windows.** An app whose room is
   On can't type or click in other windows, see the screen or read the

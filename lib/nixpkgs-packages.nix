@@ -30,9 +30,9 @@
 nixpkgsRev: latestRev:
 let
   release = {
-    name = "nixos-26.11.3221.1fbe61b5b277";
-    rev = "1fbe61b5b2777efca71359c92e61e1a638760997";
-    sha256 = "62b145725c504ff9425195311d133f583cecac9601ca5a826acc00cb282d8431";
+    name = "nixos-26.11.3468.a70507a5bf7d";
+    rev = "a70507a5bf7d2cf17e49402ec3da4471a4d2867d";
+    sha256 = "21706e66b8c8ea4c4e11c7e3407421276a723ee87d5ecaea089276e923c9ec69";
   };
   latestRelease = {
     name = "nixos-27.05pre1143916.23bf3288d87f";
