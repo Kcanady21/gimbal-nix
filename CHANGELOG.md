@@ -3,7 +3,34 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Updates that don't get stuck, and safer files (Gimbal Manager 0.78.0)
+
+- **One app can't hold up "Update now" any more.** With an update waiting for
+  an app from a project's own recipe, or after going back to an earlier system,
+  every try ended with "The update for … is missing". An app whose update can't
+  be found is left out and named now, and everything else updates.
+- **An app update that doesn't build is left out of the nightly preparation**,
+  as it always should have been, instead of stopping it.
+- **Removing a person never deletes what's on their drives.** With a drive
+  mounted in their home folder, deleting their files deleted the drive's too.
+  Gimbal stops now and asks you to take the drive off first.
+- **A file saved from an app in a room isn't lost.** If your home folder already
+  had something with that name, the app's file was deleted when it closed. It
+  gets a free name now, like "Untitled (2).txt", and a notice tells you.
+- **A room that's On closes more.** Its app can't change Gimbal Manager's
+  downloads, or the settings of the terminal and the sound system.
+- **What you checked is what installs.** Gimbal copies a .deb, AppImage or tar
+  file when you open it, so nothing can swap it while you read about it.
+- **"Update automatically" can be turned off for Flatpak apps.** It always
+  failed with "Flatpak isn't installed".
+- **After going back to an earlier system, installing works again** when an app
+  had been held at an older version there.
+- **Export & restore brings apps from a project's own recipe along.** One whose
+  project is gone, or no longer builds, is left out and named.
+
 ## Dec 24, 2026 · Dialogs open in front
+
+Gimbal OS 4accf5e.
 
 - **Windows opened by another window now appear on top.** A passkey prompt, a
   file picker or another dialog could open behind everything else, so it looked
