@@ -3,12 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
-## Dec 24, 2026 · Project Maya updates again
+## Dec 24, 2026 · Safer rooms, and Maya updates again (Gimbal Manager 0.77.0)
 
+- **Apps in a room are kept out of your other windows.** An app whose room is
+  On can't type or click in other windows, see the screen or read the
+  clipboard in the background. You can allow each of these for an app on its
+  page. Log out and back in after this update for it to start.
+- **Copy and paste work as before**, in both directions, with nothing to allow.
 - **Updating Project Maya from the Library works again.** Since Maya 1.2.35,
   every try ended with "the update version changed since confirmation; check
   for updates again", and checking again didn't help. The weekly automatic
   update failed the same way.
+- **You can copy the Library's messages.** The reason something failed, what's
+  being installed and the Gimbal OS lines can now be selected and copied.
 
 ## Dec 23, 2026 · Room app support in Mango (S1)
 
