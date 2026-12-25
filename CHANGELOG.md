@@ -3,7 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 25, 2026 · Clearer names for Gimbal's bar widgets (Gimbal Manager 0.79.1)
+
+- **Gimbal's own bar widgets say gimbal.** In the bar's settings, Gimbal
+  Workspaces, Layouts, Displays and Exit Node now read like
+  `gimbal/workspaces:bar`, not `kyle/gimbal-workspaces:bar`.
+- **If you've changed your bar,** these widgets leave it with this update. To
+  bring them back where they were, run this once in a terminal:
+  `sed -i 's#kyle/gimbal-#gimbal/#g' ~/.local/state/noctalia/settings.toml`.
+  If they don't show up right away, log out and back in.
+
 ## Dec 25, 2026 · Every file arrives, and Undo you can trust (Gimbal Files 0.5.2)
+
+Gimbal OS 1f5a6ec.
 
 - **Pasting a big selection brings every file.** Above roughly 650 files, some
   were left out without a word.
