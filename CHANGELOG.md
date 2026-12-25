@@ -3,7 +3,26 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 25, 2026 · Your panes come back as you left them (Gimbal Text 0.1.5)
+
+- **Groups stay together after a restart.** If you gave two tabs a second pane
+  each, both were called Group 1, and the next start took them apart into single
+  tabs. Every group has its own number now, and windows saved like that come back
+  whole.
+- **Panes keep their places.** After you closed one pane, the next start could
+  mix up the others.
+- **A Markdown preview stays with its file,** through every restart and when you
+  rename the file or save it under another name.
+- **The + button opens a tab** while a split shows, and so do Ctrl+T and New Tab.
+  They used to add an empty pane.
+- **Menus give the keyboard back.** After you closed a tab's menu with Escape,
+  the next space closed that tab.
+- Also: Add to Group moves the tab you clicked, Settings no longer hides the
+  window behind it, and the keyboard reaches a Markdown preview.
+
 ## Dec 25, 2026 · Drags that leave a window
+
+Gimbal OS 0a732bb.
 
 - **Select text past the edge of a window and it scrolls right away.** Hold the
   mouse button and move just below the window. Before, many apps only started
