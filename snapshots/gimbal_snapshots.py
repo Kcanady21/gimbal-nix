@@ -3,7 +3,10 @@
 """gimbal-snapshots: keep /home snapshots useful (handoff 12).
 
 Root commands (systemd services, or `gimbal snapshots ...` through sudo):
-  space            measure snapshot space and free space; write space.json
+  space            read the free space and count the snapshots (hourly, at
+                   once); write space.json with the last measured total
+  measure          measure the space the snapshots use, which makes Btrfs go
+                   through the whole drive (up to a minute); write space.json
   check            the daily check: growth flags, what caused them, large new
                    files, build-output folders left out of snapshots
   exclude DIR      turn a folder in the user's home into its own subvolume
@@ -23,6 +26,7 @@ Settings come from /etc/gimbal/snapshots.json, written by storage.nix.
 Only folder names and sizes are ever written out, never file contents.
 """
 
+import fcntl
 import json
 import os
 import re
@@ -402,9 +406,12 @@ def main_folder(bytes_by_path, share):
 # ------------------------------------------------------------ measurements
 
 
-def snapper_list():
-    out = run(["snapper", "--jsonout", "-c", SNAPPER_CONFIG, "list",
-               "--columns", "number,date,used-space,cleanup,description"]).stdout
+def snapper_list(used=False):
+    """The snapshots, oldest first. With `used`, also each one's own space:
+    snapper then runs a full Btrfs quota rescan, 26 to 54 s on a 1 TB drive."""
+    columns = "number,date,cleanup,description" + (",used-space" if used else "")
+    out = run(["snapper", "--jsonout", "-c", SNAPPER_CONFIG, "list"]
+              + ([] if used else ["--disable-used-space"]) + ["--columns", columns]).stdout
     data = json.loads(out).get(SNAPPER_CONFIG, [])
     snaps = []
     for s in data:
@@ -444,24 +451,55 @@ def fs_usage():
     return size, free
 
 
-def cmd_space(args):
-    cfg = need_config()
+def write_space(cfg, count, measured=None):
+    """Writes space.json: the free space now, and the snapshots' total as
+    `measured` (bytes, consistent, time) says, or as it was last measured.
+    False without either."""
     t = cfg["t"]
     os.makedirs(STATE_DIR, exist_ok=True)
-    snaps = snapper_list()
-    total, consistent = qgroup_total()
     size, free = fs_usage()
-    low = size > 0 and (total > t["lowSnapshotFraction"] * size or free < t["lowFreeFraction"] * size)
-    data = {
-        "time": int(time.time()),
-        "snapshots": len(snaps),
-        "bytes": total,
-        "measured": consistent,
-        "fsSize": size,
-        "fsFree": free,
-        "state": "low" if low else "ok",
-    }
-    write_json(space_file(), data, 0o644)
+    # The hourly reading must not put an older total back over a new one.
+    with open(os.path.join(STATE_DIR, ".space.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if measured is None:
+            last = read_json(space_file(), {}) or {}
+            if not last.get("time"):
+                return False
+            measured = (last.get("bytes", 0), last.get("measured", False), last["time"])
+        total, consistent, when = measured
+        low = size > 0 and (total > t["lowSnapshotFraction"] * size or free < t["lowFreeFraction"] * size)
+        write_json(space_file(), {
+            # When `bytes` was measured; the rest is from now.
+            "time": when,
+            "snapshots": count,
+            "bytes": total,
+            "measured": consistent,
+            "fsSize": size,
+            "fsFree": free,
+            "state": "low" if low else "ok",
+        }, 0o644)
+    return True
+
+
+def measure(cfg):
+    """The full measurement: (snapshots, their total, whether it's trustworthy)."""
+    snaps = snapper_list(used=True)
+    total, consistent = qgroup_total()
+    write_space(cfg, len(snaps), (total, consistent, int(time.time())))
+    return snaps, total, consistent
+
+
+def cmd_measure(args):
+    _, total, _ = measure(need_config())
+    print("Snapshots use %s." % human(total))
+    return 0
+
+
+def cmd_space(args):
+    cfg = need_config()
+    # Nothing measured yet, on a new system: once, in full.
+    if not write_space(cfg, len(snapper_list())):
+        measure(cfg)
     return 0
 
 
@@ -1128,9 +1166,8 @@ def cmd_check(args):
     now = int(time.time())
     state = read_json(os.path.join(STATE_DIR, "check-state.json"), {}) or {}
 
-    # 1. Measure (S7).
-    snaps = snapper_list()
-    total, consistent = qgroup_total()
+    # 1. Measure (S7): the day's one full measurement.
+    snaps, total, consistent = measure(cfg)
     history = append_history({"time": now, "bytes": total, "measured": consistent,
                               "snapshots": {str(s["number"]): s["used"] for s in snaps}},
                              int(t["historyDays"]))
@@ -1331,15 +1368,16 @@ def cmd_free(args):
     if answer != "yes":
         print("Nothing was deleted.")
         return 1
-    before, _ = qgroup_total()
+    print("Measuring and deleting. This can take a minute or two.", flush=True)
+    _, before, _ = measure(cfg)
     run(["snapper", "-c", SNAPPER_CONFIG, "delete", "--sync"] + [str(s["number"]) for s in holding])
-    after, _ = qgroup_total()
-    print("Deleted %d snapshot%s. Snapshots now use %s (was %s)."
-          % (len(holding), "" if len(holding) == 1 else "s", human(after), human(before)))
+    done = "Deleted %d snapshot%s." % (len(holding), "" if len(holding) == 1 else "s")
     try:
-        cmd_space([])
-    except Exception:
-        pass
+        _, after, _ = measure(cfg)
+        done += " Snapshots now use %s (was %s)." % (human(after), human(before))
+    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+        print("measuring afterwards failed: %s" % e, file=sys.stderr)
+    print(done)
     return 0
 
 
@@ -1374,6 +1412,10 @@ def cmd_show(args):
         if space.get("state") == "low":
             line += " (low on space)"
         print(line + "; %s free on the disk." % human(space.get("fsFree", 0)))
+        age = int(time.time() - space.get("time", 0)) // 3600
+        if age >= 1:
+            print("Their space was measured %s ago. Now: gimbal snapshots measure"
+                  % ("an hour" if age == 1 else "%d hours" % age if age < 48 else "%d days" % (age // 24)))
     else:
         print("Snapshots: not measured yet.")
     print("Kept: hourly for a day, daily for a week, weekly for a month.")
@@ -1519,6 +1561,7 @@ def open_details(terminal):
 
 COMMANDS = {
     "space": cmd_space,
+    "measure": cmd_measure,
     "check": cmd_check,
     "exclude": cmd_exclude,
     "free": cmd_free,

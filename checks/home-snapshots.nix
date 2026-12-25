@@ -41,7 +41,7 @@ pkgs.testers.nixosTest {
       virtualisation.memorySize = 2048;
       virtualisation.emptyDiskImages = [ 8192 ];
       services.timesyncd.enable = false;
-      environment.systemPackages = [ pkgs.btrfs-progs pkgs.python3 ];
+      environment.systemPackages = [ pkgs.btrfs-progs pkgs.python3 pkgs.jq ];
 
       # The test drives every snapshot and check by hand.
       systemd.timers.snapper-timeline.enable = false;
@@ -51,7 +51,7 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
-    import json, re, shlex
+    import json, re, shlex, time
 
     OLD_CONFIG = """SUBVOLUME="/home"
     FSTYPE="btrfs"
@@ -159,7 +159,7 @@ pkgs.testers.nixosTest {
         left = numbers()
         assert all(n in left for n in before), f"pre-rewrite snapshots deleted: {left}"
         sh(f"cd /home/.snapshots/{before[-1]}/snapshot/kyle/Pictures && echo {shlex.quote(sums)} | sha256sum -c -")
-        sh("gimbal-snapshots space")
+        sh("gimbal-snapshots measure")
         space = json.loads(sh("cat /var/lib/gimbal-snapshots/space.json"))
         print(space)
         assert space["state"] == "low", space
@@ -168,7 +168,7 @@ pkgs.testers.nixosTest {
         assert "low on space" in line, line
         as_kyle("rm -f ~/Pictures/p*.jpg")
         delete_all()
-        sh("gimbal-snapshots space")
+        sh("gimbal-snapshots measure")
         assert json.loads(sh("cat /var/lib/gimbal-snapshots/space.json"))["state"] == "ok"
 
     with subtest("3. counts: 24 hourly, then daily and weekly"):
@@ -353,5 +353,62 @@ pkgs.testers.nixosTest {
         show = as_kyle("gimbal-snapshots show")
         assert "Old build files cleared: 2" in show, show
         sh("pkill -u kyle -x sleep || true")
+
+    def scans():
+        # Btrfs's own word for each finished quota scan of /home.
+        return int(sh("dmesg | grep -c 'qgroup scan completed' || true"))
+
+    def space():
+        return json.loads(sh("cat /var/lib/gimbal-snapshots/space.json"))
+
+    def seconds(cmd):
+        began = time.monotonic()
+        sh(cmd)
+        return time.monotonic() - began
+
+    with subtest("11. the hourly reading is quick, and warns, without a scan (HANDOFF-27)"):
+        snap()
+        before = scans()
+        sh("gimbal-snapshots measure")
+        assert scans() > before, "a measurement no longer shows as a scan, so this checks nothing"
+        first, before = space(), scans()
+        # As the timer does it: the reading comes after the snapshot is made.
+        at("2026-12-08 05:00:05")
+        sh("systemctl start snapper-timeline.service")
+        machine.wait_until_succeeds(
+            f"[ $(jq .snapshots /var/lib/gimbal-snapshots/space.json) = {first['snapshots'] + 1} ]", timeout=30)
+        # (Not numbers(): a plain `snapper list` makes Btrfs scan too.)
+        assert int(sh("ls /home/.snapshots | wc -l")) == first["snapshots"] + 1
+        assert (space()["bytes"], space()["time"]) == (first["bytes"], first["time"]), space()
+        assert space()["state"] == "ok", space()
+        free = int(sh("btrfs filesystem usage -b /home | awk '/Free .estimated/ {print $3}'"))
+        sh(f"fallocate -l {free - 500000000} /home/bob/full && sync")
+        sh("systemctl start snapper-timeline.service")
+        machine.wait_until_succeeds("grep -q '\"state\": \"low\"' /var/lib/gimbal-snapshots/space.json", timeout=30)
+        sh("rm /home/bob/full && sync")
+        assert scans() == before, "the hourly reading made Btrfs scan the drive"
+
+    with subtest("12. no switch, boot or login waits for a measurement (HANDOFF-27)"):
+        # A measurement that takes a minute, and a check too.
+        for unit in ("space", "check"):
+            sh(f"systemctl stop gimbal-snapshot-{unit}.service; mkdir -p /run/systemd/system/gimbal-snapshot-{unit}.service.d")
+            sh(f"printf '[Service]\nExecStart=\nExecStart=/run/current-system/sw/bin/sleep 60\n' > /run/systemd/system/gimbal-snapshot-{unit}.service.d/slow.conf")
+        sh("systemctl daemon-reload")
+        # A switch starts multi-user.target again and waits for what it wants.
+        took = seconds("systemctl start multi-user.target")
+        print(f"multi-user.target again: {took:.1f} s")
+        assert took < 20, took
+        # And whatever else starts them (the timers) doesn't wait either.
+        took = seconds("systemctl start gimbal-snapshot-space.service gimbal-snapshot-check.service")
+        assert took < 20, took
+        sh("systemctl is-active gimbal-snapshot-space.service gimbal-snapshot-check.service")
+        assert "gimbal-snapshot" not in sh("systemctl list-jobs --no-legend"), "a start job is still waiting"
+        sh("systemctl stop gimbal-snapshot-space.service gimbal-snapshot-check.service")
+        # What a boot does wait for: the quota group, with nothing to scan.
+        before = scans()
+        sh("systemctl restart gimbal-home-snapshot-quota.service")
+        time.sleep(3)
+        assert scans() == before, "setting up the quota group made Btrfs scan the drive"
+        assert "1/0" in sh("btrfs qgroup show --raw /home")
   '';
 }

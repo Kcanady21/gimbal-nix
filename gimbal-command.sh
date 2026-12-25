@@ -51,6 +51,9 @@ Commands:
   snapshots
            Show your home folder's snapshots: their space, what's left out of
            them, and anything unusual the daily check found
+  snapshots measure
+           Measure the space the snapshots use now, which can take a minute.
+           Gimbal OS does it once a day.
   snapshots exclude [FOLDER]
            Leave FOLDER out of snapshots from now on (caches, games, AI models:
            anything that can be downloaded again). Without FOLDER: suggestions
@@ -63,8 +66,8 @@ Commands:
            does this too
   help     Show this help
 
-update, apply, back, install, remove, snapshots exclude FOLDER and
-snapshots free ask for your password.
+update, apply, back, install, remove, snapshots measure,
+snapshots exclude FOLDER and snapshots free ask for your password.
 EOF
 }
 
@@ -174,6 +177,7 @@ cmd_snapshots() {
   tool=$(command -v gimbal-snapshots)
   case ${1:-show} in
     show) "$tool" show ;;
+    measure) as_root "$tool" measure ;;
     exclude)
       if [[ $# -lt 2 ]]; then
         "$tool" suggest
@@ -186,7 +190,7 @@ cmd_snapshots() {
       as_root "$tool" free "$2"
       ;;
     trim-caches) shift; "$tool" trim-caches "$@" ;;
-    *) die "unknown snapshots command \"$1\". Try: gimbal snapshots, gimbal snapshots exclude, gimbal snapshots free, gimbal snapshots trim-caches" ;;
+    *) die "unknown snapshots command \"$1\". Try: gimbal snapshots, gimbal snapshots measure, gimbal snapshots exclude, gimbal snapshots free, gimbal snapshots trim-caches" ;;
   esac
 }
 

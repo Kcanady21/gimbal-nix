@@ -156,26 +156,48 @@ in
           RemainAfterExit = true;
         };
         path = [ pkgs.btrfs-progs pkgs.gawk ];
+        # Quotas stay on once they are. Turning them on starts Btrfs's own
+        # first scan, in the background; nothing here waits for one (a boot
+        # and a switch wait for this unit). The daily check's measurement
+        # brings the numbers up to date.
         script = ''
-          btrfs quota enable /home
-          btrfs quota rescan -W /home
-          groups=$(btrfs qgroup show --raw /home)
+          if ! groups=$(btrfs qgroup show --raw /home 2>/dev/null); then
+            btrfs quota enable /home
+            groups=$(btrfs qgroup show --raw /home)
+          fi
           if ! awk '$1 == "${qgroup}" { found=1 } END { exit !found }' <<<"$groups"; then
             btrfs qgroup create ${qgroup} /home
           fi
         '';
       };
 
-      # S3: measure after every snapshot and cleanup, and at boot.
+      # S3: the free space and the number of snapshots after every snapshot
+      # and cleanup, also one that failed (a full drive), so the low-space
+      # warning is never more than an hour late. Read at once: the space the
+      # snapshots use needs a Btrfs quota rescan, up to a minute on a 1 TB
+      # drive, and that's measured by the daily check.
+      #
+      # Not wanted by multi-user.target: every switch starts that again and
+      # waited for the measurement, 725 of 793 s over 27 switches (Dec 24,
+      # 2026). Type exec, for this and the check: a start job that ends when
+      # the program runs, so no switch, boot or login (greetd is Type=idle)
+      # can wait for either, whatever starts them.
+      systemd.services.snapper-timeline = {
+        onSuccess = [ "gimbal-snapshot-space.service" ];
+        onFailure = [ "gimbal-snapshot-space.service" ];
+      };
+      systemd.services.snapper-cleanup = {
+        onSuccess = [ "gimbal-snapshot-space.service" ];
+        onFailure = [ "gimbal-snapshot-space.service" ];
+      };
       systemd.services.gimbal-snapshot-space = {
-        description = "Measure the space Gimbal home snapshots use";
-        wantedBy = [ "multi-user.target" "snapper-timeline.service" "snapper-cleanup.service" ];
-        after = [ "gimbal-home-snapshot-quota.service" "snapperd.service"
-                  "snapper-timeline.service" "snapper-cleanup.service" ];
+        description = "Read the free space beside Gimbal home snapshots";
+        after = [ "gimbal-home-snapshot-quota.service" "snapperd.service" ];
         wants = [ "gimbal-home-snapshot-quota.service" ];
         unitConfig.RequiresMountsFor = "/home";
+        restartIfChanged = false;
         serviceConfig = {
-          Type = "oneshot";
+          Type = "exec";
           ExecStart = "${tool}/bin/gimbal-snapshots space";
         };
       };
@@ -186,8 +208,10 @@ in
         after = [ "gimbal-home-snapshot-quota.service" "snapperd.service" "snapper-timeline.service" ];
         wants = [ "gimbal-home-snapshot-quota.service" ];
         unitConfig.RequiresMountsFor = "/home";
+        # A switch lets a running check finish (it may be moving a folder).
+        restartIfChanged = false;
         serviceConfig = {
-          Type = "oneshot";
+          Type = "exec";
           ExecStart = "${tool}/bin/gimbal-snapshots check";
           Nice = 10;
           IOSchedulingClass = "idle";

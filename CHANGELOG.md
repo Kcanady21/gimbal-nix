@@ -11,6 +11,11 @@ new and the welcome show this file; each release adds its own section.
   OS follows as administrator, or take the place of one of its own programs.
 - **An app whose program is called like one of Gimbal OS's** still starts from
   its own menu entry.
+- **Installing an app and changing a setting are about half a minute quicker.**
+  Each one waited while Gimbal OS measured your snapshots. It does that once a
+  day now; `gimbal snapshots` says when, and `gimbal snapshots measure` does it
+  at once. The warning about a drive that's nearly full still comes within the
+  hour.
 
 ## Dec 24, 2026 · Updates that don't get stuck, and safer files (Gimbal Manager 0.78.0)
 

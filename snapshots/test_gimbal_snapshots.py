@@ -496,5 +496,70 @@ class ProcessesUsing(unittest.TestCase):
         self.assertEqual(g.processes_using(self.dir, self.proc), ["cargo", "rustc"])
 
 
+class Measuring(unittest.TestCase):
+    """The hourly reading never makes Btrfs scan the drive; the measurement
+    does, once each time it's asked for."""
+
+    SIZE = 1000 * 10**9
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.free, self.total, self.count, self.rescans = 500 * 10**9, 60 * 10**9, 3, 0
+        for name, value in (("STATE_DIR", tmp.name), ("run", self.run_fake),
+                            ("need_config", lambda: {"t": T})):
+            self.addCleanup(setattr, g, name, getattr(g, name))
+            setattr(g, name, value)
+
+    def run_fake(self, args, check=True, input=None):
+        class Done:
+            stdout, stderr, returncode = "", "", 0
+        if args[0] == "snapper" and "list" in args:
+            used = "used-space" in args[-1]
+            self.assertEqual("--disable-used-space" in args, not used)
+            self.rescans += used
+            Done.stdout = json.dumps({"home": [{"number": 0}] + [
+                dict({"number": n, "date": "2026-12-24 10:00:00"}, **({"used-space": 5} if used else {}))
+                for n in range(1, self.count + 1)]})
+        elif args[:3] == ["btrfs", "qgroup", "show"]:
+            Done.stdout = "Qgroupid Referenced Exclusive\n1/0 99 %d\n" % self.total
+        elif args[:3] == ["btrfs", "filesystem", "usage"]:
+            Done.stdout = "    Device size:  %d\n    Free (estimated):  %d (min: 1)\n" % (self.SIZE, self.free)
+        else:
+            raise AssertionError(args)
+        return Done
+
+    def space(self):
+        return g.read_json(g.space_file())
+
+    def test_the_hourly_reading(self):
+        g.cmd_measure([])
+        self.assertEqual(self.rescans, 1)
+        first = self.space()
+        self.assertEqual(first, {"time": first["time"], "snapshots": 3, "bytes": 60 * 10**9, "measured": True,
+                                 "fsSize": self.SIZE, "fsFree": 500 * 10**9, "state": "ok"})
+        # An hour later: another snapshot, the drive nearly full.
+        self.free, self.total, self.count = 100 * 10**9, 90 * 10**9, 4
+        g.cmd_space([])
+        self.assertEqual(self.rescans, 1)
+        self.assertEqual(self.space(), dict(first, snapshots=4, fsFree=100 * 10**9, state="low"))
+        self.free = 500 * 10**9
+        g.cmd_space([])
+        self.assertEqual(self.space()["state"], "ok")
+
+    def test_large_snapshots_stay_a_warning_until_measured_again(self):
+        self.total = 200 * 10**9
+        g.cmd_measure([])
+        g.cmd_space([])
+        self.assertEqual(self.space()["state"], "low")
+
+    def test_a_new_system_is_measured_once(self):
+        g.cmd_space([])
+        self.assertEqual(self.rescans, 1)
+        self.assertEqual(self.space()["bytes"], 60 * 10**9)
+        g.cmd_space([])
+        self.assertEqual(self.rescans, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
