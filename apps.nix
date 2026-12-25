@@ -119,6 +119,10 @@ let
     else if held ? ${id} then heldSets.${held.${id}.rev}
     else appsPkgs;
   attrIn = set: a: lib.attrByPath (lib.splitString "." a) null set;
+  # What an app somebody else made adds to the system, for all four kinds:
+  # a few folders only, and never over the system's own files
+  # (lib/imported-app.nix). nixpkgs apps and recipes are trusted as they are.
+  importedApp = pkgs.callPackage ./lib/imported-app.nix { };
   debApp = pkgs.callPackage ./lib/deb-app.nix { };
   # RStudio runs R in its own process, so it's built from R's own package
   # set, with Gimbal's R (HANDOFF-16: one snapshot for R's whole world).
@@ -355,8 +359,11 @@ let
       system = pkgs.stdenv.hostPlatform.system;
       pkg = (outputs.packages.${system} or { }).${f.attr}
         or (throw "apps.json: flake app ${f.id}: its flake has no package ${f.attr} for ${system}");
-      roomed = roomedFlake f.id pkg
-        (outputs.inputs.nixpkgs.legacyPackages.${system}.dbus.lib or null);
+      roomed = importedApp {
+        inherit (f) id;
+        package = roomedFlake f.id pkg
+          (outputs.inputs.nixpkgs.legacyPackages.${system}.dbus.lib or null);
+      };
       menu = f.menu or null;
       menuOk = menu != null
         && builtins.match "[A-Za-z0-9_.+-]+" menu.program != null
@@ -369,7 +376,7 @@ let
       } // lib.optionalAttrs ((menu.icon or "") != "") { icon = menu.icon; });
     in
     [ roomed ] ++ lib.optional (menu != null)
-      (if menuOk then item else throw "apps.json: flake app ${f.id}: its menu entry has a program or words Gimbal doesn't take");
+      (if menuOk then lib.setPrio roomed.meta.priority item else throw "apps.json: flake app ${f.id}: its menu entry has a program or words Gimbal doesn't take");
 
   # M48 B1: lib/program-packages.nix, every attribute checked to exist, so
   # a renamed package fails the build here, not in an installer's retry.
@@ -499,17 +506,25 @@ in
   gimbal.recipes = lib.listToAttrs (map (r: lib.nameValuePair r.id { inherit (r) users; }) knownRecipes);
   gimbal.recipePkgs = recipePkgs;
 
-  environment.systemPackages =
-    lib.concatMap flakeApp (apps.flakes or [ ])
-    ++ map (d: debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; })) (apps.debs or [ ])
-    ++ map appImageApp appimages
-    ++ map tarApp tars
-    ++ map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
-    ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)
-    ++ lib.filter (p: p != null) translatedPrograms
-    ++ lib.filter (p: p != null) pickedPackages
-    ++ [ index packageList ];
-  environment.pathsToLink = [ "/share/gimbal" ];
+  environment.systemPackages = lib.mkMerge [
+    (map (n: attrIn (setFor n.attr n) n.attr) chosenKnown
+      ++ lib.filter (p: p != null) (map (n: attrIn (setFor n.attr n) n.attr) chosenSearched)
+      ++ lib.filter (p: p != null) translatedPrograms
+      ++ lib.filter (p: p != null) pickedPackages
+      ++ [ index packageList ])
+    # Apps from outside, last (buildEnv settles a folder against a file by
+    # order, not priority), and only through importedApp.
+    (lib.mkAfter (lib.concatMap flakeApp (apps.flakes or [ ])
+      ++ map (d: importedApp {
+        inherit (d) id;
+        package = debAppFor d (d // lib.optionalAttrs (aptBridge ? ${d.id}) { aptBridge = aptBridge.${d.id}; });
+      }) (apps.debs or [ ])
+      ++ map (a: importedApp { inherit (a) id; package = appImageApp a; }) appimages
+      ++ map (t: importedApp { inherit (t) id; package = tarApp t; }) tars))
+  ];
+  # /libexec/gimbal-apps: each imported app's programs under its own id,
+  # which its menu entries name (lib/imported-app.nix).
+  environment.pathsToLink = [ "/share/gimbal" "/libexec/gimbal-apps" ];
 
   # Build tools for Gimbal Manager's install-command sandbox only, never on
   # the desktop's PATH (gimbal-manager-prompts/M42-failed-install-help.md,

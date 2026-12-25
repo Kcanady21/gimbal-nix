@@ -604,6 +604,14 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs) lib;
         };
+        # HANDOFF-27 A: what an imported app may add to the system.
+        #   nix build .#checks.x86_64-linux.imported-apps
+        imported-apps = import ./checks/imported-apps.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          installed = self.lib.mkInstalledSystem ./checks/imported-apps/machine.nix;
+          flakes = self.lib.mkInstalledSystem ./checks/apps-flakes/machine.nix;
+        };
         # M51: what makes a downloaded app start in its room.
         room-wrap = import ./checks/room-wrap.nix {
           pkgs = nixpkgs.legacyPackages.${system};

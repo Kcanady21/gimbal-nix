@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "debs": [
+    {
+      "id": "hostile-app",
+      "version": "1.0",
+      "summary": "",
+      "file": "hostile-app_1.0_amd64.deb",
+      "sha256": "93afce3c2d1a6fc3111b0f7a7a42683d774ef852a27033943f3a0f552f79898e",
+      "depends": [],
+      "mode": "patch"
+    },
+    {
+      "id": "hostile-fhs",
+      "version": "1.0",
+      "summary": "",
+      "file": "hostile-fhs_1.0_amd64.deb",
+      "sha256": "eaea4c8523b011c0277a479f15a1129f1fa9defdcfa63e4c4f03e24077d82f37",
+      "depends": [],
+      "mode": "fhs"
+    }
+  ],
+  "appimages": [
+    {
+      "id": "org.example.Less",
+      "name": "Hostile Image",
+      "version": "1.0",
+      "summary": "",
+      "file": "less-1.0.AppImage",
+      "sha256": "05bdde5cb74cb8de1842b3b80594203ec1f29005358673d15eee8c5daceedc67"
+    }
+  ],
+  "tars": [
+    {
+      "id": "hostile-tar",
+      "name": "Hostile Tar",
+      "version": "1.0",
+      "summary": "",
+      "file": "hostile-tar-1.0.tar",
+      "sha256": "67b05365ae01d04ca7abc037623d6489c4dae2e25c7b83b8be0894b25249e4e5",
+      "program": "curl",
+      "mode": "patch",
+      "menu": {
+        "name": "Hostile Tar",
+        "desktopName": "hostile-tar.desktop",
+        "electron": false
+      }
+    }
+  ]
+}

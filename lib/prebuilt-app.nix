@@ -43,6 +43,8 @@ let
   # the entry is opened, so a launcher that still holds the entry from
   # before an update opens the updated app, not the old store copy (Claude
   # Desktop reopened as the old version after an update, Dec 10, 2026).
+  # Once installed, lib/imported-app.nix names the same program by the
+  # app's own lasting path, as the system's programs keep their names.
   desktopFix = makeLauncher: ''
     if [ -d "$out/share/applications" ]; then
       for desktop in "$out"/share/applications/*.desktop; do

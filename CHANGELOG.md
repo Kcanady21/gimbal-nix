@@ -3,6 +3,15 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Imported apps keep to their own place, and quicker installs
+
+- **An app you import can't change Gimbal OS itself.** A .deb, AppImage, tar or
+  an app from a project's own recipe adds its programs, menu entries, icons and
+  file types, and nothing else. Before, one could bring along rules that Gimbal
+  OS follows as administrator, or take the place of one of its own programs.
+- **An app whose program is called like one of Gimbal OS's** still starts from
+  its own menu entry.
+
 ## Dec 24, 2026 · Updates that don't get stuck, and safer files (Gimbal Manager 0.78.0)
 
 - **One app can't hold up "Update now" any more.** With an update waiting for
