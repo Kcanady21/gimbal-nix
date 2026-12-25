@@ -25,6 +25,8 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 24, 2026 · Imported apps keep to their own place, and quicker installs
 
+Gimbal OS efe1201.
+
 - **An app you import can't change Gimbal OS itself.** A .deb, AppImage, tar or
   an app from a project's own recipe adds its programs, menu entries, icons and
   file types, and nothing else. Before, one could bring along rules that Gimbal
