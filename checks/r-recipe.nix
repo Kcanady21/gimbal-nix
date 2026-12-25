@@ -19,7 +19,10 @@ let
   sysPkgs = cfg.environment.systemPackages;
   outs = map (p: p.outPath or "") sysPkgs;
   plain = builtins.unsafeDiscardStringContext;
-  rstudio = lib.findFirst (p: lib.hasPrefix "rstudio" (p.name or "")) null sysPkgs;
+  # The system lists what RStudio adds to it (lib/imported-app.nix); RStudio
+  # itself is the package behind that.
+  listed = lib.findFirst (p: lib.hasPrefix "rstudio" (p.name or "")) null sysPkgs;
+  rstudio = listed.importedApp or listed;
   facts = {
     "the recipe installs Gimbal's R" = lib.elem gimbalR.outPath outs;
     "NixOS's plain R is left out" = !(lib.elem installed.pkgs.R.outPath outs);
