@@ -604,6 +604,17 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (nixpkgs) lib;
         };
+        # HANDOFF-27 C: the weekly report's "behind upstream" list, with faked
+        # answers: it counts what it couldn't check, and nothing waits for it.
+        #   nix build .#checks.x86_64-linux.os-weekly-behind
+        os-weekly-behind =
+          let pkgs = nixpkgs.legacyPackages.${system}; in
+          pkgs.runCommand "os-weekly-behind.txt" { nativeBuildInputs = [ pkgs.python3 pkgs.procps ]; } ''
+            cp -r ${./checks/os-weekly} os-weekly
+            python3 -B os-weekly/test_behind.py
+            bash os-weekly/test-behind.sh "$PWD/os-weekly"
+            echo ok > $out
+          '';
         # HANDOFF-27 A: what an imported app may add to the system.
         #   nix build .#checks.x86_64-linux.imported-apps
         imported-apps = import ./checks/imported-apps.nix {

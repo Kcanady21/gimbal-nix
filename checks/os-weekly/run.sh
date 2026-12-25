@@ -37,7 +37,9 @@
 #  6. writes gimbal-nix-prompts/os-weekly/<date>.md and sends a notification.
 #     The report also lists the core desktop packages behind their
 #     developer's newest release (watch.nix, behind.py) and what following
-#     unstable adds to the download for Noctalia and the login screen.
+#     unstable adds to the download for Noctalia and the login screen. The
+#     list is made beside the job (behind.sh), so a source that doesn't
+#     answer never delays publishing (HANDOFF-27).
 #  7. HANDOFF-24: writes a small machine-readable status file at every step
 #     (~/.local/state/gimbal-os-weekly/status.json: state, what moved, what
 #     was held back and why, the published rev), so Gimbal Manager's Library
@@ -188,7 +190,11 @@ notes=()      # what the report should say besides
 moved=()      # "what: old -> new", for the report and the commit
 base="" stable="" commit="" pushed=no cache_commit=""
 
+# behind_start and behind_wait: the "behind upstream" list, made beside this.
+. "$here/behind.sh"
+
 finish() {
+  behind_wait
   step "Report"
   {
     echo "# Weekly Gimbal OS update, $day"
@@ -574,12 +580,15 @@ if [ "$break_it" = 1 ]; then
   notes+=("This run broke the build on purpose (--break), to check it stops.")
 fi
 
+# The "behind upstream" list, for every report (Kyle, Dec 14: he keeps it in
+# every weekly report). It's made beside what follows; `finish` waits for it.
+step "Core desktop packages behind their developer's release (beside the rest)"
+behind_start "$wt" "$work" "$day"
+
 # HANDOFF-24 r1 F1: nothing new is a final result, and the Library row may
 # show it before the job's last steps are done. Write it to the status file
-# first, then run the slow "behind upstream" report step — every report
-# carries the list (Kyle, Dec 14: he keeps it in every weekly report) — then
-# finish. A click that finds nothing answers in seconds while the unit is
-# still running.
+# first, then finish the report. A click that finds nothing answers in
+# seconds while the unit is still running.
 quiet=no
 if git -C "$wt" diff --quiet; then
   step "Nothing new"
@@ -587,14 +596,6 @@ if git -C "$wt" diff --quiet; then
   status_write
   quiet=yes
 fi
-
-step "Core desktop packages behind their developer's release"
-docker_out=$(cd "$wt" && nice -n 19 nix build --no-link --print-out-paths '.#checks.x86_64-linux.rolling-docker' 2>"$work/behind-docker.log" | tail -1)
-nix eval --impure --json --expr "import $wt/checks/os-weekly/watch-versions.nix \"path:$wt\"" > "$work/watch.json" 2>"$work/behind.log" \
-  && python3 -I "$wt/checks/os-weekly/behind.py" "$work/watch.json" \
-       ${docker_out:+--docker "$docker_out/docker/versions.txt"} --pins "$wt/packages/firecrawl/pin.json" \
-       --today "$day" > "$work/behind.md" 2>>"$work/behind.log" \
-  || notes+=("The \"behind upstream\" list couldn't be made; see behind.log.")
 
 if [ "$quiet" = yes ] && git -C "$wt" diff --quiet; then
   finish; exit 0

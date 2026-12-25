@@ -18,7 +18,12 @@ and runc Docker actually brings (its package pins its own).
 {name, version, github, pinned, how}); each is compared with its GitHub
 repository's newest tag. Moving a pin is a gimbal-nix change by hand.
 
-Prints Markdown. Never fails the weekly update: what can't be read says so.
+Prints Markdown. Never fails the weekly update: what can't be read says so,
+and is counted: "couldn't check" is never a zero (HANDOFF-27; Repology drops
+this computer's connections since Dec 18, 2026, and six days of reports said
+"0 stuck"). 26.11 against unstable needs no network, so that's always there.
+A source that stops answering is given up on within about a minute, and all
+of them together within TOTAL_SECONDS.
 """
 import json
 import os
@@ -27,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
@@ -66,59 +72,122 @@ def cmp(a, b):
     return (ka > kb) - (ka < kb)
 
 
-def fetch(url, accept=None, timeout=30):
+# How long an unanswering source may cost. A connection tries each address of
+# a server in turn (IPv6, then IPv4), so one try can take twice TRY_SECONDS.
+TRY_SECONDS = 8
+READ_SECONDS = 20
+GIVE_UP_TRIES = 3  # failures in a row
+GIVE_UP_SECONDS = 40  # or this long spent on failures
+TOTAL_SECONDS = 300  # everything asked over the network, together
+
+
+class GaveUp(Exception):
+    """Not asked: the source didn't answer before, or time is up."""
+
+
+class Sources:
+    """Which servers still answer."""
+
+    def __init__(self):
+        self.began = time.monotonic()
+        self.failed = {}  # host -> [failures in a row, seconds spent on failures]
+        self.silent = {}  # host -> why it's not asked any more
+
+    def ask(self, host, question):
+        if host in self.silent:
+            raise GaveUp(self.silent[host])
+        if time.monotonic() - self.began > TOTAL_SECONDS:
+            raise GaveUp(f"the list's {TOTAL_SECONDS // 60} minutes were up")
+        began = time.monotonic()
+        row = self.failed.setdefault(host, [0, 0.0])
+        try:
+            answer = question()
+        except Exception as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code in (404, 410):
+                row[0] = 0  # an answer: there's no such page
+                raise
+            row[0] += 1
+            row[1] += time.monotonic() - began
+            if row[0] >= GIVE_UP_TRIES or row[1] >= GIVE_UP_SECONDS:
+                self.silent[host] = f"{host} didn't answer ({reason(e)}), given up on after {row[1]:.0f} s"
+            raise
+        row[0] = 0
+        return answer
+
+
+def reason(e):
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}"
+    if isinstance(e, urllib.error.URLError):
+        e = e.reason
+    return "timed out" if isinstance(e, (TimeoutError, subprocess.TimeoutExpired)) else type(e).__name__
+
+
+SOURCES = Sources()
+
+
+def get(url, accept=None):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     if accept:
         req.add_header("Accept", accept)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode("utf-8", "replace")
+    end = time.monotonic() + READ_SECONDS
+    parts = []
+    with urllib.request.urlopen(req, timeout=TRY_SECONDS) as r:
+        while part := r.read1(1 << 16):
+            parts.append(part)
+            if time.monotonic() > end:
+                raise TimeoutError(url)
+    return b"".join(parts).decode("utf-8", "replace")
 
 
+def fetch(url, accept=None):
+    return SOURCES.ask(urllib.parse.urlparse(url).netloc, lambda: get(url, accept))
+
+
+REPOLOGY = "repology.org"
 _last_repology = [0.0]
 
 
 def repology(project):
-    wait = 1.1 - (time.monotonic() - _last_repology[0])
-    if wait > 0:
-        time.sleep(wait)
-    _last_repology[0] = time.monotonic()
+    """(the newest release, None), or (None, why it isn't known)."""
+    if REPOLOGY not in SOURCES.silent:
+        wait = 1.1 - (time.monotonic() - _last_repology[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_repology[0] = time.monotonic()
     try:
-        data = json.loads(fetch(f"https://repology.org/api/v1/project/{urllib.parse.quote(project)}"))
+        data = json.loads(fetch(f"https://{REPOLOGY}/api/v1/project/{urllib.parse.quote(project)}"))
+        newest = sorted({p["version"] for p in data if p.get("status") == "newest"}, key=vkey)
     except Exception:
-        return None
-    newest = sorted({p["version"] for p in data if p.get("status") == "newest"}, key=vkey)
-    return newest[-1] if newest else None
+        return None, "unanswered"
+    return (newest[-1], None) if newest else (None, "unlisted")
+
+
+def github(path):
+    """GitHub's API: `gh api` when it's there (signed in, so no rate
+    limit), else the public one."""
+    def question():
+        gh = shutil.which("gh")
+        if gh:
+            try:
+                out = subprocess.run([gh, "api", path], capture_output=True, text=True, timeout=15)
+                if out.returncode == 0:
+                    return out.stdout
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        return get(f"https://api.github.com/{path}", "application/vnd.github+json")
+    return json.loads(SOURCES.ask("api.github.com", question))
 
 
 def github_releases(repo):
-    """[(tag, body)], newest first. `gh api` when it's there (signed in,
-    so no rate limit), else GitHub's public API."""
-    path = f"repos/{repo}/releases?per_page=40"
-    gh = shutil.which("gh")
-    if gh:
-        try:
-            out = subprocess.run([gh, "api", path], capture_output=True, text=True, timeout=60)
-            if out.returncode == 0:
-                return [(r.get("tag_name", ""), r.get("body") or "") for r in json.loads(out.stdout)]
-        except Exception:
-            pass
-    data = json.loads(fetch(f"https://api.github.com/{path}", "application/vnd.github+json"))
+    """[(tag, body)], newest first."""
+    data = github(f"repos/{repo}/releases?per_page=40")
     return [(r.get("tag_name", ""), r.get("body") or "") for r in data]
 
 
 def github_newest_tag(repo):
-    """The newest tag's name, through `gh api` when it's there."""
-    path = f"repos/{repo}/tags?per_page=1"
-    gh = shutil.which("gh")
-    if gh:
-        try:
-            out = subprocess.run([gh, "api", path], capture_output=True, text=True, timeout=60)
-            if out.returncode == 0:
-                data = json.loads(out.stdout)
-                return data[0]["name"] if data else None
-        except Exception:
-            pass
-    data = json.loads(fetch(f"https://api.github.com/{path}", "application/vnd.github+json"))
+    """The newest tag's name."""
+    data = github(f"repos/{repo}/tags?per_page=1")
     return data[0]["name"] if data else None
 
 
@@ -139,7 +208,7 @@ def pinned_section(paths):
             newest = None
         have = pin.get("version")
         if newest is None:
-            status = "upstream unknown"
+            status = "upstream not checked"
         elif cmp(have, newest) == -1:
             status = f"behind; to move it: {pin.get('how', '')}"
         else:
@@ -218,7 +287,7 @@ def security_between(entry, have, newest):
                 else:
                     missed.append(f"{where} doesn't mention {newest}")
         except Exception as e:
-            missed.append(f"couldn't read {where} ({type(e).__name__})")
+            missed.append(f"couldn't read {where} ({e if isinstance(e, GaveUp) else reason(e)})")
     if found:
         return True, "**yes**: " + "; ".join(
             f"{v}: {', '.join(sorted(w)[:5])}" for v, w in sorted(found.items(), key=lambda i: vkey(i[0])))
@@ -241,6 +310,37 @@ def docker_parts(path):
     }
 
 
+def summary(total, counts, from_stable, ahead, uncompared):
+    """The paragraphs above the tables. Every number says out of how many."""
+    line = (f"**Newer on unstable: {len(ahead)}** of the {from_stable} packages Gimbal takes from 26.11"
+            + (": " + ", ".join(ahead) if ahead else "") + ".")
+    if uncompared:
+        line += f" {len(uncompared)} couldn't be compared: {', '.join(uncompared)}."
+    yield line + " (Read from NixOS's package sets, so this needs no network.)"
+
+    unknown = counts["unanswered"] + counts["unlisted"]
+    checked = total - unknown
+    line = f"**Checked against their developer's newest release: {checked} of {total}.**"
+    if counts["unanswered"]:
+        why = SOURCES.silent.get(REPOLOGY, "no usable answer from Repology")
+        line += (f" **{counts['unanswered']} couldn't be checked** ({why}), so this list can't say "
+                 "whether they're up to date.")
+    if counts["unlisted"]:
+        line += f" {counts['unlisted']} have no newest release on Repology."
+    yield line
+    if checked:
+        yield (f"Of the {checked} checked: {counts['stuck']} stuck on 26.11 (unstable is newer), "
+               f"{counts['behind']} behind in all of nixpkgs, {counts['rolling-behind']} following unstable "
+               "(or Docker) but behind upstream.")
+    if counts["read-for"]:
+        line = (f"Security: the notes of the releases in between say security or name a CVE for "
+                f"{counts['security']} of the {counts['read-for']} packages known to be behind.")
+        if counts["notes-unread"]:
+            line += f" For {counts['notes-unread']} of them the notes couldn't be read."
+        yield line
+    yield "A report only: moving a package to unstable is Kyle's decision (D19)."
+
+
 def main():
     args = sys.argv[1:]
     docker_file, today = None, date.today()
@@ -257,25 +357,39 @@ def main():
     brought = docker_parts(docker_file)
 
     rows, flags = {g: [] for g, _ in GROUPS}, []
-    counts = {"stuck": 0, "behind": 0, "rolling-behind": 0, "security": 0}
+    counts = {"stuck": 0, "behind": 0, "rolling-behind": 0, "security": 0,
+              "read-for": 0, "notes-unread": 0, "unanswered": 0, "unlisted": 0}
+    from_stable, ahead, uncompared = 0, [], []  # 26.11 against unstable
     for w in watch:
         stable, unstable, gimbal = w.get("stable"), w.get("unstable"), w.get("gimbal")
         note = ""
         if w["attr"] in brought and brought[w["attr"]]:
             gimbal = brought[w["attr"]]
             note = " (Docker's own)"
-        newest = repology(w["repology"])
+        newest, why = repology(w["repology"])
+        if why:
+            counts[why] += 1
+        newer_on_unstable = cmp(unstable, stable) == 1
+        if not note and not w.get("rolling"):
+            from_stable += 1
+            if newer_on_unstable:
+                ahead.append(f"{w['attr']} ({stable} -> {unstable})")
+            elif cmp(unstable, stable) is None:
+                uncompared.append(w["attr"])
+        unchecked = {"unanswered": "upstream not checked", "unlisted": "upstream not listed"}.get(why)
         if note:
             # Docker's package pins its own copy (pkgs/applications/
             # virtualization/docker): 26.11's or unstable's doesn't matter.
             status = "comes with Docker"
         elif w.get("rolling"):
             status = "follows unstable"
-        elif newest is None or stable is None:
-            status = "upstream unknown"
+        elif stable is None:
+            status = "26.11's version unknown"
+        elif newest is None:
+            status = ("**newer on unstable**, " if newer_on_unstable else "") + unchecked
         elif cmp(stable, newest) >= 0:
             status = "up to date"
-        elif cmp(unstable, stable) == 1:
+        elif newer_on_unstable:
             status = "**stuck on 26.11**"
             counts["stuck"] += 1
         else:
@@ -285,12 +399,22 @@ def main():
         if (w.get("rolling") or note) and behind:
             status += ", behind upstream"
             counts["rolling-behind"] += 1
-        if behind:
-            sec, words = security_between(w, gimbal, newest)
-            if sec:
-                counts["security"] += 1
+        elif (w.get("rolling") or note) and unchecked:
+            status += ", " + unchecked
+        # Without the developer's newest release, unstable's is one to read
+        # up to.
+        upto = newest if behind else None
+        if newest is None and not note and cmp(unstable, gimbal) == 1:
+            upto = unstable
+        if upto:
+            sec, words = security_between(w, gimbal, upto)
+            counts["read-for"] += 1
+            counts["security"] += sec is True
+            counts["notes-unread"] += sec is None
+            if upto != newest:
+                words += f" (up to unstable's {unstable})"
         else:
-            words = "–"
+            words = "not checked" if unchecked else "–"
         rows[w["group"]].append(
             f"| {w['attr']} | {stable or '?'} | {unstable or '?'} | {gimbal or '?'}{note} | {newest or '?'} | {status} | {words} |"
         )
@@ -300,19 +424,16 @@ def main():
 
     print("## Core desktop packages behind their developer's release")
     print()
-    print(
-        f"{counts['stuck']} stuck on 26.11 (unstable is newer), {counts['behind']} behind in all of nixpkgs, "
-        f"{counts['rolling-behind']} following unstable (or Docker) but behind upstream; {counts['security']} of those "
-        "say security or name a CVE in the releases in between. A report only: moving a package to unstable "
-        "is Kyle's decision (D19)."
-    )
-    print()
+    for line in summary(len(watch), counts, from_stable, ahead, uncompared):
+        print(line)
+        print()
     for f in flags:
         print(f"- {f}")
     if flags:
         print()
     print("\"Gimbal\" is what Gimbal OS ships: 26.11's, or unstable's for the packages that follow it "
-          "(HANDOFF-21). \"Upstream\" is Repology's newest. Security notes are read only where Gimbal is behind.")
+          "(HANDOFF-21). \"Upstream\" is Repology's newest. Security notes are read only where Gimbal is behind it, "
+          "or behind unstable where Repology's newest isn't known.")
     for g, title in GROUPS:
         if not rows[g]:
             continue
