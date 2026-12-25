@@ -19,6 +19,8 @@ new and the welcome show this file; each release adds its own section.
 
 ## Dec 24, 2026 · Updates that don't get stuck, and safer files (Gimbal Manager 0.78.0)
 
+Gimbal OS 9193121.
+
 - **One app can't hold up "Update now" any more.** With an update waiting for
   an app from a project's own recipe, or after going back to an earlier system,
   every try ended with "The update for … is missing". An app whose update can't
