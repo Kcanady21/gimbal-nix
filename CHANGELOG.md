@@ -3,6 +3,18 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Mark a system as known good (Gimbal Manager 0.79.0)
+
+- **Keep a system you know works.** Settings → History → Earlier systems has a
+  star on every system. One with a star stays there and in the boot menu, however
+  old it gets, until you take the star away. You can have three.
+- **Update now asks first** whether to mark the system you have, so there's a way
+  back to one you trust.
+- **The boot menu lists them first**, under "Known good systems".
+- **In a terminal,** `gimbal good` marks the system you have now, and `gimbal back
+  --good` goes back to it, also from a text console when the desktop doesn't
+  start.
+
 ## Dec 24, 2026 · Graphics drivers are tried before you get them
 
 - **A new graphics driver comes only after it passed Gimbal OS's checks:** it

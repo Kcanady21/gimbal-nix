@@ -6,7 +6,7 @@
 # gimbald, so what they install shows in the Library and updates with the
 # rest. They're handed over untouched.
 #
-# `update`, `apply` and `back` (H1) ask gimbald through gimbal-client
+# `update`, `apply`, `back` (H1) and `good` (M55) ask gimbald through gimbal-client
 # (gimbal-manager, P5e): gimbald runs the rebuild, one change at a time, and puts the lock
 # back when an update fails; polkit asks for the password. `snapshots` still
 # uses sudo. Built with writeShellApplication (gimbal-command.nix), which adds
@@ -19,7 +19,10 @@ usage() {
 Usage: gimbal <command>
 
 Commands:
-  update   Download the latest Gimbal OS and switch to it
+  update   Download the latest Gimbal OS and switch to it. Asks first whether
+           to mark the system you have now as known good (see good)
+  update --mark-good | --no-mark
+           The same, with that question answered
   update --keep-kernel
            The same, keeping your current kernel when the new one isn't
            built yet (instead of compiling it here)
@@ -31,6 +34,14 @@ Commands:
            Show the systems still kept, newest first
   back NUMBER
            Go back to that system (a number from back --list)
+  back --good
+           Go back to the newest system you marked as known good
+  good     Mark the system you have now as known good: it stays in the boot
+           menu and in back --list until you remove the mark. Up to three
+  good NUMBER
+           Mark that system instead (a number from back --list)
+  good --remove NUMBER
+           Remove the mark from that system
   status   Show which Gimbal OS this computer runs, and whether a newer one exists
   install NAME
            Install an app or a command-line tool: anything in NixOS's
@@ -67,7 +78,8 @@ Commands:
   help     Show this help
 
 update, apply, back, install, remove, snapshots measure,
-snapshots exclude FOLDER and snapshots free ask for your password.
+snapshots exclude FOLDER and snapshots free ask for your password. good asks
+for one only on an account that isn't an administrator's.
 EOF
 }
 
@@ -148,11 +160,14 @@ cmd_status() {
 
 cmd_update() {
   need_config
-  case ${1:-} in
-    "") gimbal-client update ;;
-    --keep-kernel) gimbal-client update --keep-kernel ;;
-    *) die "unknown option \"$1\". Try: gimbal update, gimbal update --keep-kernel" ;;
-  esac
+  local option
+  for option in "$@"; do
+    case $option in
+      --keep-kernel | --mark-good | --no-mark) ;;
+      *) die "unknown option \"$option\". Try: gimbal update, gimbal update --keep-kernel, gimbal update --mark-good, gimbal update --no-mark" ;;
+    esac
+  done
+  gimbal-client update "$@"
 }
 
 cmd_apply() {
@@ -165,8 +180,24 @@ cmd_back() {
   case ${1:-} in
     "") gimbal-client back ;;
     --list) gimbal-client back --list ;;
-    *[!0-9]*) die "unknown option \"$1\". Try: gimbal back, gimbal back --list, gimbal back NUMBER" ;;
+    --good) gimbal-client back --good ;;
+    *[!0-9]*) die "unknown option \"$1\". Try: gimbal back, gimbal back --good, gimbal back --list, gimbal back NUMBER" ;;
     *) gimbal-client back "$1" ;;
+  esac
+}
+
+# M55: systems marked as known good.
+cmd_good() {
+  case ${1:-} in
+    "") gimbal-client good ;;
+    --remove)
+      case ${2:-} in
+        "" | *[!0-9]*) die "Usage: gimbal good --remove NUMBER (a number from gimbal back --list)" ;;
+        *) gimbal-client good --remove "$2" ;;
+      esac
+      ;;
+    *[!0-9]*) die "unknown option \"$1\". Try: gimbal good, gimbal good NUMBER, gimbal good --remove NUMBER" ;;
+    *) gimbal-client good "$1" ;;
   esac
 }
 
@@ -203,6 +234,10 @@ case ${1:-help} in
   back)
     shift
     cmd_back "$@"
+    ;;
+  good)
+    shift
+    cmd_good "$@"
     ;;
   status) cmd_status ;;
   install | remove | search | list | try) exec gimbal-manager --apps "$@" ;;
