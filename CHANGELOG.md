@@ -3,7 +3,22 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 25, 2026 · Drags that leave a window
+
+- **Select text past the edge of a window and it scrolls right away.** Hold the
+  mouse button and move just below the window. Before, many apps only started
+  once the pointer was well outside.
+- **Your selection doesn't jump at the edge.** When the pointer left a window
+  while you held the button, the app was told the wrong place: a line or two off
+  with a title bar showing, and much more for menus. Pens on drawing tablets had
+  the same problem.
+- Also fixes a rare memory fault when a window hides itself while you're holding
+  a mouse button on it.
+- **Takes effect after you log out and back in.**
+
 ## Dec 25, 2026 · Clearer names for Gimbal's bar widgets (Gimbal Manager 0.79.1)
+
+Gimbal OS c5a76cf.
 
 - **Gimbal's own bar widgets say gimbal.** In the bar's settings, Gimbal
   Workspaces, Layouts, Displays and Exit Node now read like
