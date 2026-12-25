@@ -3,6 +3,14 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Graphics drivers are tried before you get them
+
+- **A new graphics driver comes only after it passed Gimbal OS's checks:** it
+  has to load in this release's programs, in 64-bit and in 32-bit ones like
+  Steam's, and the desktop has to start, lock and unlock with it. One that
+  doesn't pass is held back by itself, and everything else still updates, as it
+  already works for the login screen, Noctalia, Tailscale and Docker.
+
 ## Dec 24, 2026 · Imported apps keep to their own place, and quicker installs
 
 - **An app you import can't change Gimbal OS itself.** A .deb, AppImage, tar or

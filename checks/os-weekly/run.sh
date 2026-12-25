@@ -13,22 +13,22 @@
 #     already published, never anyone's unpushed commits;
 #  2. moves NixOS's package set (`nixpkgs`) to the newest nixos-26.11
 #     channel release, with lib/nixpkgs-packages.nix's package list for it,
-#     plus `nixpkgs-unstable` (Mesa, firmware, and M41's "Most up to date"
+#     plus `nixpkgs-unstable` (firmware, and M41's "Most up to date"
 #     apps, with the search list's rolling versions), `home-manager` and
 #     `nixos-hardware`; then every package gimbal-nix downloads from its
 #     vendor by version (update-attrs.nix: Zen) with nix-update.
 #     `nixpkgs-r` has its own weekly check; Gimbal's own apps and Mango
 #     move with their own releases;
-#  2b. HANDOFF-21: Noctalia and its login screen, Tailscale and Docker
-#     follow unstable, each group through its own copy of it
-#     (`nixpkgs-noctalia`, `nixpkgs-tailscale`, `nixpkgs-docker`). Each
-#     group moves to nixpkgs-unstable's new revision only when its packages
-#     come from NixOS's cache (never built here) and its checks pass
-#     (checks/rolling/, flake checks named rolling-<group>*). A release that
-#     fails is held back: the group stays on the last revision that passed,
-#     the report says why, and the rest of the update still publishes. A
-#     change in unstable's copy of a group's NixOS module stops the update
-#     (rolling-<group>-modules: Kyle decides about importing it);
+#  2b. HANDOFF-21: Noctalia and its login screen, Tailscale, Docker and
+#     (HANDOFF-28) Mesa follow unstable, each group through its own copy of it
+#     (`nixpkgs-noctalia`, `nixpkgs-tailscale`, `nixpkgs-docker`,
+#     `nixpkgs-mesa`). Each group moves to nixpkgs-unstable's new revision
+#     only when its packages come from NixOS's cache (never built here) and
+#     its checks pass (checks/rolling/, flake checks named rolling-<group>*).
+#     A release that fails is held back: the group stays on the last revision
+#     that passed, the report says why, and the rest of the update still
+#     publishes. A change in unstable's copy of a group's NixOS module stops
+#     the update (rolling-<group>-modules: Kyle decides about importing it);
 #  3. builds Kyle's system and a fresh install's (gimbal-vm), evaluates the
 #     installer and runs every check in the flake. It stops if a kernel would
 #     have to be compiled (cache.nixos.org doesn't have it yet);
@@ -349,7 +349,7 @@ for i in "${inputs[@]}"; do
   # "nixpkgs").
   case $i in
     nixpkgs) [ "$a" != "$b" ] && status_moved+=("NixOS $(printf '%s' "$release" | pretty)") ;;
-    nixpkgs-unstable) [ "$a" != "$b" ] && status_moved+=("graphics drivers and firmware") ;;
+    nixpkgs-unstable) [ "$a" != "$b" ] && status_moved+=("device firmware") ;;
     home-manager) [ "$a" != "$b" ] && status_moved+=("desktop settings") ;;
     nixos-hardware) [ "$a" != "$b" ] && status_moved+=("hardware support") ;;
   esac
@@ -415,10 +415,14 @@ done
 # ---------------------------------------------------------------- rolling
 # HANDOFF-21 (D19): each group moves to nixpkgs-unstable's new revision only
 # when its packages come from NixOS's cache and its checks pass.
-rolling_groups=(noctalia tailscale docker)
-declare -A rolling_attrs=([noctalia]="noctalia noctalia-greeter" [tailscale]="tailscale" [docker]="docker")
-declare -A rolling_name=([noctalia]="Noctalia" [tailscale]="Tailscale" [docker]="Docker")
-declare -A rolling_name_of=([noctalia]="Noctalia" [noctalia-greeter]="the login screen" [tailscale]="Tailscale" [docker]="Docker")
+# Mesa first: Noctalia's check draws with it, so a Mesa that breaks the
+# desktop is held back itself before Noctalia is tried.
+rolling_groups=(mesa noctalia tailscale docker)
+declare -A rolling_attrs=([mesa]="mesa" [noctalia]="noctalia noctalia-greeter" [tailscale]="tailscale" [docker]="docker")
+declare -A rolling_name=([mesa]="Mesa" [noctalia]="Noctalia" [tailscale]="Tailscale" [docker]="Docker")
+declare -A rolling_name_of=([mesa]="Mesa" [noctalia]="Noctalia" [noctalia-greeter]="the login screen" [tailscale]="Tailscale" [docker]="Docker")
+# What moves with a group without being named: it has to be in the cache too.
+declare -A rolling_with=([mesa]="pkgsi686Linux.mesa intel-media-driver intel-vaapi-driver")
 unstable_rev=$(lock_rev "$wt" nixpkgs-unstable)
 pkg_versions() {  # rev attrs... -> "Noctalia 5.7.0 and the login screen 1.7.2"
   local rev=$1 out="" a v; shift
@@ -520,7 +524,7 @@ for g in "${rolling_groups[@]}"; do
   # counts as a failure.
   if [ -z "$held" ]; then
     refs=()
-    for a in ${rolling_attrs[$g]}; do refs+=("github:NixOS/nixpkgs/$unstable_rev#$a"); done
+    for a in ${rolling_attrs[$g]} ${rolling_with[$g]-}; do refs+=("github:NixOS/nixpkgs/$unstable_rev#$a"); done
     nice -n 19 nix build --no-link --max-jobs 0 "${refs[@]}" > "$work/rolling-$g-fetch.log" 2>&1 \
       || { held="it couldn't be fetched from NixOS's cache ($(reason "$work/rolling-$g-fetch.log"))"; held_kind=network; }
   fi

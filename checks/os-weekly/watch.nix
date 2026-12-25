@@ -52,6 +52,8 @@
     notes = [ { gitlab = "gitlab.freedesktop.org/accountsservice/accountsservice"; } ]; }
 
   # ---- Screen and clipboard
+  { attr = "mesa"; group = "screen"; repology = "mesa"; rolling = "mesa";
+    notes = [ { url = "https://docs.mesa3d.org/relnotes/{version}.html"; } ]; }
   { attr = "xdg-desktop-portal"; group = "screen"; repology = "xdg-desktop-portal";
     notes = [ { github = "flatpak/xdg-desktop-portal"; } ]; }
   { attr = "xdg-desktop-portal-gtk"; group = "screen"; repology = "xdg-desktop-portal-gtk";

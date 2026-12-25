@@ -5,18 +5,20 @@
   # with nixpkgs-unstable, home-manager, nixos-hardware and Zen, and
   # publishes when every check passes.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  # Mesa and Linux firmware (moved by the weekly update too), and since M41
-  # (D19) the apps people install as "Most up to date" (apps.nix's appsPkgs).
+  # Linux firmware (moved by the weekly update too), and since M41 (D19) the
+  # apps people install as "Most up to date" (apps.nix's appsPkgs).
   inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-  # HANDOFF-21 (D19): Noctalia and its login screen, Tailscale and Docker
-  # come from NixOS unstable's finished builds, each group from its own copy
-  # of unstable. The weekly update moves each one to nixpkgs-unstable's new
-  # revision only when that group's checks pass (checks/rolling/); a release
-  # that fails stays behind on the last revision that passed, without
-  # holding back the other groups or the rest of the update.
+  # HANDOFF-21 (D19): Noctalia and its login screen, Tailscale, Docker and,
+  # since HANDOFF-28, Mesa with the Intel video drivers come from NixOS
+  # unstable's finished builds, each group from its own copy of unstable. The
+  # weekly update moves each one to nixpkgs-unstable's new revision only when
+  # that group's checks pass (checks/rolling/); a release that fails stays
+  # behind on the last revision that passed, without holding back the other
+  # groups or the rest of the update.
   inputs.nixpkgs-noctalia.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.nixpkgs-tailscale.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.nixpkgs-docker.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.nixpkgs-mesa.url = "github:NixOS/nixpkgs/nixos-unstable";
   # R's own snapshot (HANDOFF-16): R, its Nix-built packages, the
   # compilers and the libraries in each person's R profile all come from it,
   # never from the base above (two versions of a library in one R process
@@ -77,17 +79,19 @@
     url = "github:Kcanady21/gimbal-manager/v0.78.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-mesa, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
       # HANDOFF-21: the package sets the rolling groups take their packages
       # from (desktop/noctalia-package.nix, recipes/tailscale.nix,
-      # recipes/docker.nix).
+      # recipes/docker.nix, hardware.graphics below).
       rollingFor = {
         noctalia = nixpkgs-noctalia.legacyPackages.${system};
         tailscale = nixpkgs-tailscale.legacyPackages.${system};
         docker = nixpkgs-docker.legacyPackages.${system};
+        # The graphics drivers, 64-bit and 32-bit, and Intel's video drivers.
+        mesa = nixpkgs-mesa.legacyPackages.${system};
       };
       # AI8c: Firecrawl's stack for `nix build` and the checks; the recipe
       # (recipes/firecrawl.nix) builds the same from the system's packages.
@@ -209,8 +213,8 @@
         ./base.nix
         ({ lib, ... }: {
           hardware.graphics = {
-            package = rollingPkgs.mesa;
-            package32 = rollingPkgs.pkgsi686Linux.mesa;
+            package = rollingFor.mesa.mesa;
+            package32 = rollingFor.mesa.pkgsi686Linux.mesa;
           };
           hardware.enableRedistributableFirmware = lib.mkDefault true;
           nixpkgs.overlays = [ (_: _: { inherit (rollingPkgs) linux-firmware; }) ];
@@ -235,7 +239,7 @@
         ./desktop/cursor.nix
         ./desktop/window-buttons.nix
         ./desktop/fonts.nix
-        (import ./desktop/video.nix { inherit rollingPkgs; })
+        (import ./desktop/video.nix { rollingPkgs = rollingFor.mesa; })
         (import ./desktop/files.nix {
           gimbalFiles = gimbal-files.packages.${system}.gimbal-files;
         })
@@ -533,6 +537,17 @@
             "services/display-managers/noctalia-greeter.nix"
           ];
         };
+
+        # HANDOFF-28: Mesa's drivers load in 26.11's programs, and the
+        # desktop starts, locks and unlocks with them: the same machine as
+        # rolling-noctalia, under a name of Mesa's group, so a Mesa that
+        # breaks it is held back by itself.
+        #   nix build .#checks.x86_64-linux.rolling-mesa
+        rolling-mesa = import ./checks/rolling/mesa-drivers.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          rolling = rollingFor.mesa;
+        };
+        rolling-mesa-login = self.checks.${system}.rolling-noctalia;
 
         # HANDOFF-21 T6: Tailscale from unstable with the Tailscale recipe.
         rolling-tailscale = import ./checks/rolling/tailscale-recipe.nix {

@@ -15,8 +15,9 @@
 # - VA-API on Intel: Mesa covers AMD (radeonsi), but Intel's driver is its own
 #   package. Framework's Intel profiles already add it; other Intel PCs had
 #   no hardware video. iHD (intel-media-driver) for Broadwell and newer, i965
-#   (intel-vaapi-driver) for older chips. Both from nixos-unstable, like
-#   Mesa, so new Intel GPUs are known.
+#   (intel-vaapi-driver) for older chips. Both from Mesa's copy of
+#   nixos-unstable (flake.nix, `rollingFor.mesa`), so new Intel GPUs are known
+#   and the weekly update moves or holds back all the drivers together.
 { rollingPkgs }:
 { pkgs, ... }:
 {
