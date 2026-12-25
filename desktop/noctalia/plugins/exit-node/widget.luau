@@ -51,7 +51,7 @@ function update()
 end
 
 function onClick()
-  noctalia.togglePanel("kyle/gimbal-exit-node:panel")
+  noctalia.togglePanel("gimbal/exit-node:panel")
 end
 
 function onRightClick()

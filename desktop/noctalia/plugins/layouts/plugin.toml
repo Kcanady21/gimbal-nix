@@ -3,11 +3,11 @@
 # Gimbal's names (gm-core appearance::LAYOUTS, M22). The default for every
 # workspace is in Gimbal Manager's Settings → Appearance → Windows.
 
-id = "kyle/gimbal-layouts"
+id = "gimbal/layouts"
 name = "Gimbal Layouts"
 version = "1.0.0"
 plugin_api = 43
-author = "kyle"
+author = "gimbal"
 license = "GPL-3.0-or-later"
 dependencies = ["mmsg", "jq", "gimbal-manager"]
 tags = ["bar", "panel"]

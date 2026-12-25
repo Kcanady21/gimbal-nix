@@ -35,7 +35,7 @@ builtin_ids = ["mango", "gtk3", "gtk4", "ghostty"]
 # Gimbal's own tiles: Gimbal Layouts (Handoff 14), Gimbal Displays (M2) and
 # Gimbal Workspaces (O4b). The first two replaced the patched Mango Layouts and
 # Mango Displays plugins.
-enabled = ["kyle/gimbal-layouts", "kyle/gimbal-displays", "kyle/gimbal-workspaces"]
+enabled = ["gimbal/layouts", "gimbal/displays", "gimbal/workspaces"]
 
 [bar.main]
 # See-through, with no shadow (Kyle, Dec 2; his own bar uses 0.35). Mango
@@ -92,17 +92,17 @@ hide_when_no_media = true
 # The focused workspace's layout: click to switch it, right click for the
 # default in Gimbal Manager (Handoff 14).
 [widget.layouts]
-type = "kyle/gimbal-layouts:btn"
+type = "gimbal/layouts:btn"
 
 # Opens Gimbal Manager's Settings → Displays (M2, DS12).
 [widget.displays]
-type = "kyle/gimbal-displays:btn"
+type = "gimbal/displays:btn"
 
 # The workspaces as pills, like Noctalia's own, plus: drop a moved window on a
 # number to send it there, rest on a number to see that workspace (O4b; needs
 # Gimbal Mango's `dragtarget` and `tagpreview`).
 [widget.gimbal-workspaces]
-type = "kyle/gimbal-workspaces:bar"
+type = "gimbal/workspaces:bar"
 
 # Tailscale's exit node by region and country (M35). Not in a lane or in
 # [plugins] enabled by default: Gimbal Manager's Settings → Network →
@@ -110,7 +110,7 @@ type = "kyle/gimbal-workspaces:bar"
 # own Noctalia settings replace these lists, so a default here wouldn't
 # reach everyone). The lane needs this name: "exit-node" alone is unknown.
 [widget.exit-node]
-type = "kyle/gimbal-exit-node:btn"
+type = "gimbal/exit-node:btn"
 
 # Idle: dim for 30 s, then the action. Noctalia starts the fade at `timeout`
 # and runs the action after it, so screen-off's timeout is 270 s (5 min total)

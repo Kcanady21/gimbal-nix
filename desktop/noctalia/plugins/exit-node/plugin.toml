@@ -5,11 +5,11 @@
 # the top bar" puts it on the bar and takes it off (through `noctalia msg`).
 # Everything it knows comes from `gimbal-manager --exit-node …`.
 
-id = "kyle/gimbal-exit-node"
+id = "gimbal/exit-node"
 name = "Gimbal Exit Node"
 version = "1.0.0"
 plugin_api = 43
-author = "kyle"
+author = "gimbal"
 license = "GPL-3.0-or-later"
 dependencies = ["gimbal-manager"]
 tags = ["bar", "panel"]

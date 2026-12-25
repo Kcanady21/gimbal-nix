@@ -4,11 +4,11 @@
 # (O4a: `mmsg watch drag`, `dragtarget`, `tagpreview`). Kyle puts it in his
 # bar himself; Gimbal's default bar (gimbal.toml) uses it for new installs.
 
-id = "kyle/gimbal-workspaces"
+id = "gimbal/workspaces"
 name = "Gimbal Workspaces"
 version = "1.0.0"
 plugin_api = 43
-author = "kyle"
+author = "gimbal"
 license = "GPL-3.0-or-later"
 dependencies = ["mmsg"]
 tags = ["bar"]

@@ -5,7 +5,9 @@ let
   # Gimbal's own Noctalia plugins (Gimbal Displays, Gimbal Layouts, Gimbal
   # Exit Node, M35: turned on from Gimbal Manager, not by default). The
   # Mango Displays and Mango Layouts forks left in Handoff 14: Gimbal
-  # Manager's Displays and Windows settings replaced them.
+  # Manager's Displays and Windows settings replaced them. Each folder is
+  # named after its id's second half (gimbal/workspaces: workspaces):
+  # Noctalia looks there when a plugin is turned on.
   plugins = builtins.path { path = ./noctalia/plugins; name = "gimbal-noctalia-plugins"; };
   # The installer USB's live desktop (gimbal.live) never locks or suspends
   # on its own: someone may be reading or waiting for an install.

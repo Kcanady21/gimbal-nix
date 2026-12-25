@@ -175,7 +175,7 @@ pkgs.testers.runNixOSTest {
       # Expected with no network, or before Gimbal Manager turns the tile on.
       EXPECTED = [
           re.compile(r"plugin source '(official|community)': cannot prepare source cache"),
-          re.compile(r'unrecognized widget type "kyle/gimbal-exit-node:btn"'),
+          re.compile(r'unrecognized widget type "gimbal/exit-node:btn"'),
       ]
 
       def bad_lines(log, allow):
@@ -259,7 +259,7 @@ pkgs.testers.runNixOSTest {
       with subtest("Gimbal's configuration and plugins load"):
           plugins = machine.succeed(as_user("noctalia msg plugins list"))
           print(plugins)
-          for p in ["kyle/gimbal-displays", "kyle/gimbal-layouts", "kyle/gimbal-exit-node"]:
+          for p in ["gimbal/displays", "gimbal/layouts", "gimbal/exit-node"]:
               check(p in plugins, f"Gimbal's plugin {p} isn't in `noctalia msg plugins list`")
           bad = bad_lines(noctalia_log(), EXPECTED)
           if bad:
@@ -268,14 +268,14 @@ pkgs.testers.runNixOSTest {
           # The exit-node tile is off by default (Gimbal Manager turns it
           # on, through the same command). Turn it on so all three load.
           since = machine.succeed("date '+%Y-%m-%d %H:%M:%S'").strip()
-          machine.succeed(as_user("noctalia msg plugins enable kyle/gimbal-exit-node"))
+          machine.succeed(as_user("noctalia msg plugins enable gimbal/exit-node"))
           machine.sleep(5)
           out = machine.succeed(as_user("noctalia config validate 2>&1"))
           print(out)
           check("Config is valid" in out, f"noctalia config validate: {out.strip()[-200:]}")
           check("warning" not in out.lower() and "error" not in out.lower(),
                 f"noctalia config validate warned: {out.strip()[-200:]}")
-          check("loaded plugin 'kyle/gimbal-exit-node'" in noctalia_log(since),
+          check("loaded plugin 'gimbal/exit-node'" in noctalia_log(since),
                 "Noctalia didn't load the exit-node plugin once it was turned on")
           bad = bad_lines(noctalia_log(since), EXPECTED[:1])
           if bad:

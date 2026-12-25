@@ -5,7 +5,7 @@ Gimbal's bar tile for Tailscale's exit node (M35,
 
 - **Turning it on:** Gimbal Manager → Settings → Network → Tailscale →
   **Show on the top bar**. The switch runs Noctalia's own commands
-  (`noctalia msg plugins enable kyle/gimbal-exit-node`, then `config-set
+  (`noctalia msg plugins enable gimbal/exit-node`, then `config-set
   bar.main.end` with `exit-node` after `network`); off takes it out again.
   `gimbal.toml`'s `[widget.exit-node]` names this tile for the lane.
 - **The tile** shows a globe in the theme's accent colour while an exit node
