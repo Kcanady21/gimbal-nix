@@ -3,7 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 24, 2026 · Read Markdown files rendered (Gimbal Text 0.1.4)
+
+- **See a Markdown file as a page, in the same place.** The eye button shows it
+  with its headings, tables and pictures, and the pencil brings the text back.
+  Ctrl+Shift+V does the same. In a split, each file has its own button.
+- **You keep your place** both ways, and files you left rendered open that way
+  again next time.
+- **Links and the Outline work while you read.** A link to another Markdown file
+  opens it rendered, and a click on a heading goes there.
+
 ## Dec 24, 2026 · Mark a system as known good (Gimbal Manager 0.79.0)
+
+Gimbal OS b4714fd.
 
 - **Keep a system you know works.** Settings → History → Earlier systems has a
   star on every system. One with a star stays there and in the boot menu, however
@@ -16,6 +28,8 @@ new and the welcome show this file; each release adds its own section.
   start.
 
 ## Dec 24, 2026 · Graphics drivers are tried before you get them
+
+Gimbal OS b4714fd.
 
 - **A new graphics driver comes only after it passed Gimbal OS's checks:** it
   has to load in this release's programs, in 64-bit and in 32-bit ones like
