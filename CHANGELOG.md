@@ -3,7 +3,32 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 25, 2026 · Every file arrives, and Undo you can trust (Gimbal Files 0.5.2)
+
+- **Pasting a big selection brings every file.** Above roughly 650 files, some
+  were left out without a word.
+- **Many files at once are much quicker.** Copying, moving or deleting 500 files
+  you picked one by one took about 15 seconds; now it takes a moment. A copy on
+  the same drive is made at once and takes no extra space.
+- **Cancel stops a move between drives** and keeps every original. **Stop and
+  Close** keeps your place in a big file, and **Resume** remembers where you
+  chose Replace or Keep Both.
+- **A file you save while a move is finishing is safe.** Only what was compared
+  with its copy is removed from the old place.
+- **Undo after Replace puts every file back.** When two files with one name went
+  to the same folder, Undo mixed them up. The question also says now when two
+  files you picked have the same name, and which one Replace keeps.
+- **Copied folders keep their permissions and dates,** and a file that can't be
+  copied no longer stops the rest: it's named at the end.
+- **More places work.** Folders opened through a link, Extract and Compress on
+  USB sticks formatted as FAT or exFAT, and zips from Windows with accents in
+  their file names.
+- **A crash leaves less behind.** The next start clears a half-copied file that
+  was on its way to the Trash, and **Clean Up** never touches a finished copy.
+
 ## Dec 24, 2026 · Read Markdown files rendered (Gimbal Text 0.1.4)
+
+Gimbal OS 5b34268.
 
 - **See a Markdown file as a page, in the same place.** The eye button shows it
   with its headings, tables and pictures, and the pencil brings the text back.
