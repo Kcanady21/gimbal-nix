@@ -340,15 +340,16 @@ port() {
   echo "${p:-8080}"
 }
 
-# Opens a command in a terminal window when this isn't one already.
+# Opens a command in a terminal window when this isn't one already: the
+# default terminal (Gimbal OS's desktop/terminal.nix), or else one it knows.
 in_terminal() {
   local title=$1; shift
   local t
-  for t in ghostty xdg-terminal-exec kitty foot alacritty konsole gnome-terminal; do
+  for t in xdg-terminal-exec ghostty kitty foot alacritty konsole gnome-terminal; do
     command -v "$t" >/dev/null 2>&1 || continue
     case "$t" in
+      xdg-terminal-exec) exec xdg-terminal-exec --title="$title" -e "$@" ;;
       ghostty) exec ghostty --title="$title" -e "$@" ;;
-      xdg-terminal-exec) exec xdg-terminal-exec "$@" ;;
       kitty) exec kitty --title "$title" "$@" ;;
       foot) exec foot --title="$title" "$@" ;;
       alacritty) exec alacritty --title "$title" -e "$@" ;;

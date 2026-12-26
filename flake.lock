@@ -110,16 +110,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798221275,
-        "narHash": "sha256-7Rcd4mvtcw6vDwGi+E1ZV2onO+A9l/F5NxbddWvsGac=",
+        "lastModified": 1798245016,
+        "narHash": "sha256-Ldw9EYYqgMeKV+rUJCRIls5scHiV69AWWXnzzJuVIW0=",
         "owner": "Kcanady21",
         "repo": "gimbal-manager",
-        "rev": "9d5cbd45aa8d9336c70047f0ddacb463eb57bd8d",
+        "rev": "049f9682ce0343a91239be9f7fe45377194a7d06",
         "type": "github"
       },
       "original": {
         "owner": "Kcanady21",
-        "ref": "v0.79.1",
+        "ref": "v0.79.2",
         "repo": "gimbal-manager",
         "type": "github"
       }
@@ -145,6 +145,30 @@
         "owner": "Kcanady21",
         "ref": "nixos",
         "repo": "gimbal-session",
+        "type": "github"
+      }
+    },
+    "gimbal-terminal": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798245920,
+        "narHash": "sha256-6qPDSkwxkAhg/cjlxzqG7DzoeEVv6VC1DnIEr3gC4YQ=",
+        "owner": "Kcanady21",
+        "repo": "gimbal-terminal",
+        "rev": "abf0200365ac0f3cd4c8aa2bb7506fe1d746eaab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kcanady21",
+        "ref": "v0.1.0",
+        "repo": "gimbal-terminal",
         "type": "github"
       }
     },
@@ -367,6 +391,7 @@
         "gimbal-installer": "gimbal-installer",
         "gimbal-manager": "gimbal-manager",
         "gimbal-session": "gimbal-session",
+        "gimbal-terminal": "gimbal-terminal",
         "gimbal-text": "gimbal-text",
         "home-manager": "home-manager",
         "mango": "mango",

@@ -77,7 +77,7 @@ icon_shadow = true
 icon_size = 46
 show_dots = true
 launcher_position = "start"
-pinned = ["zen", "io.github.kcanady21.GimbalFiles", "io.github.kcanady21.GimbalText", "com.mitchellh.ghostty", "io.missioncenter.MissionCenter"]
+pinned = ["zen", "io.github.kcanady21.GimbalFiles", "io.github.kcanady21.GimbalText", "io.github.kcanady21.GimbalTerminal", "com.mitchellh.ghostty", "io.missioncenter.MissionCenter"]
 
 # Pin the clock to the middle of the bar, whatever the width of the media
 # and notifications widgets beside it (Noctalia bar.cpp "Anchor mode").

@@ -55,6 +55,14 @@
     url = "github:Kcanady21/gimbal-text/v0.1.5";
     inputs.nixpkgs.follows = "nixpkgs";
   };
+  # Gimbal Terminal is built from source too. Updating it: move the tag below,
+  # run `nix flake update gimbal-terminal`, then deploy. It takes its engine,
+  # libghostty-vt, from nixos-unstable's recipe.
+  inputs.gimbal-terminal = {
+    url = "github:Kcanady21/gimbal-terminal/v0.1.0";
+    inputs.nixpkgs.follows = "nixpkgs";
+    inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
+  };
   # Handoff 07 L7: Framework 13 hardware profiles.
   inputs.nixos-hardware = {
     url = "github:NixOS/nixos-hardware";
@@ -76,10 +84,10 @@
   # SCOPE.md). Built from source like the other Gimbal apps. Updating it:
   # move the tag below, run `nix flake update gimbal-manager`, then deploy.
   inputs.gimbal-manager = {
-    url = "github:Kcanady21/gimbal-manager/v0.79.1";
+    url = "github:Kcanady21/gimbal-manager/v0.79.2";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-mesa, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-noctalia, nixpkgs-tailscale, nixpkgs-docker, nixpkgs-mesa, nixpkgs-r, home-manager, mango, gimbal-session, gimbal-files, gimbal-text, gimbal-terminal, nixos-hardware, gimage, gimbal-installer, gimbal-manager, ... }:
     let
       system = "x86_64-linux";
       rollingPkgs = nixpkgs-unstable.legacyPackages.${system};
@@ -147,6 +155,7 @@
       gimbalApps = {
         gimbal-files = gimbal-files.packages.${system}.gimbal-files;
         gimbal-text = gimbal-text.packages.${system}.default;
+        gimbal-terminal = gimbal-terminal.packages.${system}.default;
         gimage = gimage.packages.${system}.default;
         gimbal-manager = gimbal-manager.packages.${system}.default;
         gimbal-session = gimbal-session.packages.${system}.gimbal-session;
@@ -253,6 +262,9 @@
         # is not installed today, but keep it out if a future module pulls it
         # in.
         ({ pkgs, ... }: { environment.gnome.excludePackages = [ pkgs.gnome-text-editor ]; })
+        # Gimbal Terminal, the default terminal, beside Ghostty.
+        gimbal-terminal.nixosModules.default
+        ./desktop/terminal.nix
         ./storage.nix
         ./swap.nix
         ./laptop.nix
@@ -548,6 +560,18 @@
           rolling = rollingFor.mesa;
         };
         rolling-mesa-login = self.checks.${system}.rolling-noctalia;
+
+        # The default terminal (desktop/terminal.nix) on a real login: Alt+T, the
+        # launcher, programs that need a terminal, a command that runs out of
+        # memory, and tabs that come back.
+        #   nix build .#checks.x86_64-linux.default-terminal
+        default-terminal = import ./checks/default-terminal.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (nixpkgs) lib;
+          inherit desktopModules;
+          specialArgs = testSpecialArgs;
+          nixpkgsRev = nixpkgs.rev;
+        };
 
         # HANDOFF-21 T6: Tailscale from unstable with the Tailscale recipe.
         rolling-tailscale = import ./checks/rolling/tailscale-recipe.nix {

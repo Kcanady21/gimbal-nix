@@ -749,6 +749,15 @@ pkgs.runCommand "maya-recipe-check" { nativeBuildInputs = [ pkgs.jq pkgs.git pkg
   PATH=$TMPDIR/bin25:$PATH $GM setup --models '~/Maya-models' --model qwen4 < /dev/null
   grep -qxF -- "--title=Set up Maya -e $GM setup --models $HOME/Maya-models --model qwen4 --here" $HOME/terminal-calls
   [ ! -e $HOME/env-calls ]
+  echo "-- the default terminal comes first (desktop/terminal.nix)"
+  mkdir -p $TMPDIR/bin25-default
+  sed 's/terminal-calls/default-terminal-calls/' $TMPDIR/bin25/ghostty > $TMPDIR/bin25-default/xdg-terminal-exec
+  chmod +x $TMPDIR/bin25-default/xdg-terminal-exec
+  calls=$(wc -l < $HOME/terminal-calls)
+  PATH=$TMPDIR/bin25-default:$TMPDIR/bin25:$PATH $GM setup --models '~/Maya-models' < /dev/null
+  grep -qxF -- "--title=Set up Maya -e $GM setup --models $HOME/Maya-models --here" $HOME/default-terminal-calls
+  [ "$(wc -l < $HOME/terminal-calls)" = "$calls" ]
+  [ ! -e $HOME/env-calls ]
 
   echo "-- --yes: no terminal, Maya's own --yes --download-model --plain, the lines as they come"
   calls=$(wc -l < $HOME/terminal-calls)

@@ -3,7 +3,32 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 25, 2026 · A new terminal to try: Gimbal Terminal (0.1.0)
+
+- **Gimbal Terminal is the default terminal.** Alt+T opens it, it's in the app
+  launcher, and programs that need a terminal use it. **Ghostty stays:** it's still in
+  the launcher and on the dock.
+- **Write commands the way you write text,** with the mouse, several lines and undo.
+  Shift+Enter makes a new line, and Enter runs them one after the other.
+- **Every command has a block of its own,** with its result and how long it took. Copy
+  it, run it again or fold it.
+- **Help while you type.** Tab completes, the end of the line says what a command does,
+  F1 shows examples for it, and Ctrl+R finds your snippets, your history and more.
+- **Tabs, groups and panes work as in Gimbal Text,** and come back after a restart.
+  Ctrl+Shift+F finds text in all of them, and Ctrl+click opens an address or a file.
+- **To have Ghostty back as the default,** run
+  `echo com.mitchellh.ghostty.desktop > ~/.config/xdg-terminals.list`. It counts right
+  away. Delete that file to return to Gimbal Terminal.
+- In Settings → Keyboard shortcuts, "Open a terminal" is the default one, and Ghostty has
+  an entry of its own (Gimbal Manager 0.79.2).
+- **A new tab doesn't start with "ttttt" any more.** When a shortcut led to another text
+  field, "Hold a key for accents" could miss that the key had come up, and it went on
+  typing.
+- **Takes full effect after you log out and back in.** Alt+T works right away.
+
 ## Dec 25, 2026 · Your panes come back as you left them (Gimbal Text 0.1.5)
+
+Gimbal OS 4a0758b.
 
 - **Groups stay together after a restart.** If you gave two tabs a second pane
   each, both were called Group 1, and the next start took them apart into single

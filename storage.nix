@@ -236,7 +236,8 @@ in
         after = [ "graphical-session.target" ];
         environment = {
           PATH = lib.mkForce "/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin";
-          GIMBAL_TERMINAL = "ghostty";
+          # The default terminal (desktop/terminal.nix).
+          GIMBAL_TERMINAL = "xdg-terminal-exec";
         };
         serviceConfig = {
           Type = "exec";

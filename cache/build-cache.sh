@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the open-source packages Gimbal OS compiles from source (the flake's
-# `gimbal-apps`: Gimbal Files, Text, Gimage, Session, Mango, the Xwayland
+# `gimbal-apps`: Gimbal Files, Text, Terminal, Gimage, Session, Mango, the Xwayland
 # build Gimbal's font setup gives, and Gimbal's R with its pak and install
 # bridge; the same store paths installed systems use) and write them, with every dependency of theirs
 # that cache.nixos.org doesn't have, into a signed Nix binary cache folder.
