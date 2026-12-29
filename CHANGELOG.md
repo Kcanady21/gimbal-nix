@@ -3,7 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 29, 2026 · Weekly updates
+
+- **NixOS 26.11.3810** (was 26.11.3468): the latest bug and security fixes
+  for the whole system.
+- New versions: **Docker 29.10.2** (was 29.10.1), **Mesa 26.3.3** (was
+  26.3.2), **Tailscale 1.106.6** (was 1.106.5).
+- Docker restarts during this update, which stops running containers:
+  start them again afterwards (containers set to restart come back by
+  themselves).
+
 ## Dec 29, 2026 · Letters are whole
+
+Gimbal OS d8730fd.
 
 - **Letters aren't cut off at the top any more.** In Gimbal Text, Gimbal Files, Gimbal
   Manager and other apps built with GTK, many letters had lost their top line: T, E and F
