@@ -608,8 +608,72 @@ fi
 git -C "$wt" diff --stat
 
 # ---------------------------------------------------------------- build
+# Held apps (Kyle, Dec 29, 2026: "Hold Ollama back and publish the rest"): a
+# "Most up to date" app that doesn't build would stop every other update.
+# $state/app-holds.json keeps such an app at its last working version in the
+# build of Kyle's system below:
+#   { "<attr or recipe id>": { "rev", "narHash": the rolling revision it
+#     stays on (as in apps-held.json, which apps.nix reads), "attr": its
+#     package, "name", "version": what it stays at, "failedRev": the rolling
+#     revision whose build failed, "failedVersion", "why" } }
+# A hold lasts until a newer version builds: a rolling revision other than
+# failedRev is tried on its own first. If it builds the hold goes; if not,
+# the app stays held and the rest still publishes. Nothing in gimbal-nix
+# changes: on an update, each computer's gimbald holds the app back itself
+# (M41, apps-held.json).
+machine=/etc/nixos
+app_holds=$state/app-holds.json
+app_holds_set() { # jq filter and its options: rewrites the file, or stops
+  jq "$@" "$app_holds" > "$app_holds.tmp" && mv -- "$app_holds.tmp" "$app_holds" \
+    || stop "the held apps ($app_holds) couldn't be written"
+}
+if [ -s "$app_holds" ]; then
+  step "Held apps"
+  jq -e 'type == "object" and all(.[]; .rev and .narHash and .attr)' "$app_holds" > /dev/null 2>&1 \
+    || stop "the held apps ($app_holds) couldn't be read"
+  for id in $(jq -r 'keys[]' "$app_holds"); do
+    name=$(jq -r --arg i "$id" '.[$i].name // $i' "$app_holds")
+    attr=$(jq -r --arg i "$id" '.[$i].attr' "$app_holds")
+    kept=$(jq -r --arg i "$id" '.[$i].version // "?"' "$app_holds")
+    if ! jq -e --arg i "$id" 'any((.nixpkgs // [])[], (.recipes // [])[]; (.attr // .id) == $i and .channel == "latest")' \
+        "$machine/apps.json" > /dev/null; then
+      echo "$name: not a most-up-to-date app here any more; the hold is dropped"
+      app_holds_set --arg i "$id" 'del(.[$i])'
+      continue
+    fi
+    if [ "$(jq -r --arg i "$id" '.[$i].failedRev // ""' "$app_holds")" != "$unstable_rev" ]; then
+      v=$(nix eval --raw "github:NixOS/nixpkgs/$unstable_rev#$attr.version" 2>/dev/null || echo "?")
+      echo "$name $v: a newer candidate than the one that failed; trying it on its own"
+      if NIXPKGS_ALLOW_UNFREE=1 nice -n 19 nix build -L --impure --no-link \
+          "github:NixOS/nixpkgs/$unstable_rev#$attr" > "$work/app-$id.log" 2>&1; then
+        echo "$name $v builds; the hold is dropped"
+        notes+=("$name $v builds again, so it isn't held back any more (it was held at $kept).")
+        app_holds_set --arg i "$id" 'del(.[$i])'
+        continue
+      fi
+      # Only a failed build is a verdict on the version (as for the groups
+      # above); after a network problem the next run tries it again.
+      grep -q "Cannot build '" "$work/app-$id.log" &&
+      app_holds_set --arg i "$id" --arg r "$unstable_rev" --arg v "$v" --arg w "$(reason "$work/app-$id.log")" \
+        '.[$i] += {failedRev: $r, failedVersion: $v, why: $w}'
+    fi
+    v=$(jq -r --arg i "$id" '.[$i].failedVersion // "?"' "$app_holds")
+    why=$(jq -r --arg i "$id" '.[$i].why // "it didn'"'"'t build"' "$app_holds")
+    echo "$name: held at $kept ($v didn't build)"
+    notes+=("$name stays at $kept: $v didn't build ($why). It's tried again when NixOS has a newer one.")
+    status_held+=("$name $v	$why")
+  done
+  if [ "$(jq length "$app_holds")" -gt 0 ]; then
+    # Kyle's configuration with the holds beside apps.json, as gimbald writes them.
+    machine=$work/machine
+    cp -r --no-preserve=mode /etc/nixos "$machine" || stop "Kyle's configuration couldn't be copied"
+    { cat /etc/nixos/apps-held.json 2>/dev/null || echo '{}'; } \
+      | jq --slurpfile h "$app_holds" '. + $h[0]' > "$work/apps-held.json" \
+      && mv -- "$work/apps-held.json" "$machine/apps-held.json" || stop "the held apps couldn't be applied"
+  fi
+fi
 sys=(--no-link --no-write-lock-file --override-input gimbal "path:$wt"
-     'path:/etc/nixos#nixosConfigurations.gimbal.config.system.build.toplevel')
+     "path:$machine#nixosConfigurations.gimbal.config.system.build.toplevel")
 step "The kernel guard: nothing may compile a kernel"
 nix build --dry-run "${sys[@]}" > "$work/dry-desktop.log" 2>&1 \
   || stop "Kyle's system didn't evaluate: $(reason "$work/dry-desktop.log")"
