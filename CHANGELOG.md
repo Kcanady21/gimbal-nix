@@ -3,7 +3,13 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 29, 2026 · Weekly updates
+
+- **Bug and security fixes** for the whole system from NixOS.
+
 ## Dec 29, 2026 · Games keep their direct way to the screen (Mango 0.19.23)
+
+Gimbal OS d565dd2.
 
 - **A notification no longer slows a fullscreen game's way to the screen.** Whenever
   a notification or the volume display appeared over a fullscreen game, the desktop
