@@ -3,7 +3,19 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 29, 2026 · Letters are whole
+
+- **Letters aren't cut off at the top any more.** In Gimbal Text, Gimbal Files, Gimbal
+  Manager and other apps built with GTK, many letters had lost their top line: T, E and F
+  had no bar, and 0 was open. It was easiest to see at 100% size. Letters look a little
+  softer now, and nothing moves.
+- Web browsers and apps made like web pages don't change. Gimbal Terminal already drew
+  its letters this way.
+- **Takes effect after you log out and back in.**
+
 ## Dec 25, 2026 · A new terminal to try: Gimbal Terminal (0.1.0)
+
+Gimbal OS 2474431.
 
 - **Gimbal Terminal is the default terminal.** Alt+T opens it, it's in the app
   launcher, and programs that need a terminal use it. **Ghostty stays:** it's still in

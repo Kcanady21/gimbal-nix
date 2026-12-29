@@ -15,6 +15,9 @@
 #  6. a key that comes up while a new tab opens isn't typed there;
 #  7. the tabs come back after logging out with them open, and in again.
 #
+# And, as the desktop is there anyway, one thing about all GTK apps: they draw
+# whole letters (desktop/fonts.nix).
+#
 # Every failure prints a line starting "FAIL:". Screenshots are in the result.
 { pkgs, lib, desktopModules, specialArgs, nixpkgsRev }:
 let
@@ -85,6 +88,7 @@ pkgs.testers.runNixOSTest {
     user = "${user}"
     password = "${password}"
     app = "${app}"
+    text = "io.github.kcanady21.GimbalText"
     shots = 0
 
     def fail(msg):
@@ -156,9 +160,51 @@ pkgs.testers.runNixOSTest {
         machine.send_key("alt-q")
         wait_for("io.github.kcanady21.GimbalManager", 0, "closing the welcome")
 
+    def bars(name):
+        """In Gimbal Text, full of T: how thick their bars are, and how far apart
+        the letters stand. In pixels."""
+        w = windows(text)[0]
+        # The middle of the window has nothing but text.
+        area = f"{w['x'] + w['width'] * 2 // 5},{w['y'] + 100} {w['width'] // 4}x{w['height'] - 200}"
+        machine.succeed(user_sh(f"grim -t ppm -g '{area}' /tmp/{name}.ppm"))
+        machine.copy_from_machine(f"/tmp/{name}.ppm", "screenshots")
+        data = (machine.out_dir / "screenshots" / f"{name}.ppm").read_bytes()
+        width, height = map(int, data.split(b"\n", 2)[1].split())
+        green = data[-width * height * 3:][1::3]
+        rows = [green[y * width:(y + 1) * width] for y in range(height)]
+        # Only those with letters: the background isn't quite even.
+        rows = [row for row in rows if max(row) - min(row) > 10]
+        most = max(max(row) - min(row) for row in rows)
+        ink = [sum(row[x] - min(row) for row in rows) / most for x in range(width)]
+        lit = sorted(i for i in ink if i > 0.1)
+        # Where a stem begins. In most of its columns, a T has only its bar.
+        stems = [x for x in range(1, width) if ink[x] > 4 >= ink[x - 1]]
+        check(len(stems) > 10, f"{name}: only {len(stems)} letters")
+        return lit[len(lit) // 2], (stems[-1] - stems[0]) / (len(stems) - 1)
+
     machine.wait_for_unit("multi-user.target")
     log_in()
     close_welcome()
+
+    with subtest("GTK apps draw whole letters"):
+        machine.succeed(user_sh("printf %060d 0 | tr 0 T > ~/letters.txt"))
+        machine.succeed(user_sh("systemd-run --user --collect gimbal-text ~/letters.txt"))
+        wait_for(text, 1, "Gimbal Text")
+        machine.sleep(5)
+        shot("letters")
+        bar, step = bars("letters")
+        print(f"the bar of a T is {bar:.2f} pixels thick; one every {step:.2f}")
+        check(bar > 0.9, f"letters are cut off at the top: the bar of a T has {bar:.2f} of a pixel")
+        # As GTK does it by itself. Someone who chooses that gets it, and the
+        # letters stand where they stood.
+        machine.succeed(user_sh("gsettings set org.gnome.desktop.interface font-rendering automatic"))
+        machine.sleep(3)
+        usual, usual_step = bars("letters-automatic")
+        print(f"with GTK's own way {usual:.2f} pixels thick; one every {usual_step:.2f}")
+        check(abs(step - usual_step) < 0.05, f"text is wider or narrower: {step:.2f}, not {usual_step:.2f}")
+        machine.succeed(user_sh("gsettings reset org.gnome.desktop.interface font-rendering"))
+        machine.send_key("alt-q")
+        wait_for(text, 0, "closing Gimbal Text")
 
     with subtest("Alt+T opens Gimbal Terminal, in a group of its own"):
         machine.send_key("alt-t")
