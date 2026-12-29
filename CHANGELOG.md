@@ -3,7 +3,17 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 29, 2026 · Games keep their direct way with two screens, too (Mango)
+
+- **A click on the other screen no longer gets in a game's way.** If you clicked a
+  window at the edge of one screen just as a notification came there, the desktop
+  could go back to drawing every picture of the game on the screen next to it, until
+  the next notification. That was rare, and it is fixed.
+- **Takes effect after you log out and back in.**
+
 ## Dec 29, 2026 · Weekly updates
+
+Gimbal OS 02a772a.
 
 - **Bug and security fixes** for the whole system from NixOS.
 
