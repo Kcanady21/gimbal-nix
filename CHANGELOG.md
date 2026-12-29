@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 29, 2026 · Games keep their direct way to the screen (Mango 0.19.23)
+
+- **A notification no longer slows a fullscreen game's way to the screen.** Whenever
+  a notification or the volume display appeared over a fullscreen game, the desktop
+  went on drawing every picture of the game itself, until you clicked into the game.
+  With a controller that lasted for the whole session. On a busy graphics card some of
+  those pictures came too late. Now the game has the screen to itself again as soon as
+  the notification is gone.
+- **Moving wallpapers rest** while a window covers the screen.
+- **Menus open in the right place** after you move the window of an older (X11) app, such
+  as Steam. Some games that didn't take the keyboard now do.
+- **Three crashes fixed:** when a screen goes to sleep, when part of a window on a scaled
+  screen closes, and when a window closes just as it gets the focus.
+- Mango, the desktop's window manager, is now version 0.19.23 (was 0.19.18).
+- **Takes effect after you log out and back in.**
+
 ## Dec 29, 2026 · Weekly updates
+
+Gimbal OS 54557c4.
 
 - **NixOS 26.11.3810** (was 26.11.3468): the latest bug and security fixes
   for the whole system.
