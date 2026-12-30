@@ -52,7 +52,7 @@
   # release tag that carries flake.nix, then run
   # `nix flake update gimbal-text` and deploy.
   inputs.gimbal-text = {
-    url = "github:Kcanady21/gimbal-text/v0.1.5";
+    url = "github:Kcanady21/gimbal-text/v0.1.6";
     inputs.nixpkgs.follows = "nixpkgs";
   };
   # Gimbal Terminal is built from source too. Updating it: move the tag below,

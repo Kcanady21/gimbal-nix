@@ -3,7 +3,25 @@
 Gimbal OS's releases in plain words, newest first. Settings → About's What's
 new and the welcome show this file; each release adds its own section.
 
+## Dec 30, 2026 · Gimbal Text gives its memory back (Gimbal Text 0.1.6)
+
+- **Closed means gone.** Rendered Markdown pages, windows, menus and Settings stayed in
+  memory after you closed them. A day with Markdown files could take more than a
+  gigabyte of graphics memory. Now it's given back at once.
+- **Pages you don't see rest.** A rendered page or a preview in a tab you've left for a
+  minute gives its memory back, too. It returns at the same line when you go back.
+- **A crash is fixed.** If you typed in one of two panes that show the same file and then
+  closed that pane, typing on in the other one could end the app.
+- **It always asks about unsaved text.** After Ctrl+W with Settings open, a window could
+  close later without asking. Ctrl+W on the only tab now closes the window and Settings
+  together, and text you type while Save All is still running is asked about.
+- **Every changed file is kept for after a crash,** even after a single change.
+- Also: a preview alone in its tab can be closed, help while you point at a name opens
+  over the right file, and language servers stop when nothing needs them.
+
 ## Dec 29, 2026 · Games keep their direct way with two screens, too (Mango)
+
+Gimbal OS 742ad9c.
 
 - **A click on the other screen no longer gets in a game's way.** If you clicked a
   window at the edge of one screen just as a notification came there, the desktop
